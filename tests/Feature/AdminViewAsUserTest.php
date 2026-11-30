@@ -45,7 +45,12 @@ class AdminViewAsUserTest extends TestCase
             ->withoutFollowingRedirects()
             ->method('loginAsViewOnly', ['id' => $member->id]);
 
-        $this->get(route('dashboard'))->assertOk();
+        $this->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard')
+                ->where('adminViewOnly', true));
+
         $this->get(route('investment'))->assertOk();
 
         $this->post(route('virtual_income.compound_to_stake'), ['amount_usd' => '1.00'])

@@ -7,7 +7,17 @@
     <div class="table-responsive">
         <table class="table table-sm mb-0">
             <tbody>
-                <tr><th style="width:38%">{{ __('Registered') }}</th><td>{{ $d['registered_at'] ?? '—' }}</td></tr>
+                <tr><th style="width:38%">{{ __('Withdrawal') }}</th>
+                    <td>
+                        @if (!empty($withdrawal_disabled_flag))
+                            <span class="badge bg-warning text-dark">{{ __('1 — Temporary disable') }}</span>
+                        @else
+                            <span class="badge bg-success">{{ __('0 — ON') }}</span>
+                        @endif
+                        <br><small class="text-muted">{{ __('Toggle from top buttons: Temporary disable / Withdrawal ON') }}</small>
+                    </td>
+                </tr>
+                <tr><th>{{ __('Registered') }}</th><td>{{ $d['registered_at'] ?? '—' }}</td></tr>
                 <tr><th>{{ __('Member ID activated') }}</th><td>{{ $d['activated_at'] ?? '—' }}</td></tr>
                 <tr><th>{{ __('Participation activated') }}</th><td>{{ $d['participation_at'] ?? '—' }}</td></tr>
                 <tr><th>{{ __('Last platform claim') }}</th><td>{{ $d['last_income_claim_at'] ?? '—' }}</td></tr>

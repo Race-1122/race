@@ -243,7 +243,7 @@ class User extends OrchidUser
         }
 
         if ((bool) $this->withdrawals_disabled) {
-            return 'Withdrawals are temporarily disabled for your account. Please contact support.';
+            return 'Withdrawals are temporarily disabled for your account. Please contact support / admin will check.';
         }
 
         if ($this->withdrawals_locked_until !== null && $this->withdrawals_locked_until->isFuture()) {

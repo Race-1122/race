@@ -36,12 +36,14 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use App\Support\MemberCode;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Fields\Label;
 use Orchid\Screen\Screen;
 use Orchid\Support\Facades\Layout;
+use Orchid\Support\Facades\Toast;
 
 class UserFullDataShowScreen extends Screen
 {
@@ -80,6 +82,7 @@ class UserFullDataShowScreen extends Screen
         $this->support_notice = __('Related tables show latest 50 rows per section. Janamkundli totals use the full history.');
 
         $dossier = app(UserDossierService::class);
+        $withdrawalDisabled = (bool) $user->withdrawals_disabled;
 
         return [
             'user' => $user,
@@ -89,6 +92,10 @@ class UserFullDataShowScreen extends Screen
             'activation_summary' => $this->activation_summary,
             'affiliate_placement_summary' => $this->affiliate_placement_summary,
             'support_notice' => $this->support_notice,
+            'withdrawal_status' => $withdrawalDisabled
+                ? __('1 — Temporary disable (withdrawal blocked)')
+                : __('0 — ON (withdrawal allowed)'),
+            'withdrawal_disabled_flag' => $withdrawalDisabled,
             'wallets' => $this->latestFor(UserWallet::class, 'user_wallets', $user->id),
             'investments' => $this->latestFor(Investment::class, 'investments', $user->id),
             'ledger_entries' => $this->latestFor(LedgerEntry::class, 'ledger_entries', $user->id),
@@ -139,6 +146,23 @@ class UserFullDataShowScreen extends Screen
                 ->route('platform.data.user-full-data'),
         ];
 
+        if ($target) {
+            $disabled = (bool) $target->withdrawals_disabled;
+            if ($disabled) {
+                $actions[] = Button::make(__('Withdrawal ON (0)'))
+                    ->icon('bs.check-circle')
+                    ->class('btn btn-success')
+                    ->confirm(__('Enable withdrawals for this member?'))
+                    ->method('enableWithdrawals');
+            } else {
+                $actions[] = Button::make(__('Temporary disable withdrawal (1)'))
+                    ->icon('bs.slash-circle')
+                    ->class('btn btn-warning')
+                    ->confirm(__('Temporarily disable withdrawals for this member? They will see a contact-support message.'))
+                    ->method('disableWithdrawals');
+            }
+        }
+
         if ($canViewAs) {
             $actions[] = Button::make(__('Login'))
                 ->icon('bs.box-arrow-in-right')
@@ -170,6 +194,36 @@ class UserFullDataShowScreen extends Screen
         return $viewAs->enter($request->user(), $target);
     }
 
+    public function disableWithdrawals(): RedirectResponse
+    {
+        $user = $this->user instanceof User
+            ? $this->user
+            : User::query()->findOrFail((int) request()->route('user'));
+
+        $user->forceFill(['withdrawals_disabled' => true])->save();
+
+        Toast::warning(__('Temporary disable — withdrawals OFF (1) for :member.', [
+            'member' => MemberCode::format($user->member_number),
+        ]));
+
+        return redirect()->route('platform.data.user-full-data.show', $user->id);
+    }
+
+    public function enableWithdrawals(): RedirectResponse
+    {
+        $user = $this->user instanceof User
+            ? $this->user
+            : User::query()->findOrFail((int) request()->route('user'));
+
+        $user->forceFill(['withdrawals_disabled' => false])->save();
+
+        Toast::success(__('Withdrawals ON (0) for :member.', [
+            'member' => MemberCode::format($user->member_number),
+        ]));
+
+        return redirect()->route('platform.data.user-full-data.show', $user->id);
+    }
+
     public function layout(): iterable
     {
         return [
@@ -188,7 +242,7 @@ class UserFullDataShowScreen extends Screen
                         Label::make('role_names')->title(__('Roles')),
                         Label::make('user.level')->title(__('Level')),
                         Label::make('user.is_blocked')->title(__('Blocked')),
-                        Label::make('user.withdrawals_disabled')->title(__('Withdrawals disabled')),
+                        Label::make('withdrawal_status')->title(__('Withdrawal status (0=ON, 1=temporary disable)')),
                         Label::make('user.created_at')->title(__('Joined')),
                     ]),
                 ],

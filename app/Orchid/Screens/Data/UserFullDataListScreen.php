@@ -58,7 +58,7 @@ class UserFullDataListScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Paste a wallet address (0x…) to open that member’s A–Z janamkundli: stakes, ICO, income sources, petrol/withdrawals and fees.');
+        return __('Search member ID / RC number / wallet (0x…) to open janamkundli. There you can temporary-disable withdrawal (1) or turn it ON (0).');
     }
 
     /**
@@ -101,6 +101,24 @@ class UserFullDataListScreen extends Screen
                 return redirect()->route('platform.data.user-full-data.show', $user->id);
             }
             Toast::warning(__('No member found for that wallet address.'));
+        }
+
+        // Member ID / RC number → open janamkundli directly.
+        $digits = preg_replace('/\D+/', '', $search);
+        if ($digits !== null && $digits !== '') {
+            $memberNo = (int) ltrim($digits, '0');
+            $byMember = $memberNo > 0
+                ? User::query()->where('member_number', $memberNo)->first()
+                : null;
+            if ($byMember) {
+                return redirect()->route('platform.data.user-full-data.show', $byMember->id);
+            }
+            if (ctype_digit($search)) {
+                $byId = User::query()->find((int) $search);
+                if ($byId) {
+                    return redirect()->route('platform.data.user-full-data.show', $byId->id);
+                }
+            }
         }
 
         return redirect()->route(

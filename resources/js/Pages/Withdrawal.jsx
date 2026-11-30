@@ -349,7 +349,7 @@ export default function Withdrawal({
                             <div className="mx-auto w-full min-w-0 max-w-lg">
                                 <MemberAlert variant="warning" className="mb-3">
                                     {withdrawal_lock_message
-                                        || 'Withdrawals are temporarily disabled for your account. Please contact support.'}
+                                        || 'Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'}
                                 </MemberAlert>
                             </div>
                         ) : null}
@@ -377,7 +377,7 @@ export default function Withdrawal({
                     {withdrawals_disabled || withdrawal_lock_message ? (
                         <MemberAlert variant="warning" className="mb-3">
                             {withdrawal_lock_message
-                                || 'Withdrawals are temporarily disabled for your account. Please contact support.'}
+                                || 'Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'}
                             {withdrawals_locked_until && !withdrawal_lock_message?.includes('24 hours') ? (
                                 <span className="mt-1 block text-xs opacity-90">
                                     Locked until {new Date(withdrawals_locked_until).toLocaleString()}
