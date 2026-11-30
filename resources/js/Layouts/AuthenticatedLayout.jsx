@@ -616,12 +616,12 @@ export default function AuthenticatedLayout({
             <GlobalFlashModal />
 
             {adminViewOnly ? (
-                <div className="fixed inset-x-0 top-0 z-[200] flex items-center justify-center border-b border-amber-400/40 bg-amber-500 px-3 py-2 shadow-md">
+                <div className="pointer-events-none fixed inset-x-0 top-3 z-[200] flex justify-center px-3">
                     <Link
                         href={routeHref('admin.view_as.exit')}
                         method="post"
                         as="button"
-                        className="rounded-md bg-slate-950 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-200 hover:bg-slate-800"
+                        className="pointer-events-auto rounded-md bg-slate-950 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-200 shadow-lg hover:bg-slate-800"
                     >
                         Back to admin
                     </Link>
