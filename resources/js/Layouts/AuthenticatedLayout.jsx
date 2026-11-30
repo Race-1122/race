@@ -559,6 +559,16 @@ export default function AuthenticatedLayout({
 
     const topBarRight = (
         <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
+            {adminViewOnly ? (
+                <Link
+                    href={routeHref('admin.view_as.exit')}
+                    method="post"
+                    as="button"
+                    className="rounded-md bg-slate-950 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-sky-200 ring-1 ring-sky-400/40 hover:bg-slate-800 sm:px-4 sm:text-xs"
+                >
+                    Back to admin
+                </Link>
+            ) : null}
             <Link
                 href={routeHref('profile.edit')}
                 aria-label="Settings"
@@ -615,19 +625,6 @@ export default function AuthenticatedLayout({
             {!adminViewOnly ? <MemberPopupModal /> : null}
             <GlobalFlashModal />
 
-            {adminViewOnly ? (
-                <div className="pointer-events-none fixed inset-x-0 top-3 z-[200] flex justify-center px-3">
-                    <Link
-                        href={routeHref('admin.view_as.exit')}
-                        method="post"
-                        as="button"
-                        className="pointer-events-auto rounded-md bg-slate-950 px-4 py-1.5 text-xs font-bold uppercase tracking-wide text-amber-200 shadow-lg hover:bg-slate-800"
-                    >
-                        Back to admin
-                    </Link>
-                </div>
-            ) : null}
-
             {open ? (
                 <button
                     type="button"
@@ -667,6 +664,8 @@ export default function AuthenticatedLayout({
                     initials={initials}
                     profileHref={routeHref('profile.edit')}
                     logoutHref={routeHref('logout')}
+                    adminViewOnly={adminViewOnly}
+                    backToAdminHref={routeHref('admin.view_as.exit')}
                 />
             ) : null}
 
