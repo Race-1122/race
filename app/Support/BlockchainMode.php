@@ -56,4 +56,22 @@ class BlockchainMode
             );
         }
     }
+
+    /**
+     * New package / participation rows from Laravel (POST /investments, InvestmentRecorder).
+     * Live default: forbidden — stake create is on-chain only; compound stays off-chain.
+     */
+    public static function allowInternalStakeCreate(): bool
+    {
+        return (bool) config('income.allow_internal_stake', false);
+    }
+
+    public static function assertInternalStakeCreateAllowed(): void
+    {
+        if (! self::allowInternalStakeCreate()) {
+            throw new \RuntimeException(
+                'Internal stake create is disabled. Open stakes on-chain only; use off-chain compound for virtual income.',
+            );
+        }
+    }
 }

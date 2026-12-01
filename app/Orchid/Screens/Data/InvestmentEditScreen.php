@@ -126,9 +126,17 @@ class InvestmentEditScreen extends Screen
     public function save(Request $request): RedirectResponse
     {
         $routeModel = $this->routeOrNew('investment', Investment::class);
-        $investment = $routeModel->exists
-            ? Investment::query()->findOrFail($routeModel->id)
-            : new Investment;
+        $isNew = ! $routeModel->exists;
+
+        if ($isNew && ! \App\Support\BlockchainMode::allowInternalStakeCreate()) {
+            Toast::error(__('New stakes are on-chain only. Admin cannot create investment packages.'));
+
+            return redirect()->route('platform.data.investments');
+        }
+
+        $investment = $isNew
+            ? new Investment
+            : Investment::query()->findOrFail($routeModel->id);
 
         $data = $request->validate([
             'investment.user_id' => ['required', 'integer', 'exists:users,id'],

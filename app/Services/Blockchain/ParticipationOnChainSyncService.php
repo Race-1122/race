@@ -3,30 +3,25 @@
 namespace App\Services\Blockchain;
 
 use App\Models\BlockchainParticipation;
-use App\Models\Investment;
 use App\Models\User;
 use App\Models\UserFundTransaction;
-use App\Services\Income\IncomeDispatcher;
-use App\Services\Income\InvestmentRecorder;
 use App\Services\Ledger\UserFundTransactionRecorder;
 use App\Services\Member\MemberActivationService;
-use App\Support\RewardPlan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Index on-chain ParticipationPurchased events — no reward calculation.
- * Triggers off-chain community referral ledger only (L1–L10).
+ * Index on-chain ParticipationPurchased events — no Laravel reward / referral calculation.
+ * Level income stays on-chain (CommunityReferralPaid). Compound stays off-chain.
  *
  * createAllStakes() emits multiple ParticipationPurchased logs in one tx —
- * each stake_index gets its own investment + participation + fund ledger row.
+ * each stake_index gets its own participation + fund ledger row.
  */
 class ParticipationOnChainSyncService
 {
     public function __construct(
         protected MemberActivationService $activation,
-        protected IncomeDispatcher $dispatcher,
         protected UserFundTransactionRecorder $fundLedger,
     ) {}
 
@@ -185,60 +180,15 @@ class ParticipationOnChainSyncService
         string $principal,
         int $lockDays,
     ): BlockchainParticipation {
-        $dailyPct = RewardPlan::growthDailyPercentForDuration($lockDays) ?? 0.0;
-
-        return DB::transaction(function () use ($user, $txHash, $wallet, $contract, $parsed, $principal, $lockDays, $dailyPct) {
+        return DB::transaction(function () use ($user, $txHash, $wallet, $contract, $parsed, $principal, $lockDays) {
             // Any ICO/Engine stake: activate ID + 24h withdrawal lock.
             $user->activateIdAndLockWithdrawalsAfterStake();
             $this->markParticipationActiveIfNeeded($user, true);
 
-            if (\App\Support\BlockchainMode::blockchainOnly()) {
-                $record = BlockchainParticipation::query()->create([
-                    'user_id' => $user->id,
-                    'investment_id' => null,
-                    'wallet_address' => $wallet,
-                    'tx_hash' => $txHash,
-                    'stake_index' => (int) $parsed['stake_index'],
-                    'principal_usdt' => $parsed['principal_usdt'],
-                    'lock_seconds' => (int) $parsed['lock_seconds'],
-                    'daily_rate_bps' => (int) $parsed['daily_rate_bps'],
-                    'contract_address' => $contract,
-                    'synced_at' => now(),
-                ]);
-
-                $this->fundLedger->record(
-                    $user,
-                    UserFundTransaction::TYPE_ICO_STAKE,
-                    UserFundTransaction::DIR_IN,
-                    $principal,
-                    null,
-                    $txHash,
-                    (int) $parsed['stake_index'],
-                    BlockchainParticipation::class,
-                    $record->id,
-                    'ICO / Engine stake indexed',
-                    ['lock_seconds' => (int) $parsed['lock_seconds']],
-                );
-
-                return $record->fresh();
-            }
-
-            $investment = Investment::query()->create([
-                'user_id' => $user->id,
-                'amount_usd' => $principal,
-                'duration_days' => $lockDays,
-                'roi_percent_monthly' => number_format($dailyPct * 30, 2, '.', ''),
-                'roi_percent_daily' => number_format($dailyPct, 4, '.', ''),
-                'total_roi_paid_usd' => '0.00',
-                'roi_payouts_done' => 0,
-                'cap_multiplier' => '1.00',
-                'status' => Investment::STATUS_ACTIVE,
-                'next_roi_at' => null,
-            ]);
-
+            // Index only — never create Laravel investments / community_referral from client-less sync.
             $record = BlockchainParticipation::query()->create([
                 'user_id' => $user->id,
-                'investment_id' => $investment->id,
+                'investment_id' => null,
                 'wallet_address' => $wallet,
                 'tx_hash' => $txHash,
                 'stake_index' => (int) $parsed['stake_index'],
@@ -249,8 +199,6 @@ class ParticipationOnChainSyncService
                 'synced_at' => now(),
             ]);
 
-            $this->dispatcher->onNewInvestment($investment, InvestmentRecorder::PAYMENT_USDT_WALLET);
-
             $this->fundLedger->record(
                 $user,
                 UserFundTransaction::TYPE_ICO_STAKE,
@@ -259,13 +207,12 @@ class ParticipationOnChainSyncService
                 null,
                 $txHash,
                 (int) $parsed['stake_index'],
-                Investment::class,
-                $investment->id,
-                'ICO / Engine stake → Active package',
+                BlockchainParticipation::class,
+                $record->id,
+                'ICO / Engine stake indexed',
                 [
-                    'stake_index' => (int) $parsed['stake_index'],
                     'lock_seconds' => (int) $parsed['lock_seconds'],
-                    'participation_id' => $record->id,
+                    'lock_days' => $lockDays,
                 ],
             );
 

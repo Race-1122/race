@@ -56,7 +56,17 @@ class InvestmentController extends Controller
 
     public function store(Request $request, InvestmentRecorder $recorder): RedirectResponse
     {
-        if (config('participation_contract.on_chain.enabled') || \App\Support\BlockchainMode::blockchainOnly()) {
+        // Product rule: new stakes only on-chain; compound is off-chain. Never trust client amount.
+        if (! \App\Support\BlockchainMode::allowInternalStakeCreate()) {
+            return back()->withErrors([
+                'amount_usd' => __('Staking is on-chain only. Connect your wallet and purchase via the smart contract.'),
+            ]);
+        }
+        if (
+            config('participation_contract.on_chain.enabled')
+            || \App\Support\BlockchainMode::blockchainOnly()
+            || \App\Support\BlockchainMode::onChainEnabled()
+        ) {
             return back()->withErrors([
                 'amount_usd' => __('Staking is on-chain only. Connect your wallet and purchase via the smart contract.'),
             ]);

@@ -39,6 +39,16 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Internal (off-chain) new stake creates
+    |--------------------------------------------------------------------------
+    | Default false: new stakes must be on-chain (Engine / WalletRace). Compound
+    | stays off-chain via virtual_income compound. Set true only in phpunit /
+    | emergency legacy — never on live.
+    */
+    'allow_internal_stake' => filter_var(env('ALLOW_INTERNAL_STAKE', false), FILTER_VALIDATE_BOOL),
+
+    /*
+    |--------------------------------------------------------------------------
     | Auto-claim cron (virtual income wallet)
     |--------------------------------------------------------------------------
     | Midnight batch credits everyone with accrued ROI into Virtual Income Wallet.
