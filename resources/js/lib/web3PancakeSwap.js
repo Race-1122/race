@@ -254,57 +254,22 @@ export async function swapExactTokens({
     return txHash;
 }
 
-export async function buyRaceWithUsdt({
-    walletAddress,
-    router,
-    usdtContract,
-    raceToken,
-    amountUsd,
-    slippageBps,
-    deadlineSeconds,
-    rpcUrl,
-}) {
-    assertOfficialUsdtContract(usdtContract);
-    const amountIn = parseTokenAmount(amountUsd, 18);
-    return swapExactTokens({
-        walletAddress,
-        router,
-        tokenIn: usdtContract,
-        tokenOut: raceToken,
-        amountIn,
-        slippageBps,
-        deadlineSeconds,
-        // Live RaceCoin still taxes pair→wallet 4%; minOut must allow that or the swap reverts.
-        // Laravel /swap/buy-make-whole then mints the 4% so the wallet ends at the full quote.
-        outputTransferTaxBps: RACE_TRANSFER_TAX_BPS,
-        rpcUrl,
-    });
+/**
+ * @deprecated Direct Pancake router swaps are disabled. Use RaceSwapController only.
+ */
+export async function buyRaceWithUsdt() {
+    throw new Error(
+        'Direct Pancake BUY is disabled. Configure RaceSwapController and use the Controller path.',
+    );
 }
 
-export async function sellRaceForUsdt({
-    walletAddress,
-    router,
-    usdtContract,
-    raceToken,
-    amountRace,
-    slippageBps,
-    deadlineSeconds,
-    rpcUrl,
-}) {
-    assertOfficialUsdtContract(usdtContract);
-    const amountIn = parseTokenAmount(amountRace, 18);
-    return swapExactTokens({
-        walletAddress,
-        router,
-        tokenIn: raceToken,
-        tokenOut: usdtContract,
-        amountIn,
-        slippageBps,
-        deadlineSeconds,
-        // RACE in: only ~96% hits the pair; quote from net.
-        inputTransferTaxBps: RACE_TRANSFER_TAX_BPS,
-        rpcUrl,
-    });
+/**
+ * @deprecated Direct Pancake router swaps are disabled. Use RaceSwapController only.
+ */
+export async function sellRaceForUsdt() {
+    throw new Error(
+        'Direct Pancake SELL is disabled. Configure RaceSwapController and use the Controller path.',
+    );
 }
 
 export function friendlySwapError(error) {

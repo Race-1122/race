@@ -2,3 +2,10 @@
 .env.backup
 .env.production
 .env.local
+.env.testnet
+.env.mainnet
+*.pem
+**/wallets/*.json
+**/secrets/**
+testnet-wallets.json
+.testnet-secrets/
