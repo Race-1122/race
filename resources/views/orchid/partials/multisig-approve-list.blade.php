@@ -92,6 +92,11 @@
         <span class="fs-5 fw-bold user-select-all ms-opid">—</span>
         <span class="ms-2 small text-muted ms-meta"></span>
     </p>
+    <div class="input-group input-group-sm mb-3" style="max-width:280px">
+        <span class="input-group-text">{{ __('Op id') }}</span>
+        <input type="text" class="form-control ms-opid-input" inputmode="numeric" placeholder="e.g. 7" autocomplete="off">
+        <button type="button" class="btn btn-outline-primary ms-sync-chain">{{ __('Chain sync') }}</button>
+    </div>
     <div class="d-flex flex-wrap gap-2 align-items-center">
         <button type="button" class="btn btn-success btn-sm ms-submit ms-btn-next">{{ __('1. Submit (Wallet A — 1 baar)') }}</button>
         <button type="button" class="btn btn-outline-success btn-sm ms-confirm ms-btn-wait">{{ __('2. Confirm (Wallet B/C)') }}</button>
@@ -115,11 +120,17 @@
         execute: '0e70306d',
         operationCount: '0x23d3c142',
         isSigner: '0x7df73e27',
-        approvalCount: '0x6a407888', // may differ — we track local + optional chain
+        approvalCount: '0x40ad01ea',
+        hasApproved: '0x2358d5a8',
+        // getOperation executed is word index 10 (0-based) in return blob
+        getOperation: '0x202e3924',
     };
 
     const statusEl = document.getElementById('ms-ops-status');
-    function setStatus(msg) { if (statusEl) statusEl.textContent = msg || ''; }
+    function setStatus(msg) {
+        if (statusEl) statusEl.textContent = msg || '';
+        if (msg) console.log('[multisig]', msg);
+    }
 
     function padAddr(addr) {
         return String(addr).toLowerCase().replace(/^0x/, '').padStart(64, '0');
@@ -164,6 +175,7 @@
         if (!multiSig) throw new Error('Multisig missing.');
         const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
         const from = (accounts[0] || '').toLowerCase();
+        if (!from) throw new Error('Wallet connect nahi hua.');
         const liveChain = await window.ethereum.request({ method: 'eth_chainId' });
         if (Number(liveChain) !== chainId) {
             await window.ethereum.request({
@@ -191,6 +203,31 @@
         const count = Number(BigInt(hex || '0x0'));
         if (count < 1) throw new Error('No Multisig ops yet.');
         return String(count - 1);
+    }
+    async function chainApprovalCount(id) {
+        const hex = await ethCall(multiSig, SEL.approvalCount + padUint(id));
+        return Number(BigInt(hex || '0x0'));
+    }
+    async function chainHasApproved(id, addr) {
+        const hex = await ethCall(multiSig, SEL.hasApproved + padUint(id) + padAddr(addr));
+        return BigInt(hex || '0x0') === 1n;
+    }
+    async function chainExecuted(id) {
+        // getOperation returns many fields; executed is the 11th static-ish slot before dynamic bytes complexity.
+        // Safer: approvalCount works on pending; if getOperation reverts use false.
+        try {
+            const hex = await ethCall(multiSig, SEL.getOperation + padUint(id));
+            const raw = String(hex || '').replace(/^0x/, '');
+            // Dynamic ABI: kind(0), target(1), value(2), data offset(3), ... executed is after amount.
+            // Use approvalCount + try confirm; executed flag from local after execute.
+            // Parse: for getOperation the return encoding has data as dynamic — executed is at a known offset after head.
+            // Head words: kind, target, value, dataOffset, oldSigner, newSigner, requestId, beneficiary, reasonHash, amount, executed, confirmations, eta
+            // = 13 words before/around data. executed at index 10.
+            if (raw.length >= 64 * 11) {
+                return BigInt('0x' + raw.slice(64 * 10, 64 * 11)) === 1n;
+            }
+        } catch (e) {}
+        return false;
     }
 
     function applyGuide(card, state) {
@@ -236,12 +273,14 @@
         if (confirms <= 0) {
             pillS?.classList.add('active');
             if (title) title.textContent = 'ABHI YE CLICK KARO → 1. Submit (Wallet A)';
-            if (detail) detail.textContent = 'Sirf ek baar. Submit ke baad system auto Confirm karega = 1/3. Phir Wallet B/C se Confirm.';
+            if (detail) detail.textContent = 'Sirf ek baar. Submit ke baad auto Confirm = 1/3. Phir Wallet B/C se Confirm. Op id box me number dikhna chahiye.';
             if (progress) progress.textContent = '0/3 confirms · Execute mat dabao';
             btnSubmit?.classList.add('ms-btn-next');
             btnConfirm?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
             if (btnExecute) btnExecute.disabled = true;
+            // Confirm ALWAYS clickable — chain sync / dusra phone ke liye
+            if (btnConfirm) btnConfirm.disabled = false;
             if (metaEl) metaEl.textContent = '(start: pehle Submit)';
             return;
         }
@@ -251,12 +290,13 @@
             pillS?.classList.add('done');
             pillC?.classList.add('active');
             if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet B — alag signer)';
-            if (detail) detail.textContent = 'Wallet A hatao. Dusra Multisig signer connect karo. Sirf Confirm. Submit DOBARA MAT dabao.';
+            if (detail) detail.textContent = 'Dusra Multisig signer connect karo. Sirf Confirm. Submit DOBARA MAT dabao. Agar Op id khali ho to box me type karo + Chain sync.';
             if (progress) progress.textContent = '1/3 confirms · abhi Execute mat dabao';
             btnConfirm?.classList.add('ms-btn-next');
             btnSubmit?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
             if (btnSubmit) btnSubmit.disabled = true;
+            if (btnConfirm) btnConfirm.disabled = false;
             if (btnExecute) btnExecute.disabled = true;
             if (metaEl) metaEl.textContent = '(1/3 — Wallet B Confirm)';
             return;
@@ -267,12 +307,13 @@
             pillS?.classList.add('done');
             pillC?.classList.add('active');
             if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet C — teesra signer)';
-            if (detail) detail.textContent = 'Teesra alag Multisig wallet connect karo. Sirf Confirm. Same Op id. Submit mat dabao.';
+            if (detail) detail.textContent = 'Teesra alag Multisig wallet connect karo. Sirf Confirm. Same Op id.';
             if (progress) progress.textContent = '2/3 confirms · Execute abhi bhi mat dabao';
             btnConfirm?.classList.add('ms-btn-next');
             btnSubmit?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
             if (btnSubmit) btnSubmit.disabled = true;
+            if (btnConfirm) btnConfirm.disabled = false;
             if (btnExecute) btnExecute.disabled = true;
             if (metaEl) metaEl.textContent = '(2/3 — Wallet C Confirm)';
             return;
@@ -284,12 +325,14 @@
         pillE?.classList.add('active');
         guide?.classList.add('ms-ok');
         if (title) title.textContent = 'ABHI YE CLICK KARO → 3. Execute';
-        if (detail) detail.textContent = '3/3 ho chuka. Kisi bhi Multisig signer se Execute dabao — tabhi funds/action complete hoga.';
+        if (detail) detail.textContent = '3/3 ho chuka. Kisi bhi Multisig signer se Execute dabao — tabhi action complete hoga.';
         if (progress) progress.textContent = '3/3 confirms · Execute ready';
         btnExecute?.classList.add('ms-btn-next');
         btnSubmit?.classList.add('ms-btn-wait');
         btnConfirm?.classList.add('ms-btn-wait');
         if (btnSubmit) btnSubmit.disabled = true;
+        if (btnConfirm) btnConfirm.disabled = false;
+        if (btnExecute) btnExecute.disabled = false;
         if (metaEl) metaEl.textContent = '(3/3 — Execute now)';
     }
 
@@ -299,14 +342,18 @@
         const calldata = (card.getAttribute('data-calldata') || '0x').toLowerCase();
         const valueWei = String(card.getAttribute('data-value') || '0');
         const opEl = card.querySelector('.ms-opid');
+        const opInput = card.querySelector('.ms-opid-input');
 
         let state = loadState(opKey);
         if (state.chainOpId && opEl) opEl.textContent = String(state.chainOpId);
+        if (state.chainOpId && opInput) opInput.value = String(state.chainOpId);
         applyGuide(card, state);
 
         function showOp(id) {
-            if (opEl) opEl.textContent = String(id);
-            state.chainOpId = String(id);
+            const sid = String(id);
+            if (opEl) opEl.textContent = sid;
+            if (opInput) opInput.value = sid;
+            state.chainOpId = sid;
             saveState(opKey, state);
         }
         function bump(confirms, extra) {
@@ -314,19 +361,80 @@
             saveState(opKey, state);
             applyGuide(card, state);
         }
+        function readOpIdFromUi() {
+            const fromInput = (opInput?.value || '').trim();
+            if (/^\d+$/.test(fromInput)) return fromInput;
+            const fromLabel = (opEl?.textContent || '').trim();
+            if (/^\d+$/.test(fromLabel)) return fromLabel;
+            if (state.chainOpId && /^\d+$/.test(String(state.chainOpId))) return String(state.chainOpId);
+            return '';
+        }
+        async function resolveOpId() {
+            let id = readOpIdFromUi();
+            if (!/^\d+$/.test(id)) {
+                id = await latestOpId();
+            }
+            showOp(id);
+            return id;
+        }
+        async function syncFromChain() {
+            if (!window.ethereum) throw new Error('Wallet se page open karo (TokenPocket / MetaMask).');
+            const id = await resolveOpId();
+            const [count, executed] = await Promise.all([
+                chainApprovalCount(id),
+                chainExecuted(id),
+            ]);
+            bump(executed ? 3 : Math.min(3, count), {
+                chainOpId: id,
+                executed: executed,
+                syncedAt: Date.now(),
+            });
+            setStatus('Chain sync Op #' + id + ' → ' + count + '/3 confirms' + (executed ? ' · EXECUTED' : ''));
+            return { id, count, executed };
+        }
 
-        card.querySelector('.ms-reset-guide')?.addEventListener('click', () => {
+        card.querySelector('.ms-reset-guide')?.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             state = {};
             saveState(opKey, state);
             if (opEl) opEl.textContent = '—';
+            if (opInput) opInput.value = '';
             applyGuide(card, state);
             setStatus('Guide reset. Naya Submit se shuru karo.');
         });
 
-        card.querySelector('.ms-submit')?.addEventListener('click', async () => {
+        card.querySelector('.ms-sync-chain')?.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             try {
+                setStatus('Chain sync…');
+                await syncFromChain();
+            } catch (err) {
+                setStatus(err.message || String(err));
+            }
+        });
+
+        card.querySelector('.ms-submit')?.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+                // Chain pe pehle se confirms hain to naya Submit mat banao
+                try {
+                    const existingId = readOpIdFromUi();
+                    if (existingId) {
+                        const c = await chainApprovalCount(existingId);
+                        const ex = await chainExecuted(existingId);
+                        if (!ex && c > 0) {
+                            bump(Math.min(3, c), { chainOpId: existingId });
+                            throw new Error('Op #' + existingId + ' pehle se ' + c + '/3. Naya Submit mat dabao — sirf Confirm / Execute.');
+                        }
+                    }
+                } catch (pre) {
+                    if (String(pre.message || '').includes('Naya Submit mat')) throw pre;
+                }
                 if ((state.confirms || 0) > 0 && !state.executed) {
-                    throw new Error('Is op pe Submit pehle ho chuka. Ab dusre wallet se sirf Confirm dabao. (Naya Submit mat karo)');
+                    throw new Error('Is guide pe Submit pehle ho chuka. Ab dusre wallet se sirf Confirm dabao.');
                 }
                 const from = await connectSigner();
                 setStatus('Step 1/3: Submit…');
@@ -334,65 +442,87 @@
                 const id = await latestOpId();
                 showOp(id);
                 setStatus('Step 1/3: Auto-Confirm (submitter)…');
-                await send(from, encodeConfirm(id));
-                bump(1, { submitter: from });
-                setStatus('DONE Submit. ABHI: Wallet B se sirf CONFIRM dabao (Submit nahi).');
-            } catch (e) {
-                setStatus(e.message || String(e));
+                try {
+                    await send(from, encodeConfirm(id));
+                } catch (confErr) {
+                    // agar pehle se confirm ho / user reject — chain se padho
+                    setStatus('Auto-Confirm skip/fail: ' + (confErr.message || confErr) + ' — Chain sync…');
+                }
+                const count = await chainApprovalCount(id);
+                bump(Math.max(1, Math.min(3, count)), { submitter: from, chainOpId: id });
+                setStatus('Submit OK Op #' + id + ' (' + Math.max(1, count) + '/3). ABHI: Wallet B se CONFIRM.');
+            } catch (err) {
+                setStatus(err.message || String(err));
             }
         });
 
-        card.querySelector('.ms-confirm')?.addEventListener('click', async () => {
+        card.querySelector('.ms-confirm')?.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             try {
+                setStatus('Confirm: wallet connect…');
                 const from = await connectSigner();
-                let id = (opEl?.textContent || '').trim();
-                if (!/^\d+$/.test(id)) {
-                    id = await latestOpId();
-                    showOp(id);
+                const id = await resolveOpId();
+
+                // Always trust chain for already-approved
+                let count = await chainApprovalCount(id);
+                const executed = await chainExecuted(id);
+                if (executed) {
+                    bump(3, { executed: true, chainOpId: id });
+                    throw new Error('Op #' + id + ' pehle se EXECUTED hai.');
                 }
-                if ((state.confirms || 0) <= 0) {
-                    throw new Error('Pehle Wallet A se Submit karo.');
+                if (await chainHasApproved(id, from)) {
+                    bump(Math.min(3, Math.max(count, 1)), { chainOpId: id });
+                    throw new Error('Is wallet ne Op #' + id + ' pehle Confirm kar diya (' + count + '/3). ALAG Multisig signer connect karo.');
                 }
-                if (state.submitter && from === String(state.submitter).toLowerCase() && (state.confirms || 0) >= 1) {
-                    throw new Error('Yeh Wallet A pehle confirm kar chuka. ALAG Multisig wallet connect karo (B ya C).');
+                if (count <= 0 && (state.confirms || 0) <= 0) {
+                    // still allow confirm — maybe submit without local auto-confirm; chain will revert if op invalid
+                    setStatus('Warning: chain pe 0 confirms — phir bhi Confirm try (Submit hua ho to chalega)…');
                 }
-                if (Array.isArray(state.confirmedBy) && state.confirmedBy.includes(from)) {
-                    throw new Error('Is wallet ne pehle Confirm kar diya. Teesra ALAG signer use karo.');
-                }
-                setStatus('Confirming op #' + id + '…');
+
+                setStatus('Confirming op #' + id + ' from ' + from.slice(0, 10) + '…');
                 await send(from, encodeConfirm(id));
+                count = await chainApprovalCount(id);
                 const list = Array.isArray(state.confirmedBy) ? state.confirmedBy.slice() : [];
-                if (state.submitter) list.push(String(state.submitter).toLowerCase());
                 list.push(from);
-                const unique = Array.from(new Set(list));
-                const next = Math.min(3, Math.max(Number(state.confirms || 1) + 1, unique.length));
-                bump(next, { confirmedBy: unique });
-                if (next < 3) {
-                    setStatus('Confirm OK (' + next + '/3). ABHI: agli ALAG Multisig wallet se sirf CONFIRM.');
+                bump(Math.min(3, count), {
+                    chainOpId: id,
+                    confirmedBy: Array.from(new Set(list)),
+                });
+                if (count < 3) {
+                    setStatus('Confirm OK Op #' + id + ' (' + count + '/3). Agli ALAG wallet se CONFIRM.');
                 } else {
-                    setStatus('3/3 ready. ABHI: EXECUTE dabao.');
+                    setStatus('3/3 ready Op #' + id + '. ABHI EXECUTE dabao.');
                 }
-            } catch (e) {
-                setStatus(e.message || String(e));
+            } catch (err) {
+                setStatus(err.message || String(err));
             }
         });
 
-        card.querySelector('.ms-execute')?.addEventListener('click', async () => {
+        card.querySelector('.ms-execute')?.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
             try {
-                if ((state.confirms || 0) < 3) {
-                    throw new Error('Execute abhi nahi. Pehle 3/3 Confirm chahiye. Abhi ' + (state.confirms || 0) + '/3. Error “need 3” yahi se aata hai.');
+                const id = await resolveOpId();
+                let count = await chainApprovalCount(id);
+                if (count < 3) {
+                    bump(count, { chainOpId: id });
+                    throw new Error('Execute abhi nahi. Chain pe ' + count + '/3. Pehle Confirm.');
                 }
                 const from = await connectSigner();
-                let id = (opEl?.textContent || '').trim();
-                if (!/^\d+$/.test(id)) throw new Error('Op id missing.');
                 setStatus('Executing op #' + id + '…');
                 await send(from, encodeExecute(id));
-                bump(3, { executed: true });
+                bump(3, { executed: true, chainOpId: id });
                 setStatus('Execute SUCCESS ✔ Op #' + id);
-            } catch (e) {
-                setStatus(e.message || String(e));
+            } catch (err) {
+                setStatus(err.message || String(err));
             }
         });
+
+        // Auto sync if we already know an op id
+        if (state.chainOpId && window.ethereum) {
+            syncFromChain().catch(() => {});
+        }
     });
 })();
 </script>
