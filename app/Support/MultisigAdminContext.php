@@ -161,6 +161,12 @@ final class MultisigAdminContext
     {
         return '0x43bb18ff'.self::boolWord($on);
     }
+
+    /** setPriceUsdtPerRace(uint256) — RaceInternalSwap (wei, 18 decimals) */
+    public static function setPriceUsdtPerRaceCalldata(string $priceWei): string
+    {
+        return '0xfbc18b9a'.self::padUint($priceWei);
+    }
 }
 
 

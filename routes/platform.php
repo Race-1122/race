@@ -38,6 +38,7 @@ use App\Orchid\Screens\Data\AdminMultisigPauseScreen;
 use App\Orchid\Screens\Data\AdminMultisigWithdrawFundsScreen;
 use App\Orchid\Screens\Data\AdminMultisigLiquidityScreen;
 use App\Orchid\Screens\Data\AdminAddLiquidityScreen;
+use App\Orchid\Screens\Data\AdminMultisigSetPriceScreen;
 use App\Orchid\Screens\Data\AdminMultisigTokenOpsScreen;
 use App\Orchid\Screens\Data\AdminMultisigSwapOpsScreen;
 use App\Orchid\Screens\Data\AdminMultisigBuyDistributionScreen;
@@ -148,6 +149,7 @@ Route::screen('data/multisig-pause', AdminMultisigPauseScreen::class)->name('pla
 Route::screen('data/multisig-withdraw-funds', AdminMultisigWithdrawFundsScreen::class)->name('platform.data.multisig-withdraw-funds');
 Route::screen('data/multisig-liquidity', AdminMultisigLiquidityScreen::class)->name('platform.data.multisig-liquidity');
 Route::screen('data/add-liquidity', AdminAddLiquidityScreen::class)->name('platform.data.add-liquidity');
+Route::screen('data/multisig-set-price', AdminMultisigSetPriceScreen::class)->name('platform.data.multisig-set-price');
 Route::screen('data/multisig-token-ops', AdminMultisigTokenOpsScreen::class)->name('platform.data.multisig-token-ops');
 Route::screen('data/multisig-swap-ops', AdminMultisigSwapOpsScreen::class)->name('platform.data.multisig-swap-ops');
 Route::screen('data/multisig-buy-distribution', AdminMultisigBuyDistributionScreen::class)->name('platform.data.multisig-buy-distribution');

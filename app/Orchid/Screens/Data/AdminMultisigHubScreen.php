@@ -39,6 +39,11 @@ class AdminMultisigHubScreen extends Screen
                     'route' => 'platform.data.add-liquidity',
                 ],
                 [
+                    'title' => __('Set swap price'),
+                    'desc' => __('User panel price — Multisig setPriceUsdtPerRace'),
+                    'route' => 'platform.data.multisig-set-price',
+                ],
+                [
                     'title' => __('Liquidity withdraw'),
                     'desc' => __('InternalSwap vault se Multisig withdrawLiquidity'),
                     'route' => 'platform.data.multisig-liquidity',

@@ -84,6 +84,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.add-liquidity')
                 ->permission('platform.data'),
 
+            Menu::make(__('Set swap price'))
+                ->icon('bs.currency-dollar')
+                ->route('platform.data.multisig-set-price')
+                ->permission('platform.data'),
+
             Menu::make(__('Liquidity withdraw'))
                 ->icon('bs.droplet')
                 ->route('platform.data.multisig-liquidity')
