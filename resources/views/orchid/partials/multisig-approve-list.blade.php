@@ -47,7 +47,10 @@
         </tbody>
     </table>
     <p class="small text-danger mb-2">
-        {{ __('Ek wallet akela complete NAHI kar sakta. 3 alag Multisig signers chahiye. Purane incomplete Op ignore karke naya Prepare + ek hi card use karo.') }}
+        {{ __('Ek wallet akela complete NAHI kar sakta. 3 alag Multisig signers chahiye. Submit sirf 1 baar — phir same Op id pe Confirm ×2 → Execute. Naya Submit mat dabao.') }}
+    </p>
+    <p class="small text-danger mb-2">
+        {{ __('Execute tabhi chalega jab chain pe 3/3 unique confirms hon. 1/3 ya 2/3 pe Execute revert / band — pehle ALAG wallets se Confirm.') }}
     </p>
     <p class="small mb-1"><strong>Multisig:</strong> <code class="user-select-all">{{ $multisig }}</code></p>
     <p class="small mb-1"><strong>{{ __('Signers (3 of these)') }}:</strong></p>
@@ -100,9 +103,11 @@
     <div class="d-flex flex-wrap gap-2 align-items-center">
         <button type="button" class="btn btn-success btn-sm ms-submit ms-btn-next">{{ __('1. Submit (Wallet A — 1 baar)') }}</button>
         <button type="button" class="btn btn-outline-success btn-sm ms-confirm ms-btn-wait">{{ __('2. Confirm (Wallet B/C)') }}</button>
-        <button type="button" class="btn btn-primary btn-sm ms-execute ms-btn-wait" disabled>{{ __('3. Execute (sirf 3/3 ke baad)') }}</button>
+        <button type="button" class="btn btn-primary btn-sm ms-execute ms-btn-wait">{{ __('3. Execute (3/3 ke baad)') }}</button>
+        <button type="button" class="btn btn-outline-info btn-sm ms-find-op">{{ __('Find Op on chain') }}</button>
         <button type="button" class="btn btn-outline-secondary btn-sm ms-reset-guide">{{ __('Guide reset') }}</button>
     </div>
+    <p class="small mt-2 mb-0 text-muted ms-signer-status"></p>
 </div>
 @empty
 <div class="alert alert-warning">{{ __('Is page pe abhi koi Multisig op nahi — pehle form bharo / Prepare dabao / addresses check karo.') }}</div>
@@ -113,6 +118,8 @@
     const multiSig = String(@json($multisig) || '').toLowerCase();
     const chainId = Number(@json($chainId));
     const storagePrefix = String(@json($storagePrefix));
+    const knownSigners = (@json($signers) || []).map((s) => String(s).toLowerCase());
+    const PUBLIC_RPC = 'https://bsc-dataseed.binance.org/';
 
     const SEL = {
         submit: '7f596f15',
@@ -122,7 +129,6 @@
         isSigner: '0x7df73e27',
         approvalCount: '0x40ad01ea',
         hasApproved: '0x2358d5a8',
-        // getOperation executed is word index 10 (0-based) in return blob
         getOperation: '0x202e3924',
     };
 
@@ -157,7 +163,25 @@
     }
 
     async function ethCall(to, data) {
-        return window.ethereum.request({ method: 'eth_call', params: [{ to, data }, 'latest'] });
+        // Prefer public BSC RPC — wallet eth_call often POSTs to the admin page URL (405).
+        try {
+            const response = await fetch(PUBLIC_RPC, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'eth_call',
+                    params: [{ to, data }, 'latest'],
+                }),
+            });
+            const payload = await response.json();
+            if (payload?.error) throw new Error(payload.error.message || 'RPC eth_call failed');
+            return payload?.result || '0x0';
+        } catch (rpcErr) {
+            if (!window.ethereum) throw rpcErr;
+            return window.ethereum.request({ method: 'eth_call', params: [{ to, data }, 'latest'] });
+        }
     }
     async function waitReceipt(hash) {
         for (let i = 0; i < 45; i++) {
@@ -213,21 +237,53 @@
         return BigInt(hex || '0x0') === 1n;
     }
     async function chainExecuted(id) {
-        // getOperation returns many fields; executed is the 11th static-ish slot before dynamic bytes complexity.
-        // Safer: approvalCount works on pending; if getOperation reverts use false.
         try {
             const hex = await ethCall(multiSig, SEL.getOperation + padUint(id));
             const raw = String(hex || '').replace(/^0x/, '');
-            // Dynamic ABI: kind(0), target(1), value(2), data offset(3), ... executed is after amount.
-            // Use approvalCount + try confirm; executed flag from local after execute.
-            // Parse: for getOperation the return encoding has data as dynamic — executed is at a known offset after head.
-            // Head words: kind, target, value, dataOffset, oldSigner, newSigner, requestId, beneficiary, reasonHash, amount, executed, confirmations, eta
-            // = 13 words before/around data. executed at index 10.
+            // Head: kind,target,value,dataOffset,oldSigner,newSigner,requestId,beneficiary,reasonHash,amount,executed,...
             if (raw.length >= 64 * 11) {
                 return BigInt('0x' + raw.slice(64 * 10, 64 * 11)) === 1n;
             }
         } catch (e) {}
         return false;
+    }
+    async function chainOpMatch(id, wantTarget, wantData) {
+        try {
+            const hex = await ethCall(multiSig, SEL.getOperation + padUint(id));
+            const raw = String(hex || '').replace(/^0x/, '');
+            if (raw.length < 64 * 4) return null;
+            const target = ('0x' + raw.slice(64 * 1 + 24, 64 * 2)).toLowerCase();
+            const dataOffset = Number(BigInt('0x' + raw.slice(64 * 3, 64 * 4)));
+            const dataStart = dataOffset * 2;
+            const dataLen = Number(BigInt('0x' + raw.slice(dataStart, dataStart + 64)));
+            const dataHex = ('0x' + raw.slice(dataStart + 64, dataStart + 64 + dataLen * 2)).toLowerCase();
+            const executed = raw.length >= 64 * 11
+                ? BigInt('0x' + raw.slice(64 * 10, 64 * 11)) === 1n
+                : false;
+            const confirms = raw.length >= 64 * 12
+                ? Number(BigInt('0x' + raw.slice(64 * 11, 64 * 12)))
+                : 0;
+            const okTarget = !wantTarget || target === wantTarget.toLowerCase();
+            const okData = !wantData || dataHex === wantData.toLowerCase();
+            return { target, dataHex, executed, confirms, match: okTarget && okData };
+        } catch (e) {
+            return null;
+        }
+    }
+    async function findBestMatchingOp(wantTarget, wantData) {
+        const latest = Number(await latestOpId());
+        let best = null;
+        const from = Math.max(0, latest - 40);
+        for (let id = latest; id >= from; id--) {
+            const info = await chainOpMatch(id, wantTarget, wantData);
+            if (!info || !info.match || info.executed) continue;
+            const count = await chainApprovalCount(id);
+            if (!best || count > best.count || (count === best.count && id > best.id)) {
+                best = { id: String(id), count, ...info };
+            }
+            if (count >= 3) break;
+        }
+        return best;
     }
 
     function applyGuide(card, state) {
@@ -238,6 +294,7 @@
         const detail = card.querySelector('.ms-next-detail');
         const progress = card.querySelector('.ms-progress');
         const metaEl = card.querySelector('.ms-meta');
+        const signerStatus = card.querySelector('.ms-signer-status');
         const btnSubmit = card.querySelector('.ms-submit');
         const btnConfirm = card.querySelector('.ms-confirm');
         const btnExecute = card.querySelector('.ms-execute');
@@ -251,6 +308,9 @@
         });
         [pillS, pillC, pillE].forEach((p) => p?.classList.remove('active', 'done'));
         guide?.classList.remove('ms-warn', 'ms-ok');
+        if (signerStatus) {
+            signerStatus.textContent = state.signerLine || '';
+        }
 
         if (executed) {
             guide?.classList.add('ms-ok');
@@ -258,7 +318,7 @@
             pillC?.classList.add('done');
             pillE?.classList.add('done');
             if (title) title.textContent = 'HO GAYA ✔ Execute complete';
-            if (detail) detail.textContent = 'Is op ka kaam chain pe complete hai. Naya kaam ke liye naya Prepare karo.';
+            if (detail) detail.textContent = 'Is op ka kaam chain pe complete hai.';
             if (progress) progress.textContent = '3/3 · Executed';
             if (metaEl) metaEl.textContent = '(executed ✔)';
             btnSubmit?.classList.add('ms-btn-wait');
@@ -270,17 +330,18 @@
             return;
         }
 
+        // Execute ALWAYS clickable (except after executed) — chain pe check hoga.
+        if (btnExecute) btnExecute.disabled = false;
+        if (btnConfirm) btnConfirm.disabled = false;
+
         if (confirms <= 0) {
             pillS?.classList.add('active');
             if (title) title.textContent = 'ABHI YE CLICK KARO → 1. Submit (Wallet A)';
-            if (detail) detail.textContent = 'Sirf ek baar. Submit ke baad auto Confirm = 1/3. Phir Wallet B/C se Confirm. Op id box me number dikhna chahiye.';
-            if (progress) progress.textContent = '0/3 confirms · Execute mat dabao';
+            if (detail) detail.textContent = 'Sirf ek baar. Submit ke baad Op id lock ho jayega. Dobara Submit mat dabao.';
+            if (progress) progress.textContent = '0/3 confirms';
             btnSubmit?.classList.add('ms-btn-next');
             btnConfirm?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
-            if (btnExecute) btnExecute.disabled = true;
-            // Confirm ALWAYS clickable — chain sync / dusra phone ke liye
-            if (btnConfirm) btnConfirm.disabled = false;
             if (metaEl) metaEl.textContent = '(start: pehle Submit)';
             return;
         }
@@ -289,15 +350,13 @@
             guide?.classList.add('ms-warn');
             pillS?.classList.add('done');
             pillC?.classList.add('active');
-            if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet B — alag signer)';
-            if (detail) detail.textContent = 'Dusra Multisig signer connect karo. Sirf Confirm. Submit DOBARA MAT dabao. Agar Op id khali ho to box me type karo + Chain sync.';
-            if (progress) progress.textContent = '1/3 confirms · abhi Execute mat dabao';
+            if (title) title.textContent = 'ABHI → 2. Confirm (Wallet B — ALAG signer)';
+            if (detail) detail.textContent = 'Same Op id. Submit DOBARA MAT. Pehle confirm wala wallet dobara Confirm nahi kar sakta.';
+            if (progress) progress.textContent = '1/3 confirms · Execute abhi fail hoga (need 3)';
             btnConfirm?.classList.add('ms-btn-next');
             btnSubmit?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
             if (btnSubmit) btnSubmit.disabled = true;
-            if (btnConfirm) btnConfirm.disabled = false;
-            if (btnExecute) btnExecute.disabled = true;
             if (metaEl) metaEl.textContent = '(1/3 — Wallet B Confirm)';
             return;
         }
@@ -306,15 +365,13 @@
             guide?.classList.add('ms-warn');
             pillS?.classList.add('done');
             pillC?.classList.add('active');
-            if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet C — teesra signer)';
-            if (detail) detail.textContent = 'Teesra alag Multisig wallet connect karo. Sirf Confirm. Same Op id.';
-            if (progress) progress.textContent = '2/3 confirms · Execute abhi bhi mat dabao';
+            if (title) title.textContent = 'ABHI → 2. Confirm (Wallet C — TEESRA alag signer)';
+            if (detail) detail.textContent = 'Abhi 2/3. Execute isliye nahi chalega. Teesra DIFFERENT Multisig wallet se Confirm.';
+            if (progress) progress.textContent = '2/3 confirms · Execute abhi fail hoga (need 3)';
             btnConfirm?.classList.add('ms-btn-next');
             btnSubmit?.classList.add('ms-btn-wait');
             btnExecute?.classList.add('ms-btn-wait');
             if (btnSubmit) btnSubmit.disabled = true;
-            if (btnConfirm) btnConfirm.disabled = false;
-            if (btnExecute) btnExecute.disabled = true;
             if (metaEl) metaEl.textContent = '(2/3 — Wallet C Confirm)';
             return;
         }
@@ -325,14 +382,12 @@
         pillE?.classList.add('active');
         guide?.classList.add('ms-ok');
         if (title) title.textContent = 'ABHI YE CLICK KARO → 3. Execute';
-        if (detail) detail.textContent = '3/3 ho chuka. Kisi bhi Multisig signer se Execute dabao — tabhi action complete hoga.';
+        if (detail) detail.textContent = 'Chain pe 3/3. Kisi bhi Multisig signer se Execute dabao.';
         if (progress) progress.textContent = '3/3 confirms · Execute ready';
         btnExecute?.classList.add('ms-btn-next');
         btnSubmit?.classList.add('ms-btn-wait');
         btnConfirm?.classList.add('ms-btn-wait');
         if (btnSubmit) btnSubmit.disabled = true;
-        if (btnConfirm) btnConfirm.disabled = false;
-        if (btnExecute) btnExecute.disabled = false;
         if (metaEl) metaEl.textContent = '(3/3 — Execute now)';
     }
 
@@ -365,31 +420,49 @@
             const fromInput = (opInput?.value || '').trim();
             if (/^\d+$/.test(fromInput)) return fromInput;
             const fromLabel = (opEl?.textContent || '').trim();
-            if (/^\d+$/.test(fromLabel)) return fromLabel;
+            if (/^\d+$/.test(fromLabel) && fromLabel !== '—') return fromLabel;
             if (state.chainOpId && /^\d+$/.test(String(state.chainOpId))) return String(state.chainOpId);
             return '';
         }
-        async function resolveOpId() {
+        async function resolveOpId(allowLatestFallback) {
             let id = readOpIdFromUi();
             if (!/^\d+$/.test(id)) {
+                if (!allowLatestFallback) {
+                    throw new Error('Pehle Op id box me number daalo (ya Find Op / Submit). Galat latest Op Confirm mat karo.');
+                }
                 id = await latestOpId();
             }
             showOp(id);
             return id;
         }
-        async function syncFromChain() {
-            if (!window.ethereum) throw new Error('Wallet se page open karo (TokenPocket / MetaMask).');
-            const id = await resolveOpId();
-            const [count, executed] = await Promise.all([
+        async function refreshSignerLine(id) {
+            if (!knownSigners.length) return '';
+            const parts = [];
+            let yes = 0;
+            for (const s of knownSigners) {
+                const ok = await chainHasApproved(id, s);
+                if (ok) yes += 1;
+                parts.push((ok ? '✔' : '·') + ' ' + s.slice(0, 6) + '…' + s.slice(-4));
+            }
+            return yes + '/5 signers approved: ' + parts.join('  ');
+        }
+        async function syncFromChain(idOverride) {
+            const id = idOverride || await resolveOpId(false);
+            const [count, executed, signerLine] = await Promise.all([
                 chainApprovalCount(id),
                 chainExecuted(id),
+                refreshSignerLine(id),
             ]);
             bump(executed ? 3 : Math.min(3, count), {
                 chainOpId: id,
                 executed: executed,
+                signerLine: signerLine,
                 syncedAt: Date.now(),
             });
-            setStatus('Chain sync Op #' + id + ' → ' + count + '/3 confirms' + (executed ? ' · EXECUTED' : ''));
+            setStatus(
+                'Chain sync Op #' + id + ' → ' + count + '/3 confirms'
+                + (executed ? ' · EXECUTED' : (count < 3 ? ' · Execute ke liye ' + (3 - count) + ' aur ALAG Confirm' : ' · Execute ready'))
+            );
             return { id, count, executed };
         }
 
@@ -415,23 +488,45 @@
             }
         });
 
+        card.querySelector('.ms-find-op')?.addEventListener('click', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            try {
+                setStatus('Chain pe matching Op dhoondh rahe hain…');
+                const best = await findBestMatchingOp(target, calldata);
+                if (!best) throw new Error('Is step ka pending Op nahi mila. Pehle Submit karo.');
+                showOp(best.id);
+                await syncFromChain(best.id);
+                setStatus('Found Op #' + best.id + ' (' + best.count + '/3). Ab ALAG wallets se Confirm / Execute.');
+            } catch (err) {
+                setStatus(err.message || String(err));
+            }
+        });
+
         card.querySelector('.ms-submit')?.addEventListener('click', async (e) => {
             e.preventDefault();
             e.stopPropagation();
             try {
-                // Chain pe pehle se confirms hain to naya Submit mat banao
                 try {
                     const existingId = readOpIdFromUi();
                     if (existingId) {
                         const c = await chainApprovalCount(existingId);
                         const ex = await chainExecuted(existingId);
                         if (!ex && c > 0) {
-                            bump(Math.min(3, c), { chainOpId: existingId });
+                            await syncFromChain(existingId);
                             throw new Error('Op #' + existingId + ' pehle se ' + c + '/3. Naya Submit mat dabao — sirf Confirm / Execute.');
+                        }
+                    } else {
+                        // Same calldata ka purana pending op? reuse
+                        const best = await findBestMatchingOp(target, calldata);
+                        if (best && best.count > 0) {
+                            showOp(best.id);
+                            await syncFromChain(best.id);
+                            throw new Error('Chain pe pehle se Op #' + best.id + ' (' + best.count + '/3) hai. Naya Submit mat — Confirm karo.');
                         }
                     }
                 } catch (pre) {
-                    if (String(pre.message || '').includes('Naya Submit mat')) throw pre;
+                    if (/Naya Submit|Confirm karo/.test(String(pre.message || ''))) throw pre;
                 }
                 if ((state.confirms || 0) > 0 && !state.executed) {
                     throw new Error('Is guide pe Submit pehle ho chuka. Ab dusre wallet se sirf Confirm dabao.');
@@ -445,12 +540,10 @@
                 try {
                     await send(from, encodeConfirm(id));
                 } catch (confErr) {
-                    // agar pehle se confirm ho / user reject — chain se padho
                     setStatus('Auto-Confirm skip/fail: ' + (confErr.message || confErr) + ' — Chain sync…');
                 }
-                const count = await chainApprovalCount(id);
-                bump(Math.max(1, Math.min(3, count)), { submitter: from, chainOpId: id });
-                setStatus('Submit OK Op #' + id + ' (' + Math.max(1, count) + '/3). ABHI: Wallet B se CONFIRM.');
+                await syncFromChain(id);
+                setStatus('Submit OK Op #' + id + '. ABHI: Wallet B (ALAG) se CONFIRM. Op id lock rakho.');
             } catch (err) {
                 setStatus(err.message || String(err));
             }
@@ -462,9 +555,8 @@
             try {
                 setStatus('Confirm: wallet connect…');
                 const from = await connectSigner();
-                const id = await resolveOpId();
+                const id = await resolveOpId(false);
 
-                // Always trust chain for already-approved
                 let count = await chainApprovalCount(id);
                 const executed = await chainExecuted(id);
                 if (executed) {
@@ -472,25 +564,16 @@
                     throw new Error('Op #' + id + ' pehle se EXECUTED hai.');
                 }
                 if (await chainHasApproved(id, from)) {
-                    bump(Math.min(3, Math.max(count, 1)), { chainOpId: id });
-                    throw new Error('Is wallet ne Op #' + id + ' pehle Confirm kar diya (' + count + '/3). ALAG Multisig signer connect karo.');
-                }
-                if (count <= 0 && (state.confirms || 0) <= 0) {
-                    // still allow confirm — maybe submit without local auto-confirm; chain will revert if op invalid
-                    setStatus('Warning: chain pe 0 confirms — phir bhi Confirm try (Submit hua ho to chalega)…');
+                    await syncFromChain(id);
+                    throw new Error('Is wallet ne Op #' + id + ' pehle Confirm kar diya (' + count + '/3). MetaMask me ALAG Multisig signer switch karo.');
                 }
 
                 setStatus('Confirming op #' + id + ' from ' + from.slice(0, 10) + '…');
                 await send(from, encodeConfirm(id));
                 count = await chainApprovalCount(id);
-                const list = Array.isArray(state.confirmedBy) ? state.confirmedBy.slice() : [];
-                list.push(from);
-                bump(Math.min(3, count), {
-                    chainOpId: id,
-                    confirmedBy: Array.from(new Set(list)),
-                });
+                await syncFromChain(id);
                 if (count < 3) {
-                    setStatus('Confirm OK Op #' + id + ' (' + count + '/3). Agli ALAG wallet se CONFIRM.');
+                    setStatus('Confirm OK Op #' + id + ' (' + count + '/3). Ab ' + (3 - count) + ' aur ALAG wallet se CONFIRM — Execute abhi nahi.');
                 } else {
                     setStatus('3/3 ready Op #' + id + '. ABHI EXECUTE dabao.');
                 }
@@ -503,11 +586,16 @@
             e.preventDefault();
             e.stopPropagation();
             try {
-                const id = await resolveOpId();
-                let count = await chainApprovalCount(id);
-                if (count < 3) {
-                    bump(count, { chainOpId: id });
-                    throw new Error('Execute abhi nahi. Chain pe ' + count + '/3. Pehle Confirm.');
+                const id = await resolveOpId(false);
+                const synced = await syncFromChain(id);
+                if (synced.executed) {
+                    throw new Error('Op #' + id + ' pehle se EXECUTED hai.');
+                }
+                if (synced.count < 3) {
+                    throw new Error(
+                        'Execute nahi chalega — chain pe sirf ' + synced.count + '/3 confirms. '
+                        + 'Pehle ' + (3 - synced.count) + ' ALAG Multisig wallet se Confirm (same Op #' + id + ').'
+                    );
                 }
                 const from = await connectSigner();
                 setStatus('Executing op #' + id + '…');
@@ -519,10 +607,20 @@
             }
         });
 
-        // Auto sync if we already know an op id
-        if (state.chainOpId && window.ethereum) {
-            syncFromChain().catch(() => {});
-        }
+        // Prefer chain truth over localStorage
+        (async () => {
+            try {
+                if (readOpIdFromUi()) {
+                    await syncFromChain();
+                    return;
+                }
+                const best = await findBestMatchingOp(target, calldata);
+                if (best) {
+                    showOp(best.id);
+                    await syncFromChain(best.id);
+                }
+            } catch (e) {}
+        })();
     });
 })();
 </script>
