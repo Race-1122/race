@@ -6,6 +6,7 @@ use App\Models\RaceCoinSwap;
 use App\Models\User;
 use App\Models\UserFundTransaction;
 use App\Models\UserWallet;
+use App\Services\Blockchain\RaceInternalSwapPriceService;
 use App\Services\Blockchain\RacePancakePriceService;
 use App\Services\Ledger\UserFundTransactionRecorder;
 use App\Support\RewardPlan;
@@ -14,14 +15,19 @@ use Illuminate\Support\Facades\DB;
 class RaceCoinService
 {
     /**
-     * Display + Internal Swap quote: live Pancake RACE/USDT when available.
-     * Falls back to ICO phase price only if RPC/pool fails.
+     * Withdraw + display quote: InternalSwap live price first (same as Swap UI),
+     * then Pancake via Engine/ICO, then ICO phase fallback.
      */
     public function priceUsd(): float
     {
-        $live = app(RacePancakePriceService::class)->priceUsd();
-        if ($live !== null && $live > 0) {
-            return $live;
+        $swap = app(RaceInternalSwapPriceService::class)->priceUsd();
+        if ($swap !== null && $swap > 0) {
+            return $swap;
+        }
+
+        $pancake = app(RacePancakePriceService::class)->priceUsd();
+        if ($pancake !== null && $pancake > 0) {
+            return $pancake;
         }
 
         return $this->icoPhasePriceUsd();
