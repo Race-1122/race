@@ -38,6 +38,8 @@ const ERC20 = {
 
 const INTERNAL = {
     priceUsdtPerRace: '0xe4c69bc8',
+    /** RaceInternalSwap.effectivePriceUsdtPerRace() — pool USDT÷RACE when reserves live */
+    effectivePriceUsdtPerRace: '0x8d7f439a',
     getReserves: '0x0902f1ac',
 };
 
@@ -83,9 +85,26 @@ export async function readDistributionEnabled({ controller, rpcUrl }) {
     return word(hex, 0) === 1n;
 }
 
-/** USDT per 1 RACE (18 decimals wei), from InternalSwap vault price. */
+/** USDT per 1 RACE (18 decimals wei). Prefers pool-basis effectivePrice, else reserves ratio, else stored price. */
 export async function readInternalPriceUsdtPerRace({ internalSwap, rpcUrl }) {
     if (!internalSwap) return 0n;
+    try {
+        const eff = await ethCall({
+            to: internalSwap,
+            data: INTERNAL.effectivePriceUsdtPerRace,
+            rpcUrl,
+        });
+        const v = word(eff, 0);
+        if (v > 0n) return v;
+    } catch {
+        /* pre-upgrade vault may not have effectivePrice */
+    }
+    try {
+        const { ratioWei } = await readInternalReserves({ internalSwap, rpcUrl });
+        if (ratioWei > 0n) return ratioWei;
+    } catch {
+        /* ignore */
+    }
     const hex = await ethCall({
         to: internalSwap,
         data: INTERNAL.priceUsdtPerRace,
