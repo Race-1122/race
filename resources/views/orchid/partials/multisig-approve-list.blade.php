@@ -1,4 +1,4 @@
-{{-- Shared Multisig V3: Submit → Confirm → Execute list --}}
+{{-- Shared Multisig V3: guided Submit → Confirm → Execute --}}
 @php
     $ops = $ops ?? [];
     $multisig = $multisig ?? '';
@@ -7,17 +7,50 @@
     $storagePrefix = $storage_prefix ?? 'race.ms.ops';
 @endphp
 
+<style>
+.ms-guide-box { border: 2px solid #0d6efd; background: #e7f1ff; }
+.ms-guide-box.ms-warn { border-color: #fd7e14; background: #fff3e6; }
+.ms-guide-box.ms-ok { border-color: #198754; background: #e8f6ee; }
+.ms-step-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-right:6px; background:#dee2e6; color:#495057; }
+.ms-step-pill.active { background:#0d6efd; color:#fff; box-shadow:0 0 0 3px rgba(13,110,253,.25); }
+.ms-step-pill.done { background:#198754; color:#fff; }
+.ms-btn-next { outline:3px solid #ffc107 !important; box-shadow:0 0 0 4px rgba(255,193,7,.35); transform:scale(1.03); }
+.ms-btn-wait { opacity:.45; }
+</style>
+
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Multisig approve (3-of-5)') }}</h5>
-    <ol class="small mb-2">
-        <li>{{ __('Sirf Multisig signer wallet connect karo (5 mein se).') }}</li>
-        <li>{{ __('Wallet A: Submit dabao (auto Confirm bhi ho jayega = 1/3).') }}</li>
-        <li>{{ __('Wallet B + Wallet C: sirf Confirm dabao — naya Submit mat karo. Same Op id pe.') }}</li>
-        <li>{{ __('Jab 3/3 confirms hon, kisi bhi signer se Execute. Ek wallet akela Execute nahi kar sakta.') }}</li>
-    </ol>
-    <p class="small text-danger mb-2">{{ __('Error “need 3” = abhi 3 unique confirms nahi hue. Purane incomplete ops ignore karke naya Prepare + ek hi Op use karo.') }}</p>
+    <h5 class="mb-2">{{ __('Kaise chalega (simple)') }}</h5>
+    <table class="table table-sm table-bordered small mb-3">
+        <thead>
+            <tr>
+                <th>{{ __('Button') }}</th>
+                <th>{{ __('Kitni baar / kaun') }}</th>
+                <th>{{ __('Kya hota hai') }}</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td><strong>1. Submit</strong></td>
+                <td>{{ __('Sirf 1 baar — Wallet A') }}</td>
+                <td>{{ __('Naya Multisig op banega + auto Confirm = 1/3. Dobara Submit mat dabao.') }}</td>
+            </tr>
+            <tr>
+                <td><strong>2. Confirm</strong></td>
+                <td>{{ __('Aur 2 baar — Wallet B phir Wallet C') }}</td>
+                <td>{{ __('Same Op id pe. Har naya signer ek Confirm. Total 3 unique = ready.') }}</td>
+            </tr>
+            <tr>
+                <td><strong>3. Execute</strong></td>
+                <td>{{ __('1 baar — jab 3/3 ho') }}</td>
+                <td>{{ __('Tabhi dabao. Pehle dabaya to error “need 3” aayega.') }}</td>
+            </tr>
+        </tbody>
+    </table>
+    <p class="small text-danger mb-2">
+        {{ __('Ek wallet akela complete NAHI kar sakta. 3 alag Multisig signers chahiye. Purane incomplete Op ignore karke naya Prepare + ek hi card use karo.') }}
+    </p>
     <p class="small mb-1"><strong>Multisig:</strong> <code class="user-select-all">{{ $multisig }}</code></p>
-    <p class="small mb-1"><strong>{{ __('Signers') }}:</strong></p>
+    <p class="small mb-1"><strong>{{ __('Signers (3 of these)') }}:</strong></p>
     <ul class="small mb-0">
         @foreach ($signers as $s)
             <li><code class="user-select-all">{{ $s }}</code></li>
@@ -37,6 +70,18 @@
     @if (!empty($op['hint']))
         <p class="small text-muted mb-2">{{ $op['hint'] }}</p>
     @endif
+
+    <div class="rounded p-3 mb-3 ms-guide-box ms-guide">
+        <div class="mb-2 ms-pills">
+            <span class="ms-step-pill ms-pill-submit active">1 Submit</span>
+            <span class="ms-step-pill ms-pill-confirm">2 Confirm (×2 aur)</span>
+            <span class="ms-step-pill ms-pill-execute">3 Execute</span>
+        </div>
+        <p class="mb-1 fw-bold ms-next-title">{{ __('ABHI YE CLICK KARO → 1. Submit') }}</p>
+        <p class="small mb-0 ms-next-detail">{{ __('Wallet A connect karke pehla button dabao. Submit ke baad auto Confirm ho jayega (1/3).') }}</p>
+        <p class="small mt-2 mb-0"><strong>Progress:</strong> <span class="ms-progress">0/3 confirms · Execute band</span></p>
+    </div>
+
     <p class="small mb-1"><strong>Target:</strong> <code class="user-select-all">{{ $op['target'] }}</code></p>
     @if (($op['value'] ?? '0') !== '0' && ($op['value'] ?? '0') !== '')
         <p class="small mb-1"><strong>BNB value (wei):</strong> <code class="user-select-all">{{ $op['value'] }}</code></p>
@@ -47,14 +92,15 @@
         <span class="fs-5 fw-bold user-select-all ms-opid">—</span>
         <span class="ms-2 small text-muted ms-meta"></span>
     </p>
-    <div class="d-flex flex-wrap gap-2">
-        <button type="button" class="btn btn-success btn-sm ms-submit">{{ __('1. Submit') }}</button>
-        <button type="button" class="btn btn-outline-success btn-sm ms-confirm">{{ __('2. Confirm') }}</button>
-        <button type="button" class="btn btn-primary btn-sm ms-execute">{{ __('3. Execute') }}</button>
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button type="button" class="btn btn-success btn-sm ms-submit ms-btn-next">{{ __('1. Submit (Wallet A — 1 baar)') }}</button>
+        <button type="button" class="btn btn-outline-success btn-sm ms-confirm ms-btn-wait">{{ __('2. Confirm (Wallet B/C)') }}</button>
+        <button type="button" class="btn btn-primary btn-sm ms-execute ms-btn-wait" disabled>{{ __('3. Execute (sirf 3/3 ke baad)') }}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm ms-reset-guide">{{ __('Guide reset') }}</button>
     </div>
 </div>
 @empty
-<div class="alert alert-warning">{{ __('Is page pe abhi koi Multisig op nahi — pehle form bharo / addresses check karo.') }}</div>
+<div class="alert alert-warning">{{ __('Is page pe abhi koi Multisig op nahi — pehle form bharo / Prepare dabao / addresses check karo.') }}</div>
 @endforelse
 
 <script>
@@ -69,6 +115,7 @@
         execute: '0e70306d',
         operationCount: '0x23d3c142',
         isSigner: '0x7df73e27',
+        approvalCount: '0x6a407888', // may differ — we track local + optional chain
     };
 
     const statusEl = document.getElementById('ms-ops-status');
@@ -88,7 +135,15 @@
     }
     function encodeConfirm(id) { return '0x' + SEL.confirm + padUint(id); }
     function encodeExecute(id) { return '0x' + SEL.execute + padUint(id); }
-    function storageKey(opId) { return storagePrefix + '.' + opId + '.opId'; }
+    function storageKey(opKey) { return storagePrefix + '.' + opKey; }
+    function loadState(opKey) {
+        try {
+            return JSON.parse(localStorage.getItem(storageKey(opKey)) || '{}') || {};
+        } catch (e) { return {}; }
+    }
+    function saveState(opKey, state) {
+        try { localStorage.setItem(storageKey(opKey), JSON.stringify(state)); } catch (e) {}
+    }
 
     async function ethCall(to, data) {
         return window.ethereum.request({ method: 'eth_call', params: [{ to, data }, 'latest'] });
@@ -118,7 +173,7 @@
         }
         const ok = await ethCall(multiSig, SEL.isSigner + padAddr(from));
         if (BigInt(ok || '0x0') !== 1n) {
-            throw new Error('Connected wallet is not a Multisig signer: ' + from);
+            throw new Error('Connected wallet Multisig signer nahi hai: ' + from);
         }
         return from;
     }
@@ -138,36 +193,150 @@
         return String(count - 1);
     }
 
+    function applyGuide(card, state) {
+        const confirms = Number(state.confirms || 0);
+        const executed = !!state.executed;
+        const guide = card.querySelector('.ms-guide');
+        const title = card.querySelector('.ms-next-title');
+        const detail = card.querySelector('.ms-next-detail');
+        const progress = card.querySelector('.ms-progress');
+        const metaEl = card.querySelector('.ms-meta');
+        const btnSubmit = card.querySelector('.ms-submit');
+        const btnConfirm = card.querySelector('.ms-confirm');
+        const btnExecute = card.querySelector('.ms-execute');
+        const pillS = card.querySelector('.ms-pill-submit');
+        const pillC = card.querySelector('.ms-pill-confirm');
+        const pillE = card.querySelector('.ms-pill-execute');
+
+        [btnSubmit, btnConfirm, btnExecute].forEach((b) => {
+            b?.classList.remove('ms-btn-next', 'ms-btn-wait');
+            if (b) b.disabled = false;
+        });
+        [pillS, pillC, pillE].forEach((p) => p?.classList.remove('active', 'done'));
+        guide?.classList.remove('ms-warn', 'ms-ok');
+
+        if (executed) {
+            guide?.classList.add('ms-ok');
+            pillS?.classList.add('done');
+            pillC?.classList.add('done');
+            pillE?.classList.add('done');
+            if (title) title.textContent = 'HO GAYA ✔ Execute complete';
+            if (detail) detail.textContent = 'Is op ka kaam chain pe complete hai. Naya kaam ke liye naya Prepare karo.';
+            if (progress) progress.textContent = '3/3 · Executed';
+            if (metaEl) metaEl.textContent = '(executed ✔)';
+            btnSubmit?.classList.add('ms-btn-wait');
+            btnConfirm?.classList.add('ms-btn-wait');
+            btnExecute?.classList.add('ms-btn-wait');
+            if (btnSubmit) btnSubmit.disabled = true;
+            if (btnConfirm) btnConfirm.disabled = true;
+            if (btnExecute) btnExecute.disabled = true;
+            return;
+        }
+
+        if (confirms <= 0) {
+            pillS?.classList.add('active');
+            if (title) title.textContent = 'ABHI YE CLICK KARO → 1. Submit (Wallet A)';
+            if (detail) detail.textContent = 'Sirf ek baar. Submit ke baad system auto Confirm karega = 1/3. Phir Wallet B/C se Confirm.';
+            if (progress) progress.textContent = '0/3 confirms · Execute mat dabao';
+            btnSubmit?.classList.add('ms-btn-next');
+            btnConfirm?.classList.add('ms-btn-wait');
+            btnExecute?.classList.add('ms-btn-wait');
+            if (btnExecute) btnExecute.disabled = true;
+            if (metaEl) metaEl.textContent = '(start: pehle Submit)';
+            return;
+        }
+
+        if (confirms === 1) {
+            guide?.classList.add('ms-warn');
+            pillS?.classList.add('done');
+            pillC?.classList.add('active');
+            if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet B — alag signer)';
+            if (detail) detail.textContent = 'Wallet A hatao. Dusra Multisig signer connect karo. Sirf Confirm. Submit DOBARA MAT dabao.';
+            if (progress) progress.textContent = '1/3 confirms · abhi Execute mat dabao';
+            btnConfirm?.classList.add('ms-btn-next');
+            btnSubmit?.classList.add('ms-btn-wait');
+            btnExecute?.classList.add('ms-btn-wait');
+            if (btnSubmit) btnSubmit.disabled = true;
+            if (btnExecute) btnExecute.disabled = true;
+            if (metaEl) metaEl.textContent = '(1/3 — Wallet B Confirm)';
+            return;
+        }
+
+        if (confirms === 2) {
+            guide?.classList.add('ms-warn');
+            pillS?.classList.add('done');
+            pillC?.classList.add('active');
+            if (title) title.textContent = 'ABHI YE CLICK KARO → 2. Confirm (Wallet C — teesra signer)';
+            if (detail) detail.textContent = 'Teesra alag Multisig wallet connect karo. Sirf Confirm. Same Op id. Submit mat dabao.';
+            if (progress) progress.textContent = '2/3 confirms · Execute abhi bhi mat dabao';
+            btnConfirm?.classList.add('ms-btn-next');
+            btnSubmit?.classList.add('ms-btn-wait');
+            btnExecute?.classList.add('ms-btn-wait');
+            if (btnSubmit) btnSubmit.disabled = true;
+            if (btnExecute) btnExecute.disabled = true;
+            if (metaEl) metaEl.textContent = '(2/3 — Wallet C Confirm)';
+            return;
+        }
+
+        // confirms >= 3
+        pillS?.classList.add('done');
+        pillC?.classList.add('done');
+        pillE?.classList.add('active');
+        guide?.classList.add('ms-ok');
+        if (title) title.textContent = 'ABHI YE CLICK KARO → 3. Execute';
+        if (detail) detail.textContent = '3/3 ho chuka. Kisi bhi Multisig signer se Execute dabao — tabhi funds/action complete hoga.';
+        if (progress) progress.textContent = '3/3 confirms · Execute ready';
+        btnExecute?.classList.add('ms-btn-next');
+        btnSubmit?.classList.add('ms-btn-wait');
+        btnConfirm?.classList.add('ms-btn-wait');
+        if (btnSubmit) btnSubmit.disabled = true;
+        if (metaEl) metaEl.textContent = '(3/3 — Execute now)';
+    }
+
     document.querySelectorAll('.ms-op-card').forEach((card) => {
         const opKey = card.getAttribute('data-op-id');
         const target = (card.getAttribute('data-target') || '').toLowerCase();
         const calldata = (card.getAttribute('data-calldata') || '0x').toLowerCase();
         const valueWei = String(card.getAttribute('data-value') || '0');
         const opEl = card.querySelector('.ms-opid');
-        const metaEl = card.querySelector('.ms-meta');
 
-        try {
-            const saved = localStorage.getItem(storageKey(opKey));
-            if (saved && opEl) opEl.textContent = saved;
-        } catch (e) {}
+        let state = loadState(opKey);
+        if (state.chainOpId && opEl) opEl.textContent = String(state.chainOpId);
+        applyGuide(card, state);
 
         function showOp(id) {
             if (opEl) opEl.textContent = String(id);
-            try { localStorage.setItem(storageKey(opKey), String(id)); } catch (e) {}
+            state.chainOpId = String(id);
+            saveState(opKey, state);
         }
+        function bump(confirms, extra) {
+            state = Object.assign({}, state, extra || {}, { confirms: confirms });
+            saveState(opKey, state);
+            applyGuide(card, state);
+        }
+
+        card.querySelector('.ms-reset-guide')?.addEventListener('click', () => {
+            state = {};
+            saveState(opKey, state);
+            if (opEl) opEl.textContent = '—';
+            applyGuide(card, state);
+            setStatus('Guide reset. Naya Submit se shuru karo.');
+        });
 
         card.querySelector('.ms-submit')?.addEventListener('click', async () => {
             try {
+                if ((state.confirms || 0) > 0 && !state.executed) {
+                    throw new Error('Is op pe Submit pehle ho chuka. Ab dusre wallet se sirf Confirm dabao. (Naya Submit mat karo)');
+                }
                 const from = await connectSigner();
-                setStatus('Submitting ' + opKey + '…');
+                setStatus('Step 1/3: Submit…');
                 await send(from, encodeSubmit(target, valueWei, calldata === '0x' ? '' : calldata));
                 const id = await latestOpId();
                 showOp(id);
-                // V3 submit does NOT auto-approve — confirm once with same wallet (= 1/3).
-                setStatus('Auto-confirming op #' + id + ' as submitter (1/3)…');
+                setStatus('Step 1/3: Auto-Confirm (submitter)…');
                 await send(from, encodeConfirm(id));
-                if (metaEl) metaEl.textContent = '(1/3 — ab 2 AUR signers sirf Confirm)';
-                setStatus('Op #' + id + ' = 1/3. Do dusre Multisig wallets se sirf Confirm, phir Execute.');
+                bump(1, { submitter: from });
+                setStatus('DONE Submit. ABHI: Wallet B se sirf CONFIRM dabao (Submit nahi).');
             } catch (e) {
                 setStatus(e.message || String(e));
             }
@@ -181,10 +350,28 @@
                     id = await latestOpId();
                     showOp(id);
                 }
+                if ((state.confirms || 0) <= 0) {
+                    throw new Error('Pehle Wallet A se Submit karo.');
+                }
+                if (state.submitter && from === String(state.submitter).toLowerCase() && (state.confirms || 0) >= 1) {
+                    throw new Error('Yeh Wallet A pehle confirm kar chuka. ALAG Multisig wallet connect karo (B ya C).');
+                }
+                if (Array.isArray(state.confirmedBy) && state.confirmedBy.includes(from)) {
+                    throw new Error('Is wallet ne pehle Confirm kar diya. Teesra ALAG signer use karo.');
+                }
                 setStatus('Confirming op #' + id + '…');
                 await send(from, encodeConfirm(id));
-                if (metaEl) metaEl.textContent = '(confirmed by ' + from.slice(0, 8) + '…)';
-                setStatus('Confirmed op #' + id + '. Need 3 unique, then Execute.');
+                const list = Array.isArray(state.confirmedBy) ? state.confirmedBy.slice() : [];
+                if (state.submitter) list.push(String(state.submitter).toLowerCase());
+                list.push(from);
+                const unique = Array.from(new Set(list));
+                const next = Math.min(3, Math.max(Number(state.confirms || 1) + 1, unique.length));
+                bump(next, { confirmedBy: unique });
+                if (next < 3) {
+                    setStatus('Confirm OK (' + next + '/3). ABHI: agli ALAG Multisig wallet se sirf CONFIRM.');
+                } else {
+                    setStatus('3/3 ready. ABHI: EXECUTE dabao.');
+                }
             } catch (e) {
                 setStatus(e.message || String(e));
             }
@@ -192,13 +379,16 @@
 
         card.querySelector('.ms-execute')?.addEventListener('click', async () => {
             try {
+                if ((state.confirms || 0) < 3) {
+                    throw new Error('Execute abhi nahi. Pehle 3/3 Confirm chahiye. Abhi ' + (state.confirms || 0) + '/3. Error “need 3” yahi se aata hai.');
+                }
                 const from = await connectSigner();
                 let id = (opEl?.textContent || '').trim();
-                if (!/^\d+$/.test(id)) throw new Error('Op id missing — pehle Submit/Confirm.');
+                if (!/^\d+$/.test(id)) throw new Error('Op id missing.');
                 setStatus('Executing op #' + id + '…');
                 await send(from, encodeExecute(id));
-                if (metaEl) metaEl.textContent = '(executed ✔)';
-                setStatus('Executed op #' + id);
+                bump(3, { executed: true });
+                setStatus('Execute SUCCESS ✔ Op #' + id);
             } catch (e) {
                 setStatus(e.message || String(e));
             }

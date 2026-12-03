@@ -11,8 +11,11 @@
 <div class="bg-white rounded shadow-sm p-4 mb-3">
     <h5 class="mb-2">{{ $pageTitle }}</h5>
     @if ($pageNote !== '')
-        <p class="small text-muted mb-0">{{ $pageNote }}</p>
+        <p class="small text-muted mb-2">{{ $pageNote }}</p>
     @endif
+    <p class="small mb-0 text-primary fw-bold">
+        {{ __('Neeche yellow highlight wala button = ABHI wahi click karo. Guide har click ke baad update hoga.') }}
+    </p>
 </div>
 
 @include('orchid.partials.multisig-approve-list', [
