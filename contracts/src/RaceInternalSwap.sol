@@ -809,6 +809,7 @@ contract RaceInternalSwap is ReentrancyGuard {
 
         IERC20(token).safeTransfer(to, amount);
         emit Withdrawn(token, to, amount, purpose);
+        _syncPriceFromReserves();
     }
 
     function _pull(address token, address from, uint256 amount) internal returns (uint256 received) {
