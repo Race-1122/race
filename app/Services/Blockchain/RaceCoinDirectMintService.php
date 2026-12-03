@@ -7,14 +7,15 @@ use RuntimeException;
 use Symfony\Component\Process\Process;
 
 /**
- * Calls existing RaceCoin.mint(to, amount) via authorized isMinter EOA (no new contract).
+ * Settles RACE to wallet via RaceIncomeModule.settleTo (Multisig-approved poster EOA).
  */
 class RaceCoinDirectMintService
 {
-    /** Minter key + RaceCoin address are set (does not depend on the mint-on-withdraw switch). */
+    /** Poster key + IncomeModule (+ token) are set (does not depend on the mint-on-withdraw switch). */
     public function configured(): bool
     {
         return trim((string) config('race_income_mint.minter_private_key')) !== ''
+            && trim((string) config('race_income_mint.income_module')) !== ''
             && trim((string) config('race_income_mint.race_token')) !== '';
     }
 
@@ -45,7 +46,9 @@ class RaceCoinDirectMintService
     public function mintToWalletWei(string $toWallet, string $amountWei): array
     {
         if (! $this->configured()) {
-            throw new RuntimeException('RaceCoin minter is not configured (RACE_INCOME_MINTER_PRIVATE_KEY / RACE_TOKEN_CONTRACT).');
+            throw new RuntimeException(
+                'Income mint is not configured (RACE_INCOME_MINTER_PRIVATE_KEY / RACE_INCOME_MODULE / RACE_TOKEN_CONTRACT).'
+            );
         }
 
         $to = strtolower(trim($toWallet));
@@ -67,16 +70,18 @@ class RaceCoinDirectMintService
         $process->setEnv([
             'BSC_RPC_URL' => (string) config('race_income_mint.rpc_url'),
             'RACE_TOKEN_CONTRACT' => (string) config('race_income_mint.race_token'),
+            'RACE_INCOME_MODULE' => (string) config('race_income_mint.income_module'),
             'RACE_INCOME_MINTER_PRIVATE_KEY' => (string) config('race_income_mint.minter_private_key'),
             'MINT_TO' => $to,
             'MINT_AMOUNT_WEI' => $wei,
+            'MINT_KIND' => (string) ((int) config('race_income_mint.default_kind', 6)),
         ]);
         $process->run();
         $out = trim($process->getOutput());
         $err = trim($process->getErrorOutput());
 
         if (! $process->isSuccessful()) {
-            throw new RuntimeException('RaceCoin.mint failed: '.($err !== '' ? $err : $out));
+            throw new RuntimeException('IncomeModule.settleTo failed: '.($err !== '' ? $err : $out));
         }
 
         $jsonLine = $out;

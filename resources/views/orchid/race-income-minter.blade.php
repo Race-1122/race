@@ -1,11 +1,13 @@
 @php
     $minter = $minter_address ?? '';
     $readyAddress = is_string($minter) && preg_match('/^0x[a-f0-9]{40}$/i', $minter);
-    $calldata = $set_minter_calldata ?? '';
+    $calldata = $set_poster_calldata ?? ($set_minter_calldata ?? '');
+    $module = $income_module ?? '';
+    $moduleTarget = is_string($module) && preg_match('/^0x[a-f0-9]{40}$/i', $module) ? $module : ($race_token ?? '');
 @endphp
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Live status') }}</h5>
+    <h5 class="mb-2">{{ __('Live status (V3 IncomeModule)') }}</h5>
     <p class="mb-1 small"><strong>{{ __('Mint on withdraw') }}:</strong>
         @if (!empty($mint_on_withdraw)) <span class="text-success">ON</span>
         @else <span class="text-danger">OFF</span> @endif
@@ -14,17 +16,25 @@
         @if (!empty($service_ready)) <span class="text-success">yes</span>
         @else <span class="text-danger">no</span> @endif
     </p>
-    <p class="mb-1 small"><strong>{{ __('Income minter EOA') }}:</strong>
+    <p class="mb-1 small"><strong>{{ __('Income poster EOA') }}:</strong>
         @if ($readyAddress) <code class="user-select-all">{{ $minter }}</code>
         @else <span class="text-danger">{{ __('Not set') }}</span> @endif
     </p>
-    <p class="mb-1 small"><strong>{{ __('On-chain isMinter') }}:</strong>
+    <p class="mb-1 small"><strong>{{ __('On-chain isPoster') }}:</strong>
         @if ($is_minter === true) <span class="text-success font-weight-bold">true</span>
         @elseif ($is_minter === false) <span class="text-danger font-weight-bold">false</span>
         @else <span class="text-muted">—</span> @endif
     </p>
-    <p class="mb-1 small"><strong>{{ __('Minter BNB') }}:</strong> {{ $bnb_balance !== null ? $bnb_balance.' BNB' : '—' }}</p>
+    <p class="mb-1 small"><strong>{{ __('Module wired on RaceCoin') }}:</strong>
+        @if ($module_wired === true) <span class="text-success font-weight-bold">yes</span>
+        @elseif ($module_wired === false) <span class="text-danger font-weight-bold">no — Multisig setIncomeModule</span>
+        @else <span class="text-muted">—</span> @endif
+    </p>
+    <p class="mb-1 small"><strong>{{ __('Poster BNB') }}:</strong> {{ $bnb_balance !== null ? $bnb_balance.' BNB' : '—' }}</p>
     <p class="mb-1 small"><strong>{{ __('RaceCoin') }}:</strong> <code class="user-select-all">{{ $race_token ?? '' }}</code></p>
+    <p class="mb-1 small"><strong>{{ __('IncomeModule') }}:</strong> <code class="user-select-all">{{ $income_module ?? '' }}</code></p>
+    <p class="mb-1 small"><strong>{{ __('SwapController') }}:</strong> <code class="user-select-all">{{ config('blockchain.contracts.swap_controller') }}</code></p>
+    <p class="mb-1 small"><strong>{{ __('InternalSwap') }}:</strong> <code class="user-select-all">{{ config('blockchain.contracts.internal_swap') }}</code></p>
     <p class="mb-0 small"><strong>{{ __('Multisig') }}:</strong> <code class="user-select-all">{{ $multisig_contract ?? '' }}</code></p>
     @if (!empty($rpc_error))
         <p class="small text-danger mt-2 mb-0">{{ __('RPC') }}: {{ $rpc_error }}</p>
@@ -63,18 +73,27 @@
     </ol>
 </div>
 
+@if (!empty($set_income_module_calldata))
+<div class="bg-white rounded shadow-sm p-4 mb-3">
+    <h5 class="mb-2">{{ __('Step A — Multisig RaceCoin.setIncomeModule') }}</h5>
+    <p class="small mb-2">{{ __('Target') }}: <code>RaceCoin</code> → <code class="user-select-all">{{ $race_token ?? '' }}</code></p>
+    <p class="small mb-3" style="word-break:break-all"><code class="user-select-all">{{ $set_income_module_calldata }}</code></p>
+</div>
+@endif
+
 @if ($readyAddress && $calldata)
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Income minter — Multisig setMinter (same as ICO / claim on-off)') }}</h5>
+    <h5 class="mb-2">{{ __('Step B — Multisig IncomeModule.setPoster (withdraw settle)') }}</h5>
     <p class="small mb-2">
-        {{ __('Inner call') }}: <code>setMinter({{ $minter }}, true)</code>
+        {{ __('Inner call') }}: <code>setPoster({{ $minter }}, true)</code>
+        — {{ __('To') }}: <code class="user-select-all">{{ $moduleTarget }}</code>
     </p>
     <p class="small mb-3" style="word-break:break-all"><code class="user-select-all">{{ $calldata }}</code></p>
     <ol class="small mb-3">
-        <li>{{ __('TokenPocket mein Multisig signer wallet (5 mein se). Admin USDT wallet mat use karo.') }}</li>
-        <li>{{ __('1. Submit — To address Multisig hona chahiye. NUMBER auto nikalega (events nahi).') }}</li>
-        <li>{{ __('2nd / 3rd signer: 2. Confirm — same Multisig id. 3/3 pe execute.') }}</li>
-        <li>{{ __('Refresh status → isMinter = true.') }}</li>
+        <li>{{ __('TokenPocket mein Multisig signer wallet (5 mein se).') }}</li>
+        <li>{{ __('1. Submit — Multisig pe; inner target = IncomeModule address.') }}</li>
+        <li>{{ __('2nd / 3rd signer: Confirm. 3/3 pe execute.') }}</li>
+        <li>{{ __('Refresh → isPoster = true, then enable mint-on-withdraw.') }}</li>
     </ol>
     <p class="small mb-2"><strong>{{ __('Signers') }}:</strong></p>
     <ul class="small mb-3">
@@ -91,12 +110,12 @@
     <div class="d-flex flex-wrap gap-2">
         <button type="button" class="btn btn-success" id="race-minter-submit"
             data-multisig="{{ $multisig_contract }}"
-            data-token="{{ $race_token }}"
-            data-calldata="{{ $calldata }}">{{ __('1. Submit setMinter') }}</button>
+            data-token="{{ $moduleTarget }}"
+            data-calldata="{{ $calldata }}">{{ __('1. Submit setPoster') }}</button>
         <button type="button" class="btn btn-outline-success" id="race-minter-confirm"
             data-multisig="{{ $multisig_contract }}"
-            data-token="{{ $race_token }}"
-            data-calldata="{{ $calldata }}">{{ __('2. Confirm setMinter') }}</button>
+            data-token="{{ $moduleTarget }}"
+            data-calldata="{{ $calldata }}">{{ __('2. Confirm setPoster') }}</button>
         <a class="btn btn-outline-primary" href="{{ url()->current() }}">{{ __('Refresh status') }}</a>
     </div>
 </div>

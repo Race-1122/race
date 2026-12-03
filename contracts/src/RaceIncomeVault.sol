@@ -4,6 +4,7 @@ pragma solidity ^0.8.20;
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import {Ownable2Step} from "@openzeppelin/contracts/access/Ownable2Step.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {Pausable} from "@openzeppelin/contracts/utils/Pausable.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
@@ -12,10 +13,14 @@ import {IncomeVaultFeeLib} from "./lib/IncomeVaultFeeLib.sol";
 
 /**
  * @title RaceIncomeVault
- * @notice On-chain USDT-notional income ledger + user withdrawal (new layer; core RACE contracts untouched).
- * @dev Off-chain income calculation + EIP-712 authorized on-chain settlement.
+ * @notice USDT-notional settlement vault (optional / legacy path).
+ * @dev **NOT the production member-income path for Rynex.** Product rule: all member income is paid in
+ *      **RACE only** via `RaceIncomeModule` → `RaceCoin.incomeMint`. Do not deploy this vault for
+ *      “income in coin” unless an explicit USDT settlement product is approved separately.
+ *      Off-chain income calculation + EIP-712 authorized on-chain USDT settlement.
+ *      Ownership uses Ownable2Step so Multisig accept is required (no single-tx ownership hijack).
  */
-contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
+contract RaceIncomeVault is Ownable2Step, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
 
     /// @dev Matches Laravel IncomeWalletTransaction credit types (bytes32 labels).
@@ -36,6 +41,7 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     );
 
     bytes32 private immutable _domainSeparator;
+    uint256 private immutable _cachedChainId;
 
     IERC20 public immutable incomeToken;
     uint8 public immutable tokenDecimals;
@@ -43,6 +49,9 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     address public settlementSigner;
     address public adminFeeRecipient;
     address public incomeLiquidityPool;
+
+    /// @notice USDT pushed via depositLiquidity and not yet allocated by credit/migrate.
+    uint256 public pendingLiquidity;
 
     mapping(address => uint256) public incomeBalance;
     mapping(bytes32 => bool) public processedIncome;
@@ -53,10 +62,13 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     uint256 public totalWithdrawnGross;
     uint256 public totalAdminFees;
     uint256 public totalTeamFees;
+    /// @notice Sum of user `incomeBalance` (liability). Updated on credit/migrate/withdraw.
+    uint256 public totalOutstanding;
 
     event SettlementSignerUpdated(address indexed previousSigner, address indexed newSigner);
     event AdminFeeRecipientUpdated(address indexed previousRecipient, address indexed newRecipient);
     event IncomeLiquidityPoolUpdated(address indexed previousPool, address indexed newPool);
+    event LiquidityDeposited(address indexed from, uint256 amount);
 
     event IncomeCredited(
         address indexed user,
@@ -93,6 +105,9 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
         uint256 timestamp
     );
 
+    event PendingLiquidityWithdrawn(address indexed to, uint256 amount, address indexed actor);
+    event ExcessIncomeTokenRescued(address indexed to, uint256 amount, address indexed actor);
+
     error IncomeVault__ZeroAddress();
     error IncomeVault__ZeroAmount();
     error IncomeVault__DuplicateReference();
@@ -101,9 +116,11 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     error IncomeVault__ExpiredDeadline();
     error IncomeVault__InvalidSigner();
     error IncomeVault__InsufficientBalance();
+    error IncomeVault__InsufficientPendingLiquidity();
     error IncomeVault__InvalidTeamSettlement();
     error IncomeVault__NetNotPositive();
     error IncomeVault__PayoutOverflow();
+    error IncomeVault__UnauthorizedPool();
 
     struct TeamPayout {
         address recipient;
@@ -128,15 +145,86 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
         settlementSigner = settlementSigner_;
         adminFeeRecipient = adminFeeRecipient_;
         incomeLiquidityPool = incomeLiquidityPool_;
-        _domainSeparator = keccak256(
-            abi.encode(
-                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
-                keccak256(bytes("RaceIncomeVault")),
-                keccak256(bytes("1")),
-                block.chainid,
-                address(this)
-            )
-        );
+        _cachedChainId = block.chainid;
+        _domainSeparator = _buildDomainSeparator();
+    }
+
+    /// @notice Backend EIP-712 signing must use this domain (chain-aware).
+    function DOMAIN_SEPARATOR() public view returns (bytes32) {
+        return block.chainid == _cachedChainId ? _domainSeparator : _buildDomainSeparator();
+    }
+
+    /// @notice UI / backend preview of withdraw fee split (team / admin / net).
+    function previewWithdrawalFees(uint256 grossAmount)
+        external
+        view
+        returns (uint256 teamReward, uint256 adminFee, uint256 netAmount)
+    {
+        return IncomeVaultFeeLib.calculateWithdrawalFees(grossAmount, tokenDecimals);
+    }
+
+    /// @notice Rescue non-income ERC20 stuck on vault. Cannot drain `incomeToken` (user balances).
+    function rescueERC20(address token, address to, uint256 amount) external onlyOwner nonReentrant {
+        if (token == address(0) || to == address(0)) revert IncomeVault__ZeroAddress();
+        if (amount == 0) revert IncomeVault__ZeroAmount();
+        if (token == address(incomeToken)) revert IncomeVault__UnauthorizedPool();
+        IERC20(token).safeTransfer(to, amount);
+    }
+
+    /**
+     * @notice Owner (Multisig) returns unused push-funded liquidity that was never credited to users.
+     * @dev Only spends `pendingLiquidity`. Cannot touch `totalOutstanding` / user balances.
+     */
+    function withdrawPendingLiquidity(address to, uint256 amount) external onlyOwner nonReentrant {
+        if (to == address(0)) revert IncomeVault__ZeroAddress();
+        if (amount == 0) revert IncomeVault__ZeroAmount();
+        if (pendingLiquidity < amount) revert IncomeVault__InsufficientPendingLiquidity();
+        unchecked {
+            pendingLiquidity -= amount;
+        }
+        incomeToken.safeTransfer(to, amount);
+        emit PendingLiquidityWithdrawn(to, amount, msg.sender);
+    }
+
+    /**
+     * @notice Owner (Multisig) rescue donated/dust `incomeToken` above reserved (pending + outstanding).
+     * @dev Cannot reduce below `pendingLiquidity + totalOutstanding` — user funds stay solvent.
+     */
+    function rescueExcessIncomeToken(address to, uint256 amount) external onlyOwner nonReentrant {
+        if (to == address(0)) revert IncomeVault__ZeroAddress();
+        if (amount == 0) revert IncomeVault__ZeroAmount();
+        uint256 bal = incomeToken.balanceOf(address(this));
+        uint256 reserved = pendingLiquidity + totalOutstanding;
+        if (bal < reserved + amount) revert IncomeVault__InsufficientBalance();
+        incomeToken.safeTransfer(to, amount);
+        emit ExcessIncomeTokenRescued(to, amount, msg.sender);
+    }
+
+    /// @notice Ops/UI solvency snapshot (USDT units).
+    function getVaultStatus()
+        external
+        view
+        returns (
+            uint256 tokenBalance,
+            uint256 pendingLiq,
+            uint256 outstanding,
+            uint256 credited,
+            uint256 withdrawnGross,
+            uint256 adminFees,
+            uint256 teamFees,
+            bool solvent,
+            bool isPaused
+        )
+    {
+        tokenBalance = incomeToken.balanceOf(address(this));
+        pendingLiq = pendingLiquidity;
+        outstanding = totalOutstanding;
+        credited = totalCredited;
+        withdrawnGross = totalWithdrawnGross;
+        adminFees = totalAdminFees;
+        teamFees = totalTeamFees;
+        solvent = tokenBalance >= pendingLiq + outstanding;
+        isPaused = paused();
     }
 
     function setSettlementSigner(address newSigner) external onlyOwner {
@@ -166,7 +254,19 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     }
 
     /**
-     * @notice Authorized off-chain settlement → on-chain credit (pulls USDT from liquidity pool).
+     * @notice Push-fund USDT into the vault for later credit/migrate allocation.
+     * @dev Only the configured `incomeLiquidityPool` may deposit. `from` is always msg.sender.
+     */
+    function depositLiquidity(uint256 amount) external nonReentrant whenNotPaused {
+        if (msg.sender != incomeLiquidityPool) revert IncomeVault__UnauthorizedPool();
+        if (amount == 0) revert IncomeVault__ZeroAmount();
+        incomeToken.safeTransferFrom(msg.sender, address(this), amount);
+        pendingLiquidity += amount;
+        emit LiquidityDeposited(msg.sender, amount);
+    }
+
+    /**
+     * @notice Authorized off-chain settlement → on-chain credit (consumes pendingLiquidity).
      */
     function creditIncome(
         address user,
@@ -185,9 +285,10 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
         _verifySettlementSigner(structHash, signature);
 
         processedIncome[referenceId] = true;
-        incomeToken.safeTransferFrom(incomeLiquidityPool, address(this), amount);
+        _consumePendingLiquidity(amount);
         incomeBalance[user] += amount;
         totalCredited += amount;
+        totalOutstanding += amount;
 
         emit IncomeCredited(user, incomeType, referenceId, amount, msg.sender, block.timestamp);
     }
@@ -211,11 +312,19 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
         _verifySettlementSigner(structHash, signature);
 
         processedMigrations[migrationId] = true;
-        incomeToken.safeTransferFrom(incomeLiquidityPool, address(this), amount);
+        _consumePendingLiquidity(amount);
         incomeBalance[user] += amount;
         totalCredited += amount;
+        totalOutstanding += amount;
 
         emit IncomeMigrated(user, migrationId, amount, msg.sender, block.timestamp);
+    }
+
+    function _consumePendingLiquidity(uint256 amount) internal {
+        if (pendingLiquidity < amount) revert IncomeVault__InsufficientPendingLiquidity();
+        unchecked {
+            pendingLiquidity -= amount;
+        }
     }
 
     /**
@@ -258,6 +367,7 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
 
         processedWithdrawals[withdrawalId] = true;
         incomeBalance[msg.sender] -= grossAmount;
+        totalOutstanding -= grossAmount;
         totalWithdrawnGross += grossAmount;
 
         for (uint256 i = 0; i < len; ) {
@@ -292,7 +402,19 @@ contract RaceIncomeVault is Ownable, ReentrancyGuard, Pausable {
     }
 
     function _hashTypedDataV4(bytes32 structHash) internal view returns (bytes32) {
-        return keccak256(abi.encodePacked("\x19\x01", _domainSeparator, structHash));
+        return keccak256(abi.encodePacked("\x19\x01", DOMAIN_SEPARATOR(), structHash));
+    }
+
+    function _buildDomainSeparator() private view returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
+                keccak256(bytes("RaceIncomeVault")),
+                keccak256(bytes("1")),
+                block.chainid,
+                address(this)
+            )
+        );
     }
 
     function _verifySettlementSigner(bytes32 structHash, bytes calldata signature) internal view {

@@ -57,12 +57,19 @@ return [
         'ico_admin_wallet' => env('ICO_ADMIN_WALLET', ''),
         'income_vault' => env('RACE_INCOME_VAULT_CONTRACT', ''),
         'income_hold' => env('RACE_INCOME_HOLD_CONTRACT', ''),
+        'income_module' => env('RACE_INCOME_MODULE', env('RACE_INCOME_MODULE_CONTRACT', '')),
         // Testnet must override — never leave mainnet defaults when BSC_CHAIN_ID=97
         'pancake_router' => env('PANCAKE_ROUTER', '0x10ED43C718714eb63d5aA57B78B54704E256024E'),
         'pancake_factory' => env('PANCAKE_FACTORY', '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73'),
         'pancake_race_usdt_pair' => env('PANCAKE_RACE_USDT_PAIR', ''),
         'usdt' => env('USDT_CONTRACT_BEP20', '0x55d398326f99059ff775485246999027b3197955'),
+        'swap_controller' => env('RACE_SWAP_CONTROLLER', ''),
+        'internal_swap' => env('RACE_INTERNAL_SWAP', ''),
     ],
+
+    /** Hot wallet that matches RaceSwapController.authSigner (EIP-712). Never commit the key. */
+    'swap_auth_private_key' => env('RACE_SWAP_AUTH_PRIVATE_KEY', ''),
+    'swap_auth_ttl_seconds' => max(60, (int) env('RACE_SWAP_AUTH_TTL', 300)),
 
     /**
      * Live RaceCoin still taxes every non-exempt transfer 4%. Cannot change without a new token.

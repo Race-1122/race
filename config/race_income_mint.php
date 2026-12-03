@@ -1,9 +1,8 @@
 <?php
 
 /**
- * Virtual income → RaceCoin.mint(userWallet) on withdraw (no new contract).
- * Requires Multisig one-time: RaceCoin.setMinter(RACE_INCOME_MINTER_ADDRESS, true)
- * where that address matches the private key below.
+ * Virtual income → RaceIncomeModule.settleTo (credit+mint) on withdraw.
+ * Requires Multisig: RaceCoin.setIncomeModule(module) + IncomeModule.setPoster(EOA, true).
  */
 return [
 
@@ -14,8 +13,13 @@ return [
 
     'race_token' => env('RACE_TOKEN_CONTRACT', ''),
 
+    'income_module' => env('RACE_INCOME_MODULE', env('RACE_INCOME_MODULE_CONTRACT', '')),
+
+    /** Income kind for settleTo (1..6). Default 6 = team/other. */
+    'default_kind' => (int) env('RACE_INCOME_MINT_KIND', 6),
+
     /**
-     * EOA that Multisig set as RaceCoin isMinter.
+     * EOA that Multisig set as IncomeModule poster (same key as legacy "minter").
      * Private key only on server — never commit.
      */
     'minter_address' => env('RACE_INCOME_MINTER_ADDRESS', ''),

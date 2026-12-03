@@ -47,6 +47,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.blockchain-stakes')
                 ->permission('platform.data'),
 
+            Menu::make(__('V3 Go-Live Multisig'))
+                ->icon('bs.lightning-charge')
+                ->route('platform.data.v3-golive-multisig')
+                ->permission('platform.data'),
+
             Menu::make(__('Contracts detail'))
                 ->icon('bs.eye')
                 ->route('platform.data.contracts-watch')
@@ -65,6 +70,11 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make(__('RACE fee wallets'))
                 ->icon('bs.wallet2')
                 ->route('platform.data.race-fee-wallets')
+                ->permission('platform.data'),
+
+            Menu::make(__('BUY USDT distribution'))
+                ->icon('bs.pie-chart')
+                ->route('platform.admin.distribution-settings')
                 ->permission('platform.data'),
 
             Menu::make(__('Team structure'))

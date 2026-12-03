@@ -15,7 +15,7 @@ use Orchid\Support\Facades\Layout;
 use Orchid\Support\Facades\Toast;
 
 /**
- * Multisig 3-of-5: RaceCoin.setMinter(income EOA, true) so withdraw can RaceCoin.mint.
+ * Multisig 3-of-5: IncomeModule.setPoster(EOA,true) + RaceCoin.setIncomeModule so withdraw settleTo mints RACE.
  */
 class AdminRaceIncomeMinterScreen extends Screen
 {
@@ -23,32 +23,56 @@ class AdminRaceIncomeMinterScreen extends Screen
 
     public function query(RaceCoinDirectMintService $mintService): iterable
     {
-        // Same fallback as ICO Multisig screens — empty env must not become "".
         $multisig = (string) config('blockchain.contracts.multisig', '');
         if ($multisig === '' || ! preg_match('/^0x[a-f0-9]{40}$/i', $multisig)) {
-            $multisig = '0x81BffBF2C2a258E662e9df0a0f6e34150b33F3df';
+            $multisig = '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39';
         }
         $raceToken = strtolower(trim((string) (config('race_income_mint.race_token')
             ?: config('blockchain.contracts.race_token', ''))));
+        $incomeModule = strtolower(trim((string) (config('race_income_mint.income_module')
+            ?: config('blockchain.contracts.income_module', ''))));
         $minter = strtolower(trim((string) config('race_income_mint.minter_address', '')));
         $mintOnWithdraw = (bool) config('race_income_mint.enabled', false);
         $serviceReady = $mintService->enabled();
 
         $isMinter = null;
+        $isPoster = null;
+        $moduleWired = null;
         $bnbBalance = null;
         $rpcError = null;
         $setMinterCalldata = null;
+        $setPosterCalldata = null;
+        $setIncomeModuleCalldata = null;
 
         try {
             $rpc = BscJsonRpcClient::fromConfig();
 
-            if (preg_match('/^0x[a-f0-9]{40}$/', $minter) && preg_match('/^0x[a-f0-9]{40}$/', $raceToken)) {
-                $setMinterCalldata = RaceErc20Calldata::setMinter($minter, true);
-                $data = '0xaa271e1a'.str_pad(substr($minter, 2), 64, '0', STR_PAD_LEFT);
-                $hex = $rpc->call('eth_call', [['to' => $raceToken, 'data' => $data], 'latest']);
+            if (preg_match('/^0x[a-f0-9]{40}$/', $incomeModule)) {
+                $setIncomeModuleCalldata = '0xa58a6515'.str_pad(substr($incomeModule, 2), 64, '0', STR_PAD_LEFT);
+                if (preg_match('/^0x[a-f0-9]{40}$/', $raceToken)) {
+                    $modHex = $rpc->call('eth_call', [[
+                        'to' => $raceToken,
+                        'data' => '0x06ee3028', // incomeModule()
+                    ], 'latest']);
+                    if (is_string($modHex) && strlen($modHex) >= 66) {
+                        $onchainMod = '0x'.substr($modHex, -40);
+                        $moduleWired = strtolower($onchainMod) === $incomeModule;
+                    }
+                }
+            }
+
+            if (preg_match('/^0x[a-f0-9]{40}$/', $minter) && preg_match('/^0x[a-f0-9]{40}$/', $incomeModule)) {
+                // setPoster(address,bool=true)
+                $setPosterCalldata = '0x33a170ff'
+                    .str_pad(substr($minter, 2), 64, '0', STR_PAD_LEFT)
+                    .'0000000000000000000000000000000000000000000000000000000000000001';
+                $setMinterCalldata = $setPosterCalldata; // Multisig UI buttons reuse this field
+                $posterData = '0x1b25ba61'.str_pad(substr($minter, 2), 64, '0', STR_PAD_LEFT); // isPoster(address)
+                $hex = $rpc->call('eth_call', [['to' => $incomeModule, 'data' => $posterData], 'latest']);
                 if (is_string($hex) && str_starts_with($hex, '0x')) {
                     $trim = ltrim(substr($hex, 2), '0');
-                    $isMinter = $trim !== '' && $trim !== '0';
+                    $isPoster = $trim !== '' && $trim !== '0';
+                    $isMinter = $isPoster; // UI reuses "minter ready" language for poster
                 }
                 $balHex = $rpc->call('eth_getBalance', [$minter, 'latest']);
                 if (is_string($balHex) && str_starts_with($balHex, '0x')) {
@@ -67,6 +91,11 @@ class AdminRaceIncomeMinterScreen extends Screen
         return [
             'multisig_contract' => $multisig,
             'race_token' => $raceToken,
+            'income_module' => $incomeModule,
+            'module_wired' => $moduleWired,
+            'set_poster_calldata' => $setPosterCalldata,
+            'set_income_module_calldata' => $setIncomeModuleCalldata,
+            'is_poster' => $isPoster,
             'minter_address' => $minter,
             'mint_on_withdraw' => $mintOnWithdraw,
             'stake_claim_enabled' => \App\Models\SiteSetting::stakeMintClaimEnabled(),
