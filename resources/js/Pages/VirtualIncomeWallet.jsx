@@ -76,7 +76,15 @@ export default function VirtualIncomeWallet({
                         className="!p-4"
                     >
                         <UsdWithRace usd={summary.available_balance_usd} price={race_price_usd} />
-                        {on_chain_income.authoritative ? (
+                        {on_chain_income.via_income_module || on_chain_income.mint_on_withdraw ? (
+                            <p className="mt-2 text-xs text-fintech-muted">
+                                Withdraw settles V3 RACE via IncomeModule
+                                {on_chain_income.contract ? ` (${on_chain_income.contract})` : ''}
+                                {on_chain_income.settlement_token
+                                    ? ` · token ${on_chain_income.settlement_token}`
+                                    : ''}
+                            </p>
+                        ) : on_chain_income.authoritative ? (
                             <p className="mt-2 text-xs text-fintech-muted">
                                 Authoritative ledger: RaceIncomeVault ({on_chain_income.contract || 'not deployed'})
                             </p>

@@ -49,10 +49,21 @@ class VirtualIncomeWalletController extends Controller
             'rewards_engine' => (string) config('blockchain.rewards_engine', 'hybrid'),
             'blockchain_only' => \App\Support\BlockchainMode::blockchainOnly(),
             'on_chain_income' => [
-                'enabled' => (bool) config('income_vault.enabled'),
+                'enabled' => (bool) config('income_vault.enabled')
+                    || (bool) config('race_income_mint.enabled'),
                 'authoritative' => (bool) config('income_vault.authoritative_balance'),
-                'contract' => config('income_vault.contract_address'),
-                'settlement_token' => config('income_vault.settlement_token'),
+                'contract' => (string) (
+                    config('blockchain.contracts.income_module')
+                    ?: config('race_income_mint.income_module')
+                    ?: config('income_vault.contract_address')
+                ),
+                'settlement_token' => (string) (
+                    config('blockchain.contracts.race_token')
+                    ?: config('race_income_mint.race_token')
+                    ?: config('income_vault.settlement_token')
+                ),
+                'via_income_module' => trim((string) config('blockchain.contracts.income_module', '')) !== '',
+                'mint_on_withdraw' => (bool) config('race_income_mint.enabled'),
             ],
             'on_chain_history' => $this->onChainHistory($user),
         ]);

@@ -4,20 +4,22 @@ import MemberPageShell from '@/Components/Member/MemberPageShell';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useWalletNetwork } from '@/hooks/useWalletNetwork';
 import { linkWalletToAccount } from '@/lib/walletAccountLink';
-import { csrfHeaders } from '@/lib/csrf';
 import { parseTokenAmount } from '@/lib/web3Deposit';
 import {
     applySlippage,
-    buyRaceWithUsdt,
-    expectedNetAfterTransferTax,
     formatTokenWei,
     friendlySwapError,
-    getSwapQuote,
     readErc20Balance,
-    readRaceUsdtPrice,
-    RACE_TRANSFER_TAX_BPS,
-    sellRaceForUsdt,
 } from '@/lib/web3PancakeSwap';
+import {
+    buyInternalViaController,
+    fetchSwapAuthorization,
+    modeLabel,
+    quoteInternalBuy,
+    quoteInternalSell,
+    readInternalPriceUsdtPerRace,
+    sellInternalViaController,
+} from '@/lib/web3RaceSwapController';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -41,29 +43,9 @@ function formatCoins(n) {
     }).format(v);
 }
 
-async function makeWholeBuy(txHash) {
-    const response = await fetch(route('swap.buy_make_whole'), {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            ...csrfHeaders(),
-        },
-        body: JSON.stringify({ tx_hash: txHash }),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        const firstError = payload.errors ? Object.values(payload.errors).flat()[0] : null;
-        throw new Error(firstError || payload.error || payload.message || 'Could not credit the full buy amount.');
-    }
-    return payload;
-}
-
 /**
- * On-chain swap via PancakeSwap Router (BSC).
- * Liquidity stays in the Pancake pair — no internal swap/stake contract.
+ * User Swap = Internal vault only via RaceSwapController (new V3 RACE).
+ * Pancake route intentionally removed from the member panel.
  */
 export default function Swap({
     pancake = {
@@ -71,11 +53,14 @@ export default function Swap({
         rpc_url: '',
         race_token: '',
         usdt_contract: '',
-        pancake_router: '',
+        swap_controller: '',
+        internal_swap: '',
+        income_module: '',
         block_explorer: 'https://bscscan.com',
         slippage_bps: 0,
         deadline_seconds: 1200,
     },
+    trading_mode_state = { mode: null, status: 'unavailable' },
     raceCoin = {
         balance: '0.0000',
         id_activation_coins: '500.0000',
@@ -88,12 +73,19 @@ export default function Swap({
 
     const raceToken = (pancake.race_token || blockchain?.contracts?.race_token || '').trim();
     const usdtContract = (pancake.usdt_contract || blockchain?.contracts?.usdt || '').trim();
-    const router = (pancake.pancake_router || blockchain?.contracts?.pancake_router || '').trim();
+    const swapController = (pancake.swap_controller || blockchain?.contracts?.swap_controller || '').trim();
+    const internalSwap = (pancake.internal_swap || blockchain?.contracts?.internal_swap || '').trim();
+    const incomeModule = (pancake.income_module || blockchain?.contracts?.income_module || '').trim();
     const rpcUrl = (pancake.rpc_url || blockchain?.rpc_url || '').trim();
     const explorer = pancake.block_explorer || 'https://bscscan.com';
     const slippageBps = Number(pancake.slippage_bps ?? 0);
-    const deadlineSeconds = Number(pancake.deadline_seconds ?? 1200);
     const expectedChainId = Number(pancake.chain_id || blockchain?.chain_id || 56);
+    const modeStatus = trading_mode_state?.status || 'unavailable';
+    const modeKnown = modeStatus === 'ok';
+    const mode = modeKnown ? Number(trading_mode_state.mode) : null;
+    const controllerReady = Boolean(swapController && internalSwap && raceToken && usdtContract);
+    const fullyPaused = modeKnown && mode === 2;
+    const modeUnavailable = !modeKnown;
 
     const {
         chainOk,
@@ -118,7 +110,7 @@ export default function Swap({
 
     const activateForm = useForm({});
 
-    const configured = Boolean(raceToken && usdtContract && router);
+    const configured = controllerReady;
     const paySymbol = direction === 'buy' ? 'USDT' : 'RACE';
     const receiveSymbol = direction === 'buy' ? 'RACE' : 'USDT';
 
@@ -140,7 +132,7 @@ export default function Swap({
                 const [u, r, priceWei] = await Promise.all([
                     readErc20Balance({ token: usdtContract, wallet, rpcUrl }),
                     readErc20Balance({ token: raceToken, wallet, rpcUrl }),
-                    readRaceUsdtPrice({ router, raceToken, usdtContract, rpcUrl }),
+                    readInternalPriceUsdtPerRace({ internalSwap, rpcUrl }),
                 ]);
                 if (cancelled) return;
                 setUsdtBal(u ?? 0n);
@@ -157,7 +149,7 @@ export default function Swap({
         return () => {
             cancelled = true;
         };
-    }, [wallet, configured, raceToken, usdtContract, router, rpcUrl, swapSuccess]);
+    }, [wallet, configured, raceToken, usdtContract, internalSwap, rpcUrl, swapSuccess]);
 
     useEffect(() => {
         let cancelled = false;
@@ -166,13 +158,21 @@ export default function Swap({
             if (!configured || !amountIn || Number(amountIn) <= 0) return;
             try {
                 const wei = parseTokenAmount(String(amountIn), 18);
-                // Sell: only ~96% RACE reaches the pair after transfer tax.
-                const quoteIn =
-                    direction === 'sell' ? expectedNetAfterTransferTax(wei, RACE_TRANSFER_TAX_BPS) : wei;
-                const path = direction === 'buy' ? [usdtContract, raceToken] : [raceToken, usdtContract];
-                const out = await getSwapQuote({ router, path, amountIn: quoteIn, rpcUrl });
-                const displayOut = out;
-                if (!cancelled) setQuoteOut(displayOut);
+                if (direction === 'buy') {
+                    const { raceOut } = await quoteInternalBuy({
+                        controller: swapController,
+                        usdtIn: wei,
+                        rpcUrl,
+                    });
+                    if (!cancelled) setQuoteOut(raceOut);
+                } else {
+                    const { usdtOut } = await quoteInternalSell({
+                        controller: swapController,
+                        raceIn: wei,
+                        rpcUrl,
+                    });
+                    if (!cancelled) setQuoteOut(usdtOut);
+                }
             } catch {
                 if (!cancelled) setQuoteOut(0n);
             }
@@ -182,13 +182,15 @@ export default function Swap({
             cancelled = true;
             clearTimeout(t);
         };
-    }, [amountIn, direction, configured, router, raceToken, usdtContract, rpcUrl]);
+    }, [amountIn, direction, configured, swapController, rpcUrl]);
 
     const minOut = useMemo(() => applySlippage(quoteOut, slippageBps), [quoteOut, slippageBps]);
 
     const canSwap = !wallet
         ? !connecting && !networkSwitching
         : configured &&
+          !modeUnavailable &&
+          !fullyPaused &&
           Number(amountIn) > 0 &&
           quoteOut > 0n &&
           !swapStep &&
@@ -226,8 +228,16 @@ export default function Swap({
             await connectWallet();
             return;
         }
-        if (!configured) {
-            setSwapError('Swap router / RACE / USDT is not configured.');
+        if (modeUnavailable) {
+            setSwapError('Trading mode unavailable (RPC). BUY/SELL disabled until on-chain mode is confirmed.');
+            return;
+        }
+        if (fullyPaused) {
+            setSwapError('Trading is fully paused.');
+            return;
+        }
+        if (!controllerReady) {
+            setSwapError('Internal Swap is not configured (Controller / InternalSwap / RACE / USDT).');
             return;
         }
         if (Number(amountIn) <= 0) {
@@ -240,29 +250,49 @@ export default function Swap({
             if (!chainOk) await switchNetwork();
 
             setSwapStep('approve');
-            const common = {
-                walletAddress: wallet,
-                router,
-                usdtContract,
-                raceToken,
-                slippageBps,
-                deadlineSeconds,
-                rpcUrl,
-            };
+            const amountWei = parseTokenAmount(String(amountIn), 18);
+            const minReceived = minOut > 0n ? minOut : 1n;
+
+            const auth = await fetchSwapAuthorization({
+                route: 1, // Internal only
+                side: direction === 'buy' ? 1 : 2,
+                amountWei,
+                minOutWei: minReceived,
+            });
+
             const txHash =
                 direction === 'buy'
-                    ? await buyRaceWithUsdt({ ...common, amountUsd: amountIn })
-                    : await sellRaceForUsdt({ ...common, amountRace: amountIn });
+                    ? await buyInternalViaController({
+                          controller: swapController,
+                          internalSwap,
+                          usdtToken: usdtContract,
+                          walletAddress: wallet,
+                          usdtAmount: amountWei,
+                          minRaceOut: minReceived,
+                          deadline: BigInt(auth.deadline),
+                          authNonce: auth.nonce,
+                          signature: auth.signature,
+                          rpcUrl,
+                      })
+                    : await sellInternalViaController({
+                          controller: swapController,
+                          internalSwap,
+                          raceToken,
+                          walletAddress: wallet,
+                          raceAmount: amountWei,
+                          minUsdtOut: minReceived,
+                          deadline: BigInt(auth.deadline),
+                          authNonce: auth.nonce,
+                          signature: auth.signature,
+                          rpcUrl,
+                      });
 
             setLastTx(txHash);
-
-            if (direction === 'buy') {
-                setSwapStep('make-whole');
-                await makeWholeBuy(txHash);
-                setSwapSuccess('Swap complete — full quoted RACE is in your wallet.');
-            } else {
-                setSwapSuccess('Swap complete — USDT is in your wallet.');
-            }
+            setSwapSuccess(
+                direction === 'sell'
+                    ? 'Swap complete — net USDT after 2% fee is in your wallet.'
+                    : 'Swap complete — RACE is in your wallet (0% buy fee).',
+            );
             setAmountIn('');
             setQuoteOut(0n);
         } catch (err) {
@@ -281,12 +311,11 @@ export default function Swap({
         swapStep === 'network'
             ? 'Switching to BNB Smart Chain…'
             : swapStep === 'approve'
-              ? 'Confirm approve + swap in your wallet…'
-              : swapStep === 'make-whole'
-                ? 'Crediting full quoted RACE to your wallet…'
-                : null;
+              ? 'Confirm approve + Internal Swap in your wallet…'
+              : null;
 
     const payBalance = direction === 'buy' ? usdtBal : raceBal;
+    const short = (addr) => (addr ? `${addr.slice(0, 8)}…${addr.slice(-4)}` : '—');
 
     return (
         <AuthenticatedLayout
@@ -307,7 +336,7 @@ export default function Swap({
                             {formatTokenWei(raceBal, 18, 4)} RACE
                         </p>
                         <p className="mt-1 text-xs text-fintech-muted">
-                            Live ~{livePriceUsd > 0 ? formatUsd(livePriceUsd) : '—'} / RACE
+                            Internal price ~{livePriceUsd > 0 ? formatUsd(livePriceUsd) : '—'} / RACE
                         </p>
                     </div>
                     <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-white to-sky-50/80 px-4 py-4 shadow-sm">
@@ -317,19 +346,29 @@ export default function Swap({
                         <p className="mt-1 font-mono text-2xl font-bold text-sky-700">
                             {formatTokenWei(usdtBal, 18, 2)} USDT
                         </p>
-                        <p className="mt-1 text-xs text-fintech-muted">BEP-20 · live route</p>
+                        <p className="mt-1 text-xs text-fintech-muted">BEP-20 · Internal vault</p>
                     </div>
                 </div>
 
                 <div>
-                    <PanelCard title="Swap" icon="wallet">
+                    <PanelCard title="Internal Swap" icon="wallet">
                         {!configured ? (
                             <p className="text-sm text-amber-600">
-                                Router / RACE / USDT addresses missing. Set PANCAKE_ROUTER, RACE_TOKEN_CONTRACT,
-                                USDT_CONTRACT_BEP20.
+                                RaceSwapController / InternalSwap / RACE / USDT missing. Set V3 contract
+                                addresses in .env.
+                            </p>
+                        ) : modeUnavailable ? (
+                            <p className="text-sm text-amber-600">
+                                Trading mode unavailable (RPC). BUY and SELL stay disabled until on-chain mode is
+                                confirmed.
                             </p>
                         ) : (
                             <form onSubmit={submitSwap} className="space-y-1.5">
+                                <p className="mb-2 text-xs font-semibold text-slate-300">
+                                    Mode: {modeLabel(mode, modeStatus)} · Route: Internal vault
+                                    {direction === 'sell' ? ' · Sell fee 2% USDT · Buy fee 0%' : ' · Buy fee 0%'}
+                                </p>
+
                                 <div className="mb-2 flex gap-2">
                                     <button
                                         type="button"
@@ -418,23 +457,58 @@ export default function Swap({
                                 <div className="mt-1 space-y-1 rounded-xl border border-white/5 bg-white/5 px-3 py-2 text-xs text-slate-300">
                                     <div className="flex justify-between">
                                         <span className="text-slate-400">
-                                            {direction === 'sell' ? 'Min received (4% sell tax)' : 'Min received'}
+                                            {direction === 'sell' ? 'Min received (after 2% sell fee)' : 'Min received'}
                                         </span>
                                         <span className="font-medium">
                                             {minOut > 0n ? formatTokenWei(minOut, 18, 4) : '—'} {receiveSymbol}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-slate-400">Router</span>
+                                    <div className="flex justify-between gap-2">
+                                        <span className="shrink-0 text-slate-400">Controller</span>
                                         <a
-                                            href={`${explorer}/address/${router}`}
+                                            href={`${explorer}/address/${swapController}`}
                                             target="_blank"
                                             rel="noreferrer"
                                             className="truncate font-mono text-[11px] text-sky-300"
                                         >
-                                            {router.slice(0, 8)}…{router.slice(-4)}
+                                            {short(swapController)}
                                         </a>
                                     </div>
+                                    <div className="flex justify-between gap-2">
+                                        <span className="shrink-0 text-slate-400">Internal vault</span>
+                                        <a
+                                            href={`${explorer}/address/${internalSwap}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="truncate font-mono text-[11px] text-sky-300"
+                                        >
+                                            {short(internalSwap)}
+                                        </a>
+                                    </div>
+                                    <div className="flex justify-between gap-2">
+                                        <span className="shrink-0 text-slate-400">RACE token</span>
+                                        <a
+                                            href={`${explorer}/token/${raceToken}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="truncate font-mono text-[11px] text-sky-300"
+                                        >
+                                            {short(raceToken)}
+                                        </a>
+                                    </div>
+                                    {incomeModule ? (
+                                        <div className="flex justify-between gap-2">
+                                            <span className="shrink-0 text-slate-400">Income module</span>
+                                            <a
+                                                href={`${explorer}/address/${incomeModule}`}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="truncate font-mono text-[11px] text-sky-300"
+                                            >
+                                                {short(incomeModule)}
+                                            </a>
+                                        </div>
+                                    ) : null}
                                 </div>
 
                                 <PrimaryButton
@@ -448,11 +522,11 @@ export default function Swap({
                                           ? swapStepLabel
                                           : !wallet
                                             ? 'Connect wallet to swap'
-                                            : 'Swap'}
+                                            : 'Swap (Internal)'}
                                 </PrimaryButton>
 
                                 <p className="pt-1 text-center text-[11px] text-slate-400">
-                                    Live swap · LP stays in the pool · RACE 4% transfer tax may apply
+                                    Internal vault only · Pancake disabled · New V3 RACE
                                 </p>
                             </form>
                         )}
