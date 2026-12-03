@@ -17,6 +17,7 @@ import {
     modeLabel,
     quoteInternalBuy,
     quoteInternalSell,
+    readInternalReserves,
     readInternalPriceUsdtPerRace,
     sellInternalViaController,
 } from '@/lib/web3RaceSwapController';
@@ -101,6 +102,7 @@ export default function Swap({
     const [amountIn, setAmountIn] = useState('');
     const [quoteOut, setQuoteOut] = useState(0n);
     const [livePriceUsd, setLivePriceUsd] = useState(0);
+    const [poolRatioUsd, setPoolRatioUsd] = useState(0);
     const [usdtBal, setUsdtBal] = useState(0n);
     const [raceBal, setRaceBal] = useState(0n);
     const [swapStep, setSwapStep] = useState(null);
@@ -126,18 +128,23 @@ export default function Swap({
                 setUsdtBal(0n);
                 setRaceBal(0n);
                 setLivePriceUsd(0);
+                setPoolRatioUsd(0);
                 return;
             }
             try {
-                const [u, r, priceWei] = await Promise.all([
+                const [u, r, priceWei, reserves] = await Promise.all([
                     readErc20Balance({ token: usdtContract, wallet, rpcUrl }),
                     readErc20Balance({ token: raceToken, wallet, rpcUrl }),
                     readInternalPriceUsdtPerRace({ internalSwap, rpcUrl }),
+                    readInternalReserves({ internalSwap, rpcUrl }),
                 ]);
                 if (cancelled) return;
                 setUsdtBal(u ?? 0n);
                 setRaceBal(r ?? 0n);
                 setLivePriceUsd(priceWei > 0n ? Number(formatTokenWei(priceWei, 18, 8)) : 0);
+                setPoolRatioUsd(
+                    reserves?.ratioWei > 0n ? Number(formatTokenWei(reserves.ratioWei, 18, 8)) : 0,
+                );
             } catch {
                 if (!cancelled) {
                     setUsdtBal(0n);
@@ -336,8 +343,21 @@ export default function Swap({
                             {formatTokenWei(raceBal, 18, 4)} RACE
                         </p>
                         <p className="mt-1 text-xs text-fintech-muted">
-                            Internal price ~{livePriceUsd > 0 ? formatUsd(livePriceUsd) : '—'} / RACE
+                            Trade price ~{livePriceUsd > 0 ? formatUsd(livePriceUsd) : '—'} / RACE
+                            {poolRatioUsd > 0 ? (
+                                <>
+                                    {' '}
+                                    · Pool (USDT÷RACE) ~{formatUsd(poolRatioUsd)}
+                                </>
+                            ) : null}
                         </p>
+                        {poolRatioUsd > 0 &&
+                        livePriceUsd > 0 &&
+                        Math.abs(poolRatioUsd - livePriceUsd) / livePriceUsd > 0.02 ? (
+                            <p className="mt-1 text-xs font-medium text-amber-700">
+                                Pool ratio alag hai — Multisig se Set swap price (LP ratio) sync karo.
+                            </p>
+                        ) : null}
                     </div>
                     <div className="rounded-2xl border border-sky-200/80 bg-gradient-to-br from-white to-sky-50/80 px-4 py-4 shadow-sm">
                         <p className="text-xs font-bold uppercase tracking-wide text-fintech-muted">

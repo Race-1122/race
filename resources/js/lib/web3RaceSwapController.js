@@ -38,6 +38,7 @@ const ERC20 = {
 
 const INTERNAL = {
     priceUsdtPerRace: '0xe4c69bc8',
+    getReserves: '0x0902f1ac',
 };
 
 function encodeBytesTail(signature) {
@@ -91,6 +92,20 @@ export async function readInternalPriceUsdtPerRace({ internalSwap, rpcUrl }) {
         rpcUrl,
     });
     return word(hex, 0);
+}
+
+/** Pool reserves (RACE, USDT) + ratio USDT-per-RACE wei when both > 0. */
+export async function readInternalReserves({ internalSwap, rpcUrl }) {
+    if (!internalSwap) return { race: 0n, usdt: 0n, ratioWei: 0n };
+    const hex = await ethCall({
+        to: internalSwap,
+        data: INTERNAL.getReserves,
+        rpcUrl,
+    });
+    const race = word(hex, 0);
+    const usdt = word(hex, 1);
+    const ratioWei = race > 0n ? (usdt * 10n ** 18n) / race : 0n;
+    return { race, usdt, ratioWei };
 }
 
 export async function quoteInternalBuy({ controller, usdtIn, rpcUrl }) {

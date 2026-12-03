@@ -9,6 +9,7 @@
 
 <div class="mb-3">
     <a class="btn btn-outline-secondary btn-sm" href="{{ route($back_route ?? 'platform.data.multisig-hub') }}">← {{ __('Control Center') }}</a>
+    <a class="btn btn-outline-success btn-sm" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Set swap price (pool basis)') }}</a>
     <a class="btn btn-outline-warning btn-sm" href="{{ route('platform.data.multisig-liquidity') }}">{{ __('Withdraw liquidity (Multisig)') }}</a>
 </div>
 
@@ -16,6 +17,12 @@
     <strong>{{ __('Multisig nahi') }}</strong> —
     {{ __('Sirf deploy-admin wallet connect karke Approve + addLiquidity. Wallet must be:') }}
     <code class="user-select-all">{{ $adminWallet }}</code>
+</div>
+
+<div class="alert alert-danger">
+    <strong>{{ __('Price = USDT ÷ RACE (pool)') }}</strong> —
+    {{ __('Liquidity add ke BAAD Multisig “Set swap price” → Use LP ratio dabao (abhi 10÷25 = 0.4). Warna user panel purana 0.05 dikhayega.') }}
+    <a class="btn btn-sm btn-danger ms-2" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Abhi price set karo') }}</a>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
@@ -186,7 +193,14 @@
             if (raceWei <= 0n || usdtWei <= 0n) throw new Error('RACE aur USDT dono > 0');
             setStatus('addLiquidity…');
             await send(from, internal, encodeAddLiquidity(raceWei, usdtWei));
-            setStatus('SUCCESS ✔ Liquidity add ho gayi. Page refresh karke pool balance dekho.');
+            setStatus('SUCCESS ✔ Liquidity add. ABHI Multisig “Set swap price” → Use LP ratio (USDT÷RACE) → Execute.');
+            try {
+                const raceN = Number(document.getElementById('liq-race').value);
+                const usdtN = Number(document.getElementById('liq-usdt').value);
+                if (raceN > 0) {
+                    setStatus('SUCCESS ✔ LP ratio ~ ' + (usdtN / raceN) + ' USDT/RACE. Set swap price page pe Use LP ratio → Multisig 3/3.');
+                }
+            } catch (e) {}
         } catch (e) {
             setStatus(e.message || String(e));
         }
