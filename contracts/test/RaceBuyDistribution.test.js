@@ -298,14 +298,14 @@ describe('Race BUY automatic USDT distribution', function () {
         expect(cfg.wallets[1]).to.equal(env.wallets[1]);
     });
 
-    it('internal BUY distributes USDT, credits reserveUsdt, quotes RACE from liquidity slice only', async function () {
+    it('internal BUY distributes USDT but user gets full gross RACE', async function () {
         const env = await deploy();
         await enableDistribution(env);
         const gross = E(1000);
         const parts = expectedSplit(gross, env.bps);
         const net = parts[0];
         const dl = await deadline();
-        const minOut = net; // price 1:1
+        const minOut = gross; // price 1:1 → full gross RACE
         const nonce = await env.controller.authNonces(env.user.address);
         const sig = await signAuth(
             env.controller,
@@ -324,9 +324,12 @@ describe('Race BUY automatic USDT distribution', function () {
         const raceBefore = await env.race.balanceOf(env.user.address);
         const w1Before = await env.usdt.balanceOf(env.wallets[1]);
 
+        const [quoted] = await env.controller.quoteInternalBuy(gross);
+        expect(quoted).to.equal(gross);
+
         await env.controller.connect(env.user).buyInternal(gross, minOut, dl, nonce, sig);
 
-        expect(await env.race.balanceOf(env.user.address)).to.equal(raceBefore + net);
+        expect(await env.race.balanceOf(env.user.address)).to.equal(raceBefore + gross);
         expect(await env.internal.reserveUsdt()).to.equal(reserveUsdtBefore + net);
         expect(await env.usdt.balanceOf(await env.internal.getAddress())).to.equal(balBefore + net);
         expect(await env.usdt.balanceOf(env.wallets[1])).to.equal(w1Before + parts[1]);

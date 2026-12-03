@@ -39,6 +39,13 @@ interface IRaceInternalSwapVault {
         external
         returns (uint256 raceOut);
 
+    function swapBuyPrepaidQuotedFor(
+        address user,
+        uint256 usdtCredited,
+        uint256 quoteUsdt,
+        uint256 minRaceOut
+    ) external returns (uint256 raceOut);
+
     function swapSellFor(address user, uint256 raceIn, uint256 minUsdtOut) external returns (uint256 usdtOut);
 
     function quoteBuyRaceOut(uint256 usdtIn) external view returns (uint256 raceOut, uint256 feeUsdt);
@@ -183,8 +190,8 @@ contract RaceSwapController is ReentrancyGuard {
     }
 
     function quoteInternalBuy(uint256 usdtIn) external view returns (uint256 raceOut, uint256 feeUsdt) {
-        uint256 netSwap = distributionEnabled ? _splitPreview(usdtIn)[CAT_LIQUIDITY] : usdtIn;
-        return internalSwap.quoteBuyRaceOut(netSwap);
+        // User always gets RACE for full USDT; 55/45 only splits USDT destinations.
+        return internalSwap.quoteBuyRaceOut(usdtIn);
     }
 
     function quoteInternalSell(uint256 raceIn) external view returns (uint256 usdtOut, uint256 feeUsdt) {
@@ -349,7 +356,10 @@ contract RaceSwapController is ReentrancyGuard {
             uint256 netSwapUsdt = _distributeBuyUsdt(msg.sender, ROUTE_INTERNAL, usdtAmount);
             require(netSwapUsdt > 0, "RSC: zero swap");
             usdt.safeTransfer(address(internalSwap), netSwapUsdt);
-            raceOut = internalSwap.swapBuyPrepaidFor(msg.sender, netSwapUsdt, minRaceOut);
+            // Credit only liquidity slice to reserves; quote/pay RACE on full gross USDT.
+            raceOut = internalSwap.swapBuyPrepaidQuotedFor(
+                msg.sender, netSwapUsdt, usdtAmount, minRaceOut
+            );
         }
 
         require(raceOut >= minRaceOut && raceOut > 0, "RSC: internal buy");

@@ -305,14 +305,35 @@ contract RaceInternalSwap is ReentrancyGuard {
         whenNotPaused
         returns (uint256 raceOut)
     {
+        return _swapBuyPrepaid(user, usdtCredited, usdtCredited, minRaceOut);
+    }
+
+    /// @notice Prepaid USDT credit may be smaller than quoteUsdt (BUY distribution):
+    ///         vault receives `usdtCredited` into reserves, user gets RACE for full `quoteUsdt`.
+    function swapBuyPrepaidQuotedFor(
+        address user,
+        uint256 usdtCredited,
+        uint256 quoteUsdt,
+        uint256 minRaceOut
+    ) external nonReentrant whenNotPaused returns (uint256 raceOut) {
+        return _swapBuyPrepaid(user, usdtCredited, quoteUsdt, minRaceOut);
+    }
+
+    function _swapBuyPrepaid(
+        address user,
+        uint256 usdtCredited,
+        uint256 quoteUsdt,
+        uint256 minRaceOut
+    ) internal returns (uint256 raceOut) {
         require(msg.sender == executor, "RaceInternalSwap: not executor");
         require(user != address(0), "RaceInternalSwap: zero user");
-        require(usdtCredited > 0, "RaceInternalSwap: zero in");
+        require(usdtCredited > 0 && quoteUsdt > 0, "RaceInternalSwap: zero in");
+        require(quoteUsdt >= usdtCredited, "RaceInternalSwap: quote");
 
         _requireTradingOpen(user, false);
         require(!_lockAndRejectBot(user), "RaceInternalSwap: bot");
         if (maxBuyUsdt != 0) {
-            require(usdtCredited <= maxBuyUsdt, "RaceInternalSwap: max buy");
+            require(quoteUsdt <= maxBuyUsdt, "RaceInternalSwap: max buy");
         }
 
         uint256 usdtBal = IERC20(usdtToken).balanceOf(address(this));
@@ -320,7 +341,7 @@ contract RaceInternalSwap is ReentrancyGuard {
 
         uint256 feeUsdt;
         uint256 px = effectivePriceUsdtPerRace();
-        (raceOut, feeUsdt) = quoteBuyRaceOut(usdtCredited);
+        (raceOut, feeUsdt) = quoteBuyRaceOut(quoteUsdt);
         require(feeUsdt == 0, "RaceInternalSwap: buy fee");
         require(raceOut >= minRaceOut, "RaceInternalSwap: slippage");
         require(raceOut <= reserveRace, "RaceInternalSwap: insolvent");
@@ -330,7 +351,8 @@ contract RaceInternalSwap is ReentrancyGuard {
         _syncPriceFromReserves();
 
         IERC20(raceToken).safeTransfer(user, raceOut);
-        emit SwapBuy(user, usdtCredited, raceOut, 0, px);
+        // Event usdtIn = quoteUsdt so explorers show full user buy size.
+        emit SwapBuy(user, quoteUsdt, raceOut, 0, px);
     }
 
     
