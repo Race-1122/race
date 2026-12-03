@@ -49,7 +49,30 @@ function encodeBytesTail(signature) {
 }
 
 async function ethCall({ to, data, rpcUrl }) {
-    if (typeof window !== 'undefined' && getWalletProvider()) {
+    async function viaRpc() {
+        if (!rpcUrl) return null;
+        try {
+            const response = await fetch(rpcUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'eth_call',
+                    params: [{ to, data }, 'latest'],
+                }),
+            });
+            if (!response.ok) return null;
+            const payload = await response.json();
+            if (payload?.error) return null;
+            return payload?.result || '0x0';
+        } catch {
+            return null;
+        }
+    }
+
+    async function viaWallet() {
+        if (typeof window === 'undefined' || !getWalletProvider()) return null;
         try {
             const result = await walletRequest({
                 method: 'eth_call',
@@ -57,22 +80,12 @@ async function ethCall({ to, data, rpcUrl }) {
             });
             return result || '0x0';
         } catch {
-            // fall through
+            return null;
         }
     }
-    if (!rpcUrl) return '0x0';
-    const response = await fetch(rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'eth_call',
-            params: [{ to, data }, 'latest'],
-        }),
-    });
-    const payload = await response.json();
-    return payload?.result || '0x0';
+
+    // Prefer public BSC RPC — wallet eth_call often POSTs to the page URL (/swap → 405).
+    return (await viaRpc()) ?? (await viaWallet()) ?? '0x0';
 }
 
 export async function readDistributionEnabled({ controller, rpcUrl }) {
@@ -164,7 +177,13 @@ export async function ensureErc20Allowance({
     return txHash;
 }
 
-export async function fetchSwapAuthorization({ route, side, amountWei, minOutWei }) {
+export async function fetchSwapAuthorization({
+    tradeRoute,
+    side,
+    amountWei,
+    minOutWei,
+}) {
+    // Do not name the param `route` — it shadows Ziggy's global route().
     const response = await fetch(route('swap.authorize_trade'), {
         method: 'POST',
         credentials: 'same-origin',
@@ -175,7 +194,7 @@ export async function fetchSwapAuthorization({ route, side, amountWei, minOutWei
             ...csrfHeaders(),
         },
         body: JSON.stringify({
-            route,
+            route: tradeRoute,
             side,
             amount_wei: String(amountWei),
             min_out_wei: String(minOutWei),

@@ -53,7 +53,30 @@ function encodeSwapSupportingFee(amountIn, amountOutMin, path, to, deadline) {
 }
 
 async function ethCall({ to, data, rpcUrl }) {
-    if (typeof window !== 'undefined' && getWalletProvider()) {
+    async function viaRpc() {
+        if (!rpcUrl) return null;
+        try {
+            const response = await fetch(rpcUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'eth_call',
+                    params: [{ to, data }, 'latest'],
+                }),
+            });
+            if (!response.ok) return null;
+            const payload = await response.json();
+            if (payload?.error) return null;
+            return payload?.result || '0x0';
+        } catch {
+            return null;
+        }
+    }
+
+    async function viaWallet() {
+        if (typeof window === 'undefined' || !getWalletProvider()) return null;
         try {
             const result = await walletRequest({
                 method: 'eth_call',
@@ -61,26 +84,12 @@ async function ethCall({ to, data, rpcUrl }) {
             });
             return result || '0x0';
         } catch {
-            // fall through to public RPC
+            return null;
         }
     }
 
-    if (!rpcUrl) {
-        return '0x0';
-    }
-
-    const response = await fetch(rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'eth_call',
-            params: [{ to, data }, 'latest'],
-        }),
-    });
-    const payload = await response.json();
-    return payload?.result || '0x0';
+    // Prefer public BSC RPC — wallet eth_call often POSTs to the page URL (/swap → 405).
+    return (await viaRpc()) ?? (await viaWallet()) ?? '0x0';
 }
 
 function decodeUint256Array(hex) {

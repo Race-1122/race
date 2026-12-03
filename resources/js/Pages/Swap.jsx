@@ -261,7 +261,7 @@ export default function Swap({
             const minReceived = minOut > 0n ? minOut : 1n;
 
             const auth = await fetchSwapAuthorization({
-                route: 1, // Internal only
+                tradeRoute: 1, // Internal only
                 side: direction === 'buy' ? 1 : 2,
                 amountWei,
                 minOutWei: minReceived,
