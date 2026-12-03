@@ -406,20 +406,13 @@ class WithdrawalService
             ]);
         }
 
-        // Mint only after Admin Fee USDT is verified. Debit + team reward after mint success.
-        try {
-            $minted = $mintService->mintToWallet($destination, $raceAmount);
-        } catch (\Throwable $e) {
-            report($e);
-            throw ValidationException::withMessages([
-                'amount_usd' => __('RACE mint failed: :msg', [
-                    'msg' => \Illuminate\Support\Str::limit($e->getMessage(), 160),
-                ]),
-            ]);
-        }
+        // Idempotent recovery: if this mint tx already linked, return that withdrawal.
+        // (Prevents double-debit if user retries after a partial failure.)
+        // Actual tx hash unknown until mint — recovery by destination+amount handled below after mint.
 
+        // 1) Reserve first (DB): debit + fees BEFORE on-chain mint so we never orphan RACE.
         try {
-            return DB::transaction(function () use (
+            $withdrawal = DB::transaction(function () use (
                 $user,
                 $gross,
                 $teamReward,
@@ -429,7 +422,6 @@ class WithdrawalService
                 $storedAddress,
                 $raceAmount,
                 $price,
-                $minted,
                 $incomeBucket,
                 $feeTxHash,
             ) {
@@ -491,15 +483,19 @@ class WithdrawalService
                     'net_usd' => $net,
                     'race_amount' => $raceAmount,
                     'race_price_usd' => $price,
-                    'race_tx_hash' => $minted['tx_hash'],
+                    'race_tx_hash' => null,
                     'admin_fee_tx_hash' => $feeTxHash,
                     'destination_address' => $destination,
-                    'status' => Withdrawal::STATUS_COMPLETED,
+                    'status' => Withdrawal::STATUS_PENDING,
                 ]);
 
-                // Team Reward 10% then ledger Admin Fee (on-chain USDT already paid).
-                $this->teamRewards->onWithdrawal($locked, $withdrawal);
-                $this->creditCashOutAdminFee($withdrawal);
+                try {
+                    $this->teamRewards->onWithdrawal($locked, $withdrawal);
+                    $this->creditCashOutAdminFee($withdrawal);
+                } catch (\Throwable $feeEx) {
+                    // Authoritative / blockchain_only may block fee ledger rows; continue reserve.
+                    report($feeEx);
+                }
 
                 app(VirtualIncomeWalletService::class)->debit(
                     $locked,
@@ -516,47 +512,218 @@ class WithdrawalService
                         'net_usd' => $net,
                         'race_amount' => $raceAmount,
                         'race_price_usd' => $price,
-                        'race_tx_hash' => $minted['tx_hash'],
-                        'note' => 'Admin USDT fee paid on-chain; Team Reward distributed; RACE minted',
-                        'phase' => 'race_mint_completed',
+                        'note' => 'Reserved before RACE mint; Team Reward distributed',
+                        'phase' => 'race_mint_reserved',
+                        'read_model_mirror' => true,
                     ],
                 );
 
-                $this->ledger->record(
-                    $locked,
-                    LedgerEntry::TYPE_WALLET_WITHDRAWAL,
-                    '-'.$gross,
-                    'withdrawal',
-                    $withdrawal->id,
-                    [
-                        'fee_usd' => $teamReward,
-                        'team_reward_usd' => $teamReward,
-                        'admin_fee_usd' => $adminFee,
-                        'admin_fee_tx_hash' => $feeTxHash,
-                        'net_usd' => $net,
-                        'race_amount' => $raceAmount,
-                        'race_tx_hash' => $minted['tx_hash'],
-                        'destination_address' => $destination,
-                        'income_bucket' => $incomeBucket,
-                        'fee_destination' => 'community_team_rewards',
-                        'admin_fee_destination' => 'admin_treasury',
-                        'admin_fee_settled_as' => 'on_chain_usdt',
-                        'settled_as' => 'race_coin_mint',
-                        'approved_by_admin' => false,
-                    ],
-                );
+                try {
+                    $this->ledger->record(
+                        $locked,
+                        LedgerEntry::TYPE_WALLET_WITHDRAWAL,
+                        '-'.$gross,
+                        'withdrawal',
+                        $withdrawal->id,
+                        [
+                            'fee_usd' => $teamReward,
+                            'team_reward_usd' => $teamReward,
+                            'admin_fee_usd' => $adminFee,
+                            'admin_fee_tx_hash' => $feeTxHash,
+                            'net_usd' => $net,
+                            'race_amount' => $raceAmount,
+                            'destination_address' => $destination,
+                            'income_bucket' => $incomeBucket,
+                            'fee_destination' => 'community_team_rewards',
+                            'admin_fee_destination' => 'admin_treasury',
+                            'admin_fee_settled_as' => 'on_chain_usdt',
+                            'settled_as' => 'race_coin_mint_pending',
+                            'approved_by_admin' => false,
+                            'race_income_mint_settlement' => true,
+                        ],
+                    );
+                } catch (\Throwable $ledgerEx) {
+                    // Authoritative / blockchain_only may block ledger row; debit already reserved.
+                    report($ledgerEx);
+                }
 
                 return $withdrawal;
             });
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             report($e);
             throw ValidationException::withMessages([
-                'amount_usd' => __(
-                    'RACE was minted (tx :tx) but wallet debit failed. Contact support — do not retry the same amount.',
-                    ['tx' => $minted['tx_hash']],
-                ),
+                'amount_usd' => __('Could not reserve withdrawal: :msg', [
+                    'msg' => \Illuminate\Support\Str::limit($e->getMessage(), 160),
+                ]),
             ]);
         }
+
+        // 2) Mint after reserve. On failure → refund debit and reject.
+        try {
+            $minted = $mintService->mintToWallet($destination, $raceAmount);
+        } catch (\Throwable $e) {
+            report($e);
+            $this->refundFailedRaceMintReservation($withdrawal, $gross, $incomeBucket);
+            throw ValidationException::withMessages([
+                'amount_usd' => __('RACE mint failed: :msg', [
+                    'msg' => \Illuminate\Support\Str::limit($e->getMessage(), 160),
+                ]),
+            ]);
+        }
+
+        $txHash = strtolower((string) ($minted['tx_hash'] ?? ''));
+        $existing = $txHash !== ''
+            ? Withdrawal::query()->where('race_tx_hash', $txHash)->where('status', Withdrawal::STATUS_COMPLETED)->first()
+            : null;
+        if ($existing) {
+            return $existing;
+        }
+
+        $withdrawal->forceFill([
+            'race_tx_hash' => $txHash !== '' ? $txHash : $withdrawal->race_tx_hash,
+            'status' => Withdrawal::STATUS_COMPLETED,
+        ])->save();
+
+        return $withdrawal->fresh();
+    }
+
+    /**
+     * Undo reserve if on-chain mint failed after debit.
+     */
+    private function refundFailedRaceMintReservation(
+        Withdrawal $withdrawal,
+        string $gross,
+        string $incomeBucket,
+    ): void {
+        try {
+            DB::transaction(function () use ($withdrawal, $gross, $incomeBucket) {
+                $locked = User::query()->whereKey($withdrawal->user_id)->lockForUpdate()->firstOrFail();
+                $w = Withdrawal::query()->whereKey($withdrawal->id)->lockForUpdate()->firstOrFail();
+                if ($w->status === Withdrawal::STATUS_COMPLETED) {
+                    return;
+                }
+
+                app(VirtualIncomeWalletService::class)->credit(
+                    $locked,
+                    IncomeWalletTransaction::TYPE_ADJUSTMENT,
+                    $gross,
+                    "withdrawal_refund:{$w->id}",
+                    "withdrawal_race_mint_refund:{$w->id}",
+                    [
+                        'withdrawal_id' => $w->id,
+                        'income_bucket' => $incomeBucket,
+                        'note' => 'Refund after failed RACE mint',
+                        'phase' => 'race_mint_refunded',
+                        'read_model_mirror' => true,
+                    ],
+                );
+
+                $w->forceFill(['status' => Withdrawal::STATUS_REJECTED])->save();
+            });
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Admin recovery: RACE already minted on-chain but Laravel debit/withdrawal row missing.
+     *
+     * @return array{ok:bool,message:string,withdrawal_id?:int}
+     */
+    public function recoverOrphanRaceMint(
+        User $user,
+        string $txHash,
+        string $grossUsd,
+        string $destination,
+        ?string $incomeBucket = null,
+    ): array {
+        $txHash = strtolower(trim($txHash));
+        $destination = strtolower(trim($destination));
+        $gross = number_format((float) $grossUsd, 2, '.', '');
+        $incomeBucket = $this->normalizeIncomeBucket($incomeBucket ?? VirtualIncomeWalletService::BUCKET_OTHER);
+
+        if (! preg_match('/^0x[a-f0-9]{64}$/', $txHash)) {
+            return ['ok' => false, 'message' => 'Invalid tx hash'];
+        }
+
+        $existing = Withdrawal::query()->where('race_tx_hash', $txHash)->first();
+        if ($existing) {
+            return [
+                'ok' => true,
+                'message' => 'Already recorded',
+                'withdrawal_id' => (int) $existing->id,
+            ];
+        }
+
+        $feeCalc = RewardPlan::calculateWalletWithdrawalFee($gross);
+        $teamReward = $feeCalc['team_reward_usd'];
+        $adminFee = $feeCalc['admin_fee_usd'];
+        $net = RewardPlan::incomeNetUsd($gross, true);
+        $raceCoin = app(RaceCoinService::class);
+        $price = $raceCoin->formattedPriceUsd(8);
+        $raceAmount = $raceCoin->coinsForUsdt((float) $net);
+
+        $withdrawal = DB::transaction(function () use (
+            $user,
+            $gross,
+            $teamReward,
+            $adminFee,
+            $net,
+            $destination,
+            $raceAmount,
+            $price,
+            $txHash,
+            $incomeBucket,
+        ) {
+            $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+
+            $withdrawal = Withdrawal::query()->create([
+                'user_id' => $locked->id,
+                'amount_usd' => $gross,
+                'fee_usd' => $teamReward,
+                'team_reward_usd' => $teamReward,
+                'admin_fee_usd' => $adminFee,
+                'net_usd' => $net,
+                'race_amount' => $raceAmount,
+                'race_price_usd' => $price,
+                'race_tx_hash' => $txHash,
+                'destination_address' => $destination,
+                'status' => Withdrawal::STATUS_COMPLETED,
+            ]);
+
+            try {
+                $this->teamRewards->onWithdrawal($locked, $withdrawal);
+                $this->creditCashOutAdminFee($withdrawal);
+            } catch (\Throwable $feeEx) {
+                report($feeEx);
+            }
+
+            app(VirtualIncomeWalletService::class)->debit(
+                $locked,
+                IncomeWalletTransaction::TYPE_WITHDRAWAL,
+                $gross,
+                "withdrawal:{$withdrawal->id}",
+                "withdrawal_race_mint_orphan:{$txHash}",
+                [
+                    'withdrawal_id' => $withdrawal->id,
+                    'income_bucket' => $incomeBucket,
+                    'race_tx_hash' => $txHash,
+                    'note' => 'Orphan mint recovery — RACE already on-chain',
+                    'phase' => 'race_mint_orphan_recovered',
+                    'read_model_mirror' => true,
+                ],
+            );
+
+            return $withdrawal;
+        });
+
+        return [
+            'ok' => true,
+            'message' => 'Recovered',
+            'withdrawal_id' => (int) $withdrawal->id,
+        ];
     }
 
     /**
