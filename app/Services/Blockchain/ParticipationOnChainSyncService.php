@@ -145,6 +145,10 @@ class ParticipationOnChainSyncService
                 ->orderBy('stake_index')
                 ->first();
 
+            // Row may already exist from indexer with user_id=null timing — still activate ID now.
+            $user->activateIdAndLockWithdrawalsAfterStake();
+            $this->markParticipationActiveIfNeeded($user, true);
+
             return [
                 'ok' => true,
                 'already_indexed' => true,

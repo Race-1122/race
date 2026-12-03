@@ -2,9 +2,12 @@
 
 namespace App\Services\Income;
 
+use App\Models\BlockchainEngineStake;
+use App\Models\BlockchainParticipation;
 use App\Models\Investment;
 use App\Models\User;
 use App\Support\MemberCode;
+use Illuminate\Support\Facades\Schema;
 
 class ReferralTree
 {
@@ -163,6 +166,9 @@ class ReferralTree
     /**
      * Referral downline only (excludes the leader).
      * L1–L10 by default; set $unlimitedDepth for generation / leadership volume.
+     *
+     * Includes Laravel investments + on-chain Wallet USDT participations + wallet-RACE stakes
+     * (Engine.participate does not create investments rows).
      */
     public function downlineInvestmentVolumeUsd(int $leaderId, bool $unlimitedDepth = false): string
     {
@@ -173,11 +179,7 @@ class ReferralTree
             return '0.00';
         }
 
-        $sum = Investment::query()
-            ->whereIn('user_id', $ids)
-            ->sum('amount_usd');
-
-        return number_format((float) $sum, 2, '.', '');
+        return $this->sumStakeVolumeUsdForUserIds($ids);
     }
 
     /**
@@ -204,17 +206,57 @@ class ReferralTree
                     return '0.00';
                 }
 
-                $sum = Investment::query()
-                    ->whereIn('user_id', $memberIds)
-                    ->sum('amount_usd');
-
-                return number_format((float) $sum, 2, '.', '');
+                return $this->sumStakeVolumeUsdForUserIds($memberIds);
             }
 
             $parentIds = $memberIds;
         }
 
         return '0.00';
+    }
+
+    /**
+     * Team volume = legacy investments + indexed on-chain stakes (no double-count).
+     *
+     * @param  list<int>  $userIds
+     */
+    public function sumStakeVolumeUsdForUserIds(array $userIds): string
+    {
+        if ($userIds === []) {
+            return '0.00';
+        }
+
+        $total = '0';
+
+        $inv = (string) (Investment::query()->whereIn('user_id', $userIds)->sum('amount_usd') ?? 0);
+        $total = bcadd($total, number_format((float) $inv, 2, '.', ''), 2);
+
+        // Wallet USDT Engine.participate — only rows not already mirrored as an Investment.
+        if (Schema::hasTable('blockchain_participations')) {
+            $part = (string) (BlockchainParticipation::query()
+                ->whereIn('user_id', $userIds)
+                ->whereNull('investment_id')
+                ->sum('principal_usdt') ?? 0);
+            $total = bcadd($total, number_format((float) $part, 2, '.', ''), 2);
+        }
+
+        // Wallet RACE stakes live in engine_stakes (not investments / participations).
+        if (Schema::hasTable('blockchain_engine_stakes')) {
+            $race = (string) (BlockchainEngineStake::query()
+                ->whereIn('user_id', $userIds)
+                ->where('source_type', BlockchainEngineStake::SOURCE_WALLET_RACE)
+                ->where(function ($q) {
+                    $q->where('withdrawn', false)->orWhereNull('withdrawn');
+                })
+                ->where(function ($q) {
+                    $q->whereNull('status')
+                        ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+                })
+                ->sum('principal_usdt') ?? 0);
+            $total = bcadd($total, number_format((float) $race, 2, '.', ''), 2);
+        }
+
+        return number_format((float) $total, 2, '.', '');
     }
 
     /**

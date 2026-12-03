@@ -23,6 +23,7 @@ final class RaceInternalSwapPriceService
 
     /**
      * USDT per 1 RACE (human float). Null when vault/RPC unavailable.
+     * Display / soft quotes only — may use short cache.
      */
     public function priceUsd(): ?float
     {
@@ -39,14 +40,58 @@ final class RaceInternalSwapPriceService
 
         $price = $this->fetchLivePriceUsd();
         if ($price !== null && $price > 0) {
-            try {
-                Cache::put(self::CACHE_KEY, $price, self::CACHE_TTL_SECONDS);
-            } catch (\Throwable) {
-                // ignore cache write failures
-            }
+            $this->remember($price);
         }
 
         return $price;
+    }
+
+    /**
+     * Withdraw mint gate: fresh InternalSwap eth_call only (no cache, no Pancake/ICO).
+     * Retries up to $maxAttempts (capped at 10). Throws when live price cannot be read.
+     *
+     * @throws \RuntimeException
+     */
+    public function requireLivePriceUsd(int $maxAttempts = 10): float
+    {
+        $maxAttempts = max(1, min(10, $maxAttempts));
+
+        for ($attempt = 1; $attempt <= $maxAttempts; $attempt++) {
+            try {
+                Cache::forget(self::CACHE_KEY);
+            } catch (\Throwable) {
+                // ignore
+            }
+
+            $price = $this->fetchLivePriceUsd();
+            if ($price !== null && $price > 0) {
+                $this->remember($price);
+
+                return $price;
+            }
+
+            Log::warning('InternalSwap live price attempt failed', [
+                'attempt' => $attempt,
+                'max' => $maxAttempts,
+            ]);
+
+            if ($attempt < $maxAttempts) {
+                usleep(200_000);
+            }
+        }
+
+        throw new \RuntimeException(
+            'Live InternalSwap price unavailable after '.$maxAttempts.' attempts.',
+        );
+    }
+
+    private function remember(float $price): void
+    {
+        try {
+            Cache::put(self::CACHE_KEY, $price, self::CACHE_TTL_SECONDS);
+        } catch (\Throwable) {
+            // ignore cache write failures
+        }
     }
 
     private function fetchLivePriceUsd(): ?float

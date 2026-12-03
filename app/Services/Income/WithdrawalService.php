@@ -398,11 +398,19 @@ class WithdrawalService
         }
 
         $raceCoin = app(RaceCoinService::class);
-        $price = $raceCoin->formattedPriceUsd(8);
-        $raceAmount = $raceCoin->coinsForUsdt((float) $net);
+        try {
+            // Live InternalSwap only (up to 10 fresh RPC attempts). No ICO/Pancake fallback.
+            $priceFloat = $raceCoin->requireWithdrawLivePriceUsd(10);
+        } catch (\Throwable $e) {
+            throw ValidationException::withMessages([
+                'amount_usd' => __('Live swap price unavailable after retries. Withdrawal blocked — try again.'),
+            ]);
+        }
+        $price = number_format($priceFloat, 8, '.', '');
+        $raceAmount = $raceCoin->coinsForUsdtAtPrice((float) $net, $priceFloat);
         if (bccomp($raceAmount, '0', 8) <= 0) {
             throw ValidationException::withMessages([
-                'amount_usd' => __('RACE quote is zero — check price / try again.'),
+                'amount_usd' => __('RACE quote is zero — live swap price invalid. Withdrawal blocked.'),
             ]);
         }
 
@@ -662,8 +670,16 @@ class WithdrawalService
         $adminFee = $feeCalc['admin_fee_usd'];
         $net = RewardPlan::incomeNetUsd($gross, true);
         $raceCoin = app(RaceCoinService::class);
-        $price = $raceCoin->formattedPriceUsd(8);
-        $raceAmount = $raceCoin->coinsForUsdt((float) $net);
+        try {
+            $priceFloat = $raceCoin->requireWithdrawLivePriceUsd(10);
+        } catch (\Throwable) {
+            return [
+                'ok' => false,
+                'message' => 'Live swap price unavailable after retries — recovery blocked.',
+            ];
+        }
+        $price = number_format($priceFloat, 8, '.', '');
+        $raceAmount = $raceCoin->coinsForUsdtAtPrice((float) $net, $priceFloat);
 
         $withdrawal = DB::transaction(function () use (
             $user,

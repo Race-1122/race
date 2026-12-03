@@ -146,7 +146,11 @@ export default function Investment({
     );
     const [unlockBusyId, setUnlockBusyId] = useState(null);
     const [compoundBusyId, setCompoundBusyId] = useState(null);
-    const idActive = Boolean(auth?.user?.id_activated_at);
+    const idActive = Boolean(
+        auth?.user?.id_activated_at ||
+            memberActivation?.id_status === 'active' ||
+            memberActivation?.id_activated_at,
+    );
     const stakeUnlock = builtForGrowth?.stake_unlock ?? {
         admin_fee_percent: '10.00',
         emi_count: 3,
@@ -388,7 +392,17 @@ export default function Investment({
                     : 'Stake opened. Claimed income stays in your income wallet — bring it to your wallet anytime.',
                 'Stake',
             );
-            router.reload({ only: ['investments', 'blockchainParticipations', 'communityEngineStakes', 'stakeCompounds', 'memberActivation', 'web3Engine'] });
+            router.reload({
+                only: [
+                    'auth',
+                    'investments',
+                    'blockchainParticipations',
+                    'communityEngineStakes',
+                    'stakeCompounds',
+                    'memberActivation',
+                    'web3Engine',
+                ],
+            });
         } catch (err) {
             const msg = err?.message || 'Participation failed.';
             if (/stakeRace|function selector|execution reverted/i.test(msg)) {

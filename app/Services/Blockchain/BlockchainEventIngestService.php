@@ -103,7 +103,14 @@ class BlockchainEventIngestService
         }
 
         $allowed = $this->allowedContracts();
-        $stakeEvents = ['StakeOpened', 'ICOStakeCreated', 'ICOHoldStakeCreated', 'RaceMintedToStaking'];
+        // Wallet USDT Engine.participate emits ParticipationPurchased (not StakeOpened).
+        $stakeEvents = [
+            'StakeOpened',
+            'ICOStakeCreated',
+            'ICOHoldStakeCreated',
+            'RaceMintedToStaking',
+            'ParticipationPurchased',
+        ];
 
         foreach ($receipt['logs'] ?? [] as $log) {
             if (! is_array($log)) {
@@ -226,6 +233,24 @@ class BlockchainEventIngestService
                     ? User::idByWallet($wallet)
                     : null;
                 $this->storeIcoPurchaseFromEvent($eventName, $topics, (string) ($log['data'] ?? ''), $txHash, $blockNumber, $userId);
+            }
+
+            // Re-try level-income mirror when first pass missed sponsor wallet → user link.
+            if ($eventName === 'CommunityReferralPaid') {
+                try {
+                    app(CommunityReferralIndexer::class)->ingestFromLog(
+                        $topics,
+                        (string) ($log['data'] ?? '0x'),
+                        $txHash,
+                        $blockNumber,
+                        $logIndex,
+                    );
+                } catch (\Throwable $e) {
+                    Log::warning('CommunityReferralPaid re-mirror failed', [
+                        'tx' => $txHash,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
             }
 
             return;

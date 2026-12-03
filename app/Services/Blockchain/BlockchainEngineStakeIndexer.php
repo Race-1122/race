@@ -488,11 +488,20 @@ class BlockchainEngineStakeIndexer
         // engine row could not be written (activation must never depend on that row).
         if (\Illuminate\Support\Facades\Schema::hasTable('blockchain_events')) {
             $eventUserIds = BlockchainEvent::query()
-                ->where('event_name', 'StakeOpened')
+                ->whereIn('event_name', ['StakeOpened', 'ParticipationPurchased'])
                 ->whereNotNull('user_id')
                 ->distinct()
                 ->pluck('user_id');
             $userIds = $userIds->merge($eventUserIds)->unique()->values();
+        }
+
+        // Wallet USDT Engine.participate lands in blockchain_participations (not engine_stakes).
+        if (\Illuminate\Support\Facades\Schema::hasTable('blockchain_participations')) {
+            $participationUserIds = \App\Models\BlockchainParticipation::query()
+                ->whereNotNull('user_id')
+                ->distinct()
+                ->pluck('user_id');
+            $userIds = $userIds->merge($participationUserIds)->unique()->values();
         }
 
         // Only members still waiting for activation — never re-touch already active members

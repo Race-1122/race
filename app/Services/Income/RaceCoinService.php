@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 class RaceCoinService
 {
     /**
-     * Withdraw + display quote: InternalSwap live price first (same as Swap UI),
-     * then Pancake via Engine/ICO, then ICO phase fallback.
+     * Soft display quote: InternalSwap → Pancake → ICO phase.
+     * Do NOT use for withdraw mint — use requireWithdrawLivePriceUsd().
      */
     public function priceUsd(): float
     {
@@ -31,6 +31,17 @@ class RaceCoinService
         }
 
         return $this->icoPhasePriceUsd();
+    }
+
+    /**
+     * Withdraw-only: InternalSwap live price with up to 10 fresh RPC attempts.
+     * No Pancake / ICO / cached wrong price — failure must block the withdrawal.
+     *
+     * @throws \RuntimeException
+     */
+    public function requireWithdrawLivePriceUsd(int $maxAttempts = 10): float
+    {
+        return app(RaceInternalSwapPriceService::class)->requireLivePriceUsd($maxAttempts);
     }
 
     public function icoPhasePriceUsd(): float
@@ -48,7 +59,11 @@ class RaceCoinService
 
     public function coinsForUsdt(float $usdtAmount): string
     {
-        $price = $this->priceUsd();
+        return $this->coinsForUsdtAtPrice($usdtAmount, $this->priceUsd());
+    }
+
+    public function coinsForUsdtAtPrice(float $usdtAmount, float $price): string
+    {
         if ($price <= 0) {
             return '0.0000';
         }
