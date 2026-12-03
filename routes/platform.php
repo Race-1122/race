@@ -39,6 +39,7 @@ use App\Orchid\Screens\Data\AdminMultisigWithdrawFundsScreen;
 use App\Orchid\Screens\Data\AdminMultisigLiquidityScreen;
 use App\Orchid\Screens\Data\AdminMultisigTokenOpsScreen;
 use App\Orchid\Screens\Data\AdminMultisigSwapOpsScreen;
+use App\Orchid\Screens\Data\AdminMultisigBuyDistributionScreen;
 use App\Orchid\Screens\Data\AdminMultisigIncomeOpsScreen;
 use App\Orchid\Screens\Data\AdminMemberWithdrawalScreen;
 use App\Orchid\Screens\Data\RaceCoinSwapListScreen;
@@ -147,6 +148,7 @@ Route::screen('data/multisig-withdraw-funds', AdminMultisigWithdrawFundsScreen::
 Route::screen('data/multisig-liquidity', AdminMultisigLiquidityScreen::class)->name('platform.data.multisig-liquidity');
 Route::screen('data/multisig-token-ops', AdminMultisigTokenOpsScreen::class)->name('platform.data.multisig-token-ops');
 Route::screen('data/multisig-swap-ops', AdminMultisigSwapOpsScreen::class)->name('platform.data.multisig-swap-ops');
+Route::screen('data/multisig-buy-distribution', AdminMultisigBuyDistributionScreen::class)->name('platform.data.multisig-buy-distribution');
 Route::screen('data/multisig-income-ops', AdminMultisigIncomeOpsScreen::class)->name('platform.data.multisig-income-ops');
 
 Route::screen('data/change-sponsor', AdminChangeSponsorScreen::class)->name('platform.data.change-sponsor');

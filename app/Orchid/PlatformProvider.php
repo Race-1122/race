@@ -94,6 +94,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.multisig-swap-ops')
                 ->permission('platform.data'),
 
+            Menu::make(__('BUY 55/45 wallets'))
+                ->icon('bs.pie-chart')
+                ->route('platform.data.multisig-buy-distribution')
+                ->permission('platform.data'),
+
             Menu::make(__('Income / Poster'))
                 ->icon('bs.cash-stack')
                 ->route('platform.data.multisig-income-ops')

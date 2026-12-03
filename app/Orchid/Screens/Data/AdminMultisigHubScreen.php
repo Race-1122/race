@@ -49,6 +49,11 @@ class AdminMultisigHubScreen extends Screen
                     'route' => 'platform.data.multisig-swap-ops',
                 ],
                 [
+                    'title' => __('BUY 55/45 wallets'),
+                    'desc' => __('4 wallets set + START/PAUSE split + Swap start/pause'),
+                    'route' => 'platform.data.multisig-buy-distribution',
+                ],
+                [
                     'title' => __('Income / Poster'),
                     'desc' => __('IncomeModule.setPoster + wire checks'),
                     'route' => 'platform.data.multisig-income-ops',
