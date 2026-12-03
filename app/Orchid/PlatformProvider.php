@@ -72,11 +72,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.race-fee-wallets')
                 ->permission('platform.data'),
 
-            Menu::make(__('BUY USDT distribution'))
-                ->icon('bs.pie-chart')
-                ->route('platform.admin.distribution-settings')
-                ->permission('platform.data'),
-
             Menu::make(__('Team structure'))
                 ->icon('bs.diagram-3')
                 ->route('platform.data.team')
