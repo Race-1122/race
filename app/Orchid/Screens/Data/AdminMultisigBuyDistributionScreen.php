@@ -11,8 +11,6 @@ use App\Support\MultisigAdminContext;
 use App\Support\RaceDistributionCalldata;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
-use Orchid\Screen\Actions\Button;
-use Orchid\Screen\Fields\Input;
 use Orchid\Screen\Screen;
 use Orchid\Support\Facades\Layout;
 use Orchid\Support\Facades\Toast;
@@ -62,50 +60,14 @@ class AdminMultisigBuyDistributionScreen extends Screen
 
     public function commandBar(): iterable
     {
-        return [
-            Button::make(__('1) Prepare: set 4 wallets'))
-                ->method('prepareWallets')
-                ->class('btn btn-primary'),
-            Button::make(__('2) Prepare: START split'))
-                ->method('prepareStart')
-                ->class('btn btn-success'),
-            Button::make(__('Prepare: PAUSE split'))
-                ->method('preparePause')
-                ->class('btn btn-warning'),
-            Button::make(__('Prepare: Swap START (unpause)'))
-                ->method('prepareSwapStart')
-                ->class('btn btn-outline-success'),
-            Button::make(__('Prepare: Swap PAUSE'))
-                ->method('prepareSwapPause')
-                ->class('btn btn-outline-danger'),
-            Button::make(__('Clear prepared'))
-                ->method('clearPrepared')
-                ->class('btn btn-outline-secondary'),
-        ];
+        // Main STEP 1 / STEP 2 buttons sit under the 4 address boxes in the form view.
+        return [];
     }
 
     public function layout(): iterable
     {
         return [
-            Layout::view('orchid.multisig-buy-distribution-status'),
-            Layout::rows([
-                Input::make('treasury')
-                    ->title(__('Treasury wallet — 20%'))
-                    ->placeholder('0x…')
-                    ->value(Session::get('multisig_buy_dist_draft.treasury', '')),
-                Input::make('trading')
-                    ->title(__('BTC / Crypto / Forex wallet — 10%'))
-                    ->placeholder('0x…')
-                    ->value(Session::get('multisig_buy_dist_draft.trading', '')),
-                Input::make('expense')
-                    ->title(__('Personal expense wallet — 10%'))
-                    ->placeholder('0x…')
-                    ->value(Session::get('multisig_buy_dist_draft.expense', '')),
-                Input::make('validator')
-                    ->title(__('Validators wallet — 5%'))
-                    ->placeholder('0x…')
-                    ->value(Session::get('multisig_buy_dist_draft.validator', '')),
-            ]),
+            Layout::view('orchid.multisig-buy-distribution-form'),
             Layout::view('orchid.multisig-ops-page'),
         ];
     }
