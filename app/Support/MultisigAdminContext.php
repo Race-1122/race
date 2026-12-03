@@ -1,0 +1,136 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Support;
+
+/**
+ * Shared V3 Multisig addresses + signers for admin control pages.
+ */
+final class MultisigAdminContext
+{
+    /**
+     * @return array{
+     *   multisig: string,
+     *   race_token: string,
+     *   swap_controller: string,
+     *   internal_swap: string,
+     *   income_module: string,
+     *   usdt: string,
+     *   poster: string,
+     *   fee_recipient: string,
+     *   signers: list<string>,
+     *   chain_id: int
+     * }
+     */
+    public static function base(): array
+    {
+        $cfg = config('blockchain.contracts', []);
+
+        $multisig = strtolower(trim((string) ($cfg['multisig'] ?? '')));
+        if ($multisig === '' || ! preg_match('/^0x[a-f0-9]{40}$/', $multisig)) {
+            $multisig = '0xd656aba082159dc68e15f6dabc07a8184edc4a39';
+        }
+
+        $fee = strtolower(trim((string) (
+            env('MAINNET_FEE_RECIPIENT')
+            ?: env('ICO_ADMIN_WALLET')
+            ?: '0x568b11c83a104c81c70cde58ccdbf4aa9c97b225'
+        )));
+
+        return [
+            'multisig' => $multisig,
+            'race_token' => strtolower(trim((string) ($cfg['race_token'] ?? ''))),
+            'swap_controller' => strtolower(trim((string) ($cfg['swap_controller'] ?? ''))),
+            'internal_swap' => strtolower(trim((string) ($cfg['internal_swap'] ?? ''))),
+            'income_module' => strtolower(trim((string) ($cfg['income_module'] ?? ''))),
+            'usdt' => strtolower(trim((string) ($cfg['usdt'] ?? '0x55d398326f99059ff775485246999027b3197955'))),
+            'poster' => strtolower(trim((string) config('race_income_mint.minter_address', ''))),
+            'fee_recipient' => $fee,
+            'signers' => [
+                '0xCc2B87f8E8AABc295e1119E186c3021bA6F32339',
+                '0x8B2Ac41931d4869E7a53144BaF5C1fa052E8Df24',
+                '0xDE64cA155dEb48B459360FB8E3c4e7167Bfeb150',
+                '0xE9db9ea0fC494fB1Fc743DAfD5a0a436cA19EECA',
+                '0x71DDFC006c21756DF7b07fB4357f6F6B33CE11f9',
+            ],
+            'chain_id' => 56,
+        ];
+    }
+
+    public static function padAddress(string $addr): string
+    {
+        return str_pad(substr(strtolower($addr), 2), 64, '0', STR_PAD_LEFT);
+    }
+
+    public static function padUint(string|int $dec): string
+    {
+        if (is_string($dec) && str_starts_with($dec, '0x')) {
+            $hex = substr($dec, 2);
+        } else {
+            $hex = function_exists('gmp_strval')
+                ? gmp_strval(gmp_init((string) $dec, 10), 16)
+                : dechex((int) $dec);
+        }
+
+        return str_pad($hex, 64, '0', STR_PAD_LEFT);
+    }
+
+    public static function boolWord(bool $v): string
+    {
+        return str_pad($v ? '1' : '0', 64, '0', STR_PAD_LEFT);
+    }
+
+    /** ERC20 transfer(to, amountWei) */
+    public static function transferCalldata(string $to, string $amountWei): string
+    {
+        return '0xa9059cbb'.self::padAddress($to).self::padUint($amountWei);
+    }
+
+    /** pause() */
+    public static function pauseCalldata(): string
+    {
+        return '0x8456cb59';
+    }
+
+    /** unpause() */
+    public static function unpauseCalldata(): string
+    {
+        return '0x3f4ba83a';
+    }
+
+    /** fullPause() — Controller */
+    public static function fullPauseCalldata(): string
+    {
+        return '0x5693730b';
+    }
+
+    public static function setFeeExemptCalldata(string $account, bool $exempt): string
+    {
+        return '0x8ebfc796'.self::padAddress($account).self::boolWord($exempt);
+    }
+
+    public static function setSellBurnMarketCalldata(string $market, bool $on): string
+    {
+        return '0xf65fcdd3'.self::padAddress($market).self::boolWord($on);
+    }
+
+    public static function setPosterCalldata(string $poster, bool $on): string
+    {
+        return '0x33a170ff'.self::padAddress($poster).self::boolWord($on);
+    }
+
+    /** setPancakeEnabled(bool) — RaceSwapController */
+    public static function setPancakeEnabledCalldata(bool $on): string
+    {
+        return '0xbfc42663'.self::boolWord($on);
+    }
+
+    /** setDistributionEnabled(bool) — RaceSwapController */
+    public static function setDistributionEnabledCalldata(bool $on): string
+    {
+        return '0x43bb18ff'.self::boolWord($on);
+    }
+}
+
+

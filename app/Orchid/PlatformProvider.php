@@ -47,11 +47,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.blockchain-stakes')
                 ->permission('platform.data'),
 
-            Menu::make(__('V3 Go-Live Multisig'))
-                ->icon('bs.lightning-charge')
-                ->route('platform.data.v3-golive-multisig')
-                ->permission('platform.data'),
-
             Menu::make(__('Contracts detail'))
                 ->icon('bs.eye')
                 ->route('platform.data.contracts-watch')
@@ -62,14 +57,56 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.ico-contract')
                 ->permission('platform.data'),
 
-            Menu::make(__('Multisig funds'))
-                ->icon('bs.safe2')
-                ->route('platform.data.multisig-funds')
-                ->permission('platform.data'),
-
             Menu::make(__('RACE fee wallets'))
                 ->icon('bs.wallet2')
                 ->route('platform.data.race-fee-wallets')
+                ->permission('platform.data'),
+
+            // —— Multisig V3 (organized ops) ——
+            Menu::make(__('Multisig Control Center'))
+                ->icon('bs.shield-lock')
+                ->route('platform.data.multisig-hub')
+                ->permission('platform.data')
+                ->title(__('Multisig V3')),
+
+            Menu::make(__('Pause / Unpause'))
+                ->icon('bs.pause-circle')
+                ->route('platform.data.multisig-pause')
+                ->permission('platform.data'),
+
+            Menu::make(__('Withdraw funds'))
+                ->icon('bs.box-arrow-up-right')
+                ->route('platform.data.multisig-withdraw-funds')
+                ->permission('platform.data'),
+
+            Menu::make(__('Liquidity'))
+                ->icon('bs.droplet')
+                ->route('platform.data.multisig-liquidity')
+                ->permission('platform.data'),
+
+            Menu::make(__('Token settings'))
+                ->icon('bs.coin')
+                ->route('platform.data.multisig-token-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('Swap settings'))
+                ->icon('bs.arrow-left-right')
+                ->route('platform.data.multisig-swap-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('Income / Poster'))
+                ->icon('bs.cash-stack')
+                ->route('platform.data.multisig-income-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('V3 Go-Live wiring'))
+                ->icon('bs.lightning-charge')
+                ->route('platform.data.v3-golive-multisig')
+                ->permission('platform.data'),
+
+            Menu::make(__('Fund addresses (read-only)'))
+                ->icon('bs.safe2')
+                ->route('platform.data.multisig-funds')
                 ->permission('platform.data'),
 
             Menu::make(__('Team structure'))
