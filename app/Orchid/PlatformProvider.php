@@ -79,7 +79,12 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.multisig-withdraw-funds')
                 ->permission('platform.data'),
 
-            Menu::make(__('Liquidity'))
+            Menu::make(__('Add liquidity'))
+                ->icon('bs.plus-circle')
+                ->route('platform.data.add-liquidity')
+                ->permission('platform.data'),
+
+            Menu::make(__('Liquidity withdraw'))
                 ->icon('bs.droplet')
                 ->route('platform.data.multisig-liquidity')
                 ->permission('platform.data'),

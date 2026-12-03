@@ -34,7 +34,12 @@ class AdminMultisigHubScreen extends Screen
                     'route' => 'platform.data.multisig-withdraw-funds',
                 ],
                 [
-                    'title' => __('Liquidity'),
+                    'title' => __('Add liquidity'),
+                    'desc' => __('Admin wallet se pool me RACE + USDT daalo'),
+                    'route' => 'platform.data.add-liquidity',
+                ],
+                [
+                    'title' => __('Liquidity withdraw'),
                     'desc' => __('InternalSwap vault se Multisig withdrawLiquidity'),
                     'route' => 'platform.data.multisig-liquidity',
                 ],
