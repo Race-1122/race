@@ -20,14 +20,14 @@ async function main() {
   const race =
     process.env.RACE_TOKEN_CONTRACT ||
     process.env.RACE_TOKEN ||
-    '0xa29683442d9221Df0Eb7AFF3932c1E165FFa93EB';
+    '0xd1ae6d32e57edc607dAE2C330952069c419bAe5E';
   const signer =
     process.env.VIRTUAL_INCOME_CLAIM_SIGNER ||
     process.env.INCOME_VAULT_SETTLEMENT_SIGNER ||
     deployer.address;
   const owner =
     process.env.RACE_MULTISIG_CONTRACT ||
-    '0x81BffBF2C2a258E662e9df0a0f6e34150b33F3df';
+    '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39';
 
   console.log('deployer', deployer.address);
   console.log('race', race);

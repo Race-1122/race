@@ -25,8 +25,8 @@ const SIGNERS = [
 ];
 
 const CORE = {
-    raceMultiSig: '0x46aC99282929bb95B4362Aa06CbbAdecEC3D2e4B',
-    raceCoin: '0x7603AaCDc5cB7aF15dBFA0a0B52e5Fd0337365c8',
+    raceMultiSig: '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39',
+    raceCoin: '0xd1ae6d32e57edc607dAE2C330952069c419bAe5E',
     raceTreasury: '0xb8ad9eE82739B7cd420c847F6B32347E73791854',
     raceRewardVault: '0xb39f30932fcfC11d816F16A1619690498fA2295B',
     raceCommunityEngine: '0x4CC371a67EBc287978Ab8885D50021A28e9E49Bf',
@@ -43,7 +43,7 @@ function jobs() {
         {
             name: 'RaceCoin',
             address: CORE.raceCoin,
-            fqn: 'src/RaceCoin.sol:RaceCoin',
+            fqn: 'src/racesoin.sol:RaceCoin',
             args: [DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER],
         },
         {

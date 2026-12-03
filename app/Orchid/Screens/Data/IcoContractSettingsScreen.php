@@ -33,7 +33,7 @@ class IcoContractSettingsScreen extends Screen
 
         $multisig = (string) config('blockchain.contracts.multisig', '');
         if ($multisig === '') {
-            $multisig = '0x81BffBF2C2a258E662e9df0a0f6e34150b33F3df';
+            $multisig = '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39';
         }
 
         $engine = strtolower(trim((string) config('blockchain.contracts.community_engine', '')));

@@ -128,7 +128,7 @@
 <script>
 (function () {
     // Same Multisig helpers as ico-contract-setup (claim on/off) — getTransaction scan, no events.
-    const FALLBACK_MULTISIG = '0x81BffBF2C2a258E662e9df0a0f6e34150b33F3df';
+    const FALLBACK_MULTISIG = '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39';
     let multiSig = String(@json($multisig_contract ?? '') || '').trim();
     if (!/^0x[a-fA-F0-9]{40}$/.test(multiSig)) multiSig = FALLBACK_MULTISIG;
     multiSig = multiSig.toLowerCase();
