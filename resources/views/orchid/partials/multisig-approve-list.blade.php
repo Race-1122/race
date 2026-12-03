@@ -10,10 +10,12 @@
 <div class="bg-white rounded shadow-sm p-4 mb-3">
     <h5 class="mb-2">{{ __('Multisig approve (3-of-5)') }}</h5>
     <ol class="small mb-2">
-        <li>{{ __('TokenPocket / MetaMask se Multisig signer wallet connect karo.') }}</li>
-        <li>{{ __('Har option: 1) Submit — 2) Confirm (3 alag signers) — 3) Execute.') }}</li>
-        <li>{{ __('V3 TIMELOCK = 0 — 3 confirms ke baad turant Execute.') }}</li>
+        <li>{{ __('Sirf Multisig signer wallet connect karo (5 mein se).') }}</li>
+        <li>{{ __('Wallet A: Submit dabao (auto Confirm bhi ho jayega = 1/3).') }}</li>
+        <li>{{ __('Wallet B + Wallet C: sirf Confirm dabao — naya Submit mat karo. Same Op id pe.') }}</li>
+        <li>{{ __('Jab 3/3 confirms hon, kisi bhi signer se Execute. Ek wallet akela Execute nahi kar sakta.') }}</li>
     </ol>
+    <p class="small text-danger mb-2">{{ __('Error “need 3” = abhi 3 unique confirms nahi hue. Purane incomplete ops ignore karke naya Prepare + ek hi Op use karo.') }}</p>
     <p class="small mb-1"><strong>Multisig:</strong> <code class="user-select-all">{{ $multisig }}</code></p>
     <p class="small mb-1"><strong>{{ __('Signers') }}:</strong></p>
     <ul class="small mb-0">
@@ -161,8 +163,11 @@
                 await send(from, encodeSubmit(target, valueWei, calldata === '0x' ? '' : calldata));
                 const id = await latestOpId();
                 showOp(id);
-                if (metaEl) metaEl.textContent = '(submitted — ab 3 Confirm)';
-                setStatus('Submitted op #' + id);
+                // V3 submit does NOT auto-approve — confirm once with same wallet (= 1/3).
+                setStatus('Auto-confirming op #' + id + ' as submitter (1/3)…');
+                await send(from, encodeConfirm(id));
+                if (metaEl) metaEl.textContent = '(1/3 — ab 2 AUR signers sirf Confirm)';
+                setStatus('Op #' + id + ' = 1/3. Do dusre Multisig wallets se sirf Confirm, phir Execute.');
             } catch (e) {
                 setStatus(e.message || String(e));
             }

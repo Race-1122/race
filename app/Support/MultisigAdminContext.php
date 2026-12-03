@@ -65,15 +65,45 @@ final class MultisigAdminContext
 
     public static function padUint(string|int $dec): string
     {
-        if (is_string($dec) && str_starts_with($dec, '0x')) {
+        if (is_string($dec) && str_starts_with(strtolower($dec), '0x')) {
             $hex = substr($dec, 2);
+        } elseif (function_exists('gmp_strval')) {
+            $hex = gmp_strval(gmp_init((string) $dec, 10), 16);
         } else {
-            $hex = function_exists('gmp_strval')
-                ? gmp_strval(gmp_init((string) $dec, 10), 16)
-                : dechex((int) $dec);
+            // Never cast large wei to (int) — overflows to PHP_INT_MAX (0x7fffffffffffffff).
+            $hex = self::decStringToHex((string) $dec);
         }
 
-        return str_pad($hex, 64, '0', STR_PAD_LEFT);
+        return str_pad(strtolower($hex), 64, '0', STR_PAD_LEFT);
+    }
+
+    /** Decimal string → hex without GMP / bcmath / int cast. */
+    public static function decStringToHex(string $dec): string
+    {
+        $dec = preg_replace('/[^\d]/', '', $dec) ?: '0';
+        $dec = ltrim($dec, '0');
+        if ($dec === '') {
+            return '0';
+        }
+
+        $hex = '';
+        while ($dec !== '0' && $dec !== '') {
+            $quotient = '';
+            $remainder = 0;
+            $len = strlen($dec);
+            for ($i = 0; $i < $len; $i++) {
+                $acc = $remainder * 10 + (int) $dec[$i];
+                $digit = intdiv($acc, 16);
+                $remainder = $acc % 16;
+                if ($quotient !== '' || $digit > 0) {
+                    $quotient .= (string) $digit;
+                }
+            }
+            $hex = dechex($remainder).$hex;
+            $dec = $quotient === '' ? '0' : $quotient;
+        }
+
+        return $hex === '' ? '0' : $hex;
     }
 
     public static function boolWord(bool $v): string
