@@ -161,7 +161,7 @@ contract RaceInternalSwap is ReentrancyGuard {
             uint256 sellFeeBps
         )
     {
-        return (reserveRace, reserveUsdt, priceUsdtPerRace, paused, feeRecipient, swapFeeBps);
+        return (reserveRace, reserveUsdt, effectivePriceUsdtPerRace(), paused, feeRecipient, swapFeeBps);
     }
 
     function canSwap(address account) public view returns (bool) {
@@ -184,23 +184,40 @@ contract RaceInternalSwap is ReentrancyGuard {
         return (usdtAmount * SELL_FEE_BPS) / BPS;
     }
 
-    /// @notice Same as stored Multisig trade price (stable — not auto from every trade).
+    /// @notice Trade price USDT per 1 RACE. Auto = pool USDT÷RACE when both reserves > 0 (admin setPrice not needed).
     function effectivePriceUsdtPerRace() public view returns (uint256) {
+        if (reserveRace > 0 && reserveUsdt > 0) {
+            return (reserveUsdt * 1e18) / reserveRace;
+        }
         return priceUsdtPerRace;
+    }
+
+    /// @dev Keep priceUsdtPerRace storage mirrored for explorers / old UIs after LP or trades.
+    function _syncPriceFromReserves() private {
+        if (reserveRace == 0 || reserveUsdt == 0) {
+            return;
+        }
+        uint256 p = (reserveUsdt * 1e18) / reserveRace;
+        if (p != priceUsdtPerRace) {
+            priceUsdtPerRace = p;
+            emit PriceUpdated(p);
+        }
     }
 
     function quoteBuyRaceOut(uint256 usdtIn) public view returns (uint256 raceOut, uint256 feeUsdt) {
         require(usdtIn > 0, "RaceInternalSwap: zero in");
-        require(priceUsdtPerRace > 0, "RaceInternalSwap: zero price");
+        uint256 px = effectivePriceUsdtPerRace();
+        require(px > 0, "RaceInternalSwap: zero price");
         feeUsdt = 0;
-        raceOut = (usdtIn * 1e18) / priceUsdtPerRace;
+        raceOut = (usdtIn * 1e18) / px;
         require(raceOut > 0, "RaceInternalSwap: bad quote");
     }
 
     function quoteSellUsdtOut(uint256 raceIn) public view returns (uint256 usdtOut, uint256 feeUsdt) {
         require(raceIn > 0, "RaceInternalSwap: zero in");
-        require(priceUsdtPerRace > 0, "RaceInternalSwap: zero price");
-        uint256 grossUsdt = (raceIn * priceUsdtPerRace) / 1e18;
+        uint256 px = effectivePriceUsdtPerRace();
+        require(px > 0, "RaceInternalSwap: zero price");
+        uint256 grossUsdt = (raceIn * px) / 1e18;
         feeUsdt = feeOnUsdt(grossUsdt);
         usdtOut = grossUsdt - feeUsdt;
         require(usdtOut > 0, "RaceInternalSwap: bad quote");
@@ -220,6 +237,7 @@ contract RaceInternalSwap is ReentrancyGuard {
         require(raceRecv > 0 && usdtRecv > 0, "RaceInternalSwap: zero recv");
         reserveRace += raceRecv;
         reserveUsdt += usdtRecv;
+        _syncPriceFromReserves();
         emit Deposited(raceToken, msg.sender, raceRecv, reserveRace, reserveUsdt);
         emit Deposited(usdtToken, msg.sender, usdtRecv, reserveRace, reserveUsdt);
         emit LiquidityAdded(msg.sender, raceRecv, usdtRecv, reserveRace, reserveUsdt);
@@ -236,6 +254,7 @@ contract RaceInternalSwap is ReentrancyGuard {
         } else {
             reserveUsdt += received;
         }
+        _syncPriceFromReserves();
 
         emit Deposited(token, msg.sender, received, reserveRace, reserveUsdt);
     }
@@ -247,6 +266,7 @@ contract RaceInternalSwap is ReentrancyGuard {
         uint256 usdtRecv = _pull(usdtToken, msg.sender, usdtAmount);
         reserveRace += raceRecv;
         reserveUsdt += usdtRecv;
+        _syncPriceFromReserves();
         emit Deposited(raceToken, msg.sender, raceRecv, reserveRace, reserveUsdt);
         emit Deposited(usdtToken, msg.sender, usdtRecv, reserveRace, reserveUsdt);
         emit LiquidityAdded(msg.sender, raceRecv, usdtRecv, reserveRace, reserveUsdt);
@@ -299,6 +319,7 @@ contract RaceInternalSwap is ReentrancyGuard {
         require(usdtBal >= reserveUsdt + usdtCredited, "RaceInternalSwap: usdt not prepaid");
 
         uint256 feeUsdt;
+        uint256 px = effectivePriceUsdtPerRace();
         (raceOut, feeUsdt) = quoteBuyRaceOut(usdtCredited);
         require(feeUsdt == 0, "RaceInternalSwap: buy fee");
         require(raceOut >= minRaceOut, "RaceInternalSwap: slippage");
@@ -306,9 +327,10 @@ contract RaceInternalSwap is ReentrancyGuard {
 
         reserveUsdt += usdtCredited;
         reserveRace -= raceOut;
+        _syncPriceFromReserves();
 
         IERC20(raceToken).safeTransfer(user, raceOut);
-        emit SwapBuy(user, usdtCredited, raceOut, 0, priceUsdtPerRace);
+        emit SwapBuy(user, usdtCredited, raceOut, 0, px);
     }
 
     
@@ -350,17 +372,19 @@ contract RaceInternalSwap is ReentrancyGuard {
         require(usdtRecv == usdtIn, "RaceInternalSwap: usdt fotr");
 
         uint256 feeUsdt;
+        uint256 px = effectivePriceUsdtPerRace();
         (raceOut, feeUsdt) = quoteBuyRaceOut(usdtRecv);
         require(raceOut >= minRaceOut, "RaceInternalSwap: slippage");
         require(raceOut <= reserveRace, "RaceInternalSwap: insolvent");
 
         reserveRace -= raceOut;
         reserveUsdt += usdtRecv - feeUsdt;
+        _syncPriceFromReserves();
         _payFee(feeUsdt);
 
         IERC20(raceToken).safeTransfer(user, raceOut);
 
-        emit SwapBuy(user, usdtRecv, raceOut, feeUsdt, priceUsdtPerRace);
+        emit SwapBuy(user, usdtRecv, raceOut, feeUsdt, px);
     }
 
     function _swapSell(address user, uint256 raceIn, uint256 minUsdtOut, bool requireSystemUser)
@@ -382,17 +406,19 @@ contract RaceInternalSwap is ReentrancyGuard {
         uint256 raceNet = raceRecv - burned;
 
         uint256 feeUsdt;
+        uint256 px = effectivePriceUsdtPerRace();
         (usdtOut, feeUsdt) = quoteSellUsdtOut(raceNet);
         require(usdtOut >= minUsdtOut, "RaceInternalSwap: slippage");
         require(usdtOut + feeUsdt <= reserveUsdt, "RaceInternalSwap: insolvent");
 
         reserveRace += raceNet;
         reserveUsdt -= usdtOut + feeUsdt;
+        _syncPriceFromReserves();
 
         IERC20(usdtToken).safeTransfer(user, usdtOut);
         _payFee(feeUsdt);
 
-        emit SwapSell(user, raceNet, usdtOut, feeUsdt, priceUsdtPerRace);
+        emit SwapSell(user, raceNet, usdtOut, feeUsdt, px);
     }
 
     /// @notice Multisig-only (3-of-5) single-token reserve withdraw. Admin/deployer cannot call.
@@ -432,6 +458,7 @@ contract RaceInternalSwap is ReentrancyGuard {
             emit Withdrawn(usdtToken, to, usdtOut, purpose);
         }
         emit LiquidityWithdrawn(to, raceOut, usdtOut, reserveRace, reserveUsdt, purpose);
+        _syncPriceFromReserves();
     }
 
     function setSystemUser(address account, bool allowed) external onlyMultisig {
@@ -577,7 +604,7 @@ contract RaceInternalSwap is ReentrancyGuard {
         }
     }
 
-    /// @notice Fixed trade price (USDT per RACE). Multisig only — user buys/sells do not change it.
+    /// @notice Fallback only when pool empty. With live reserves, trades use USDT÷RACE auto (no admin set needed).
     function setPriceUsdtPerRace(uint256 priceUsdtPerRace_) external onlyMultisig {
         require(priceUsdtPerRace_ > 0, "RaceInternalSwap: zero price");
         priceUsdtPerRace = priceUsdtPerRace_;

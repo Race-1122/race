@@ -19,10 +19,10 @@
     <code class="user-select-all">{{ $adminWallet }}</code>
 </div>
 
-<div class="alert alert-danger">
-    <strong>{{ __('Price = USDT ÷ RACE (pool)') }}</strong> —
-    {{ __('Liquidity add ke BAAD Multisig “Set swap price” → Use LP ratio dabao (abhi 10÷25 = 0.4). Warna user panel purana 0.05 dikhayega.') }}
-    <a class="btn btn-sm btn-danger ms-2" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Abhi price set karo') }}</a>
+<div class="alert alert-warning">
+    <strong>{{ __('Price') }}:</strong>
+    {{ __('Naya InternalSwap (auto USDT÷RACE) deploy hone ke baad admin price set nahi chahiye. Purane live vault pe abhi Multisig Set swap price alag se karna padta hai.') }}
+    <a class="btn btn-sm btn-outline-danger ms-2" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Set swap price (live fallback)') }}</a>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
