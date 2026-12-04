@@ -85,6 +85,79 @@ final class RaceInternalSwapPriceService
         );
     }
 
+    /**
+     * Admin / ops snapshot: vault reserves + live USDT-per-RACE price.
+     *
+     * @return array{
+     *     ok: bool,
+     *     internal_swap: string,
+     *     reserve_race: string|null,
+     *     reserve_usdt: string|null,
+     *     price_usd: string|null,
+     *     tvl_usdt: string|null,
+     *     error: string|null
+     * }
+     */
+    public function reservesSnapshot(): array
+    {
+        $internal = strtolower(trim((string) config('blockchain.contracts.internal_swap', '')));
+        $out = [
+            'ok' => false,
+            'internal_swap' => $internal,
+            'reserve_race' => null,
+            'reserve_usdt' => null,
+            'price_usd' => null,
+            'tvl_usdt' => null,
+            'error' => null,
+        ];
+
+        if ($internal === '' || ! str_starts_with($internal, '0x') || strlen($internal) !== 42) {
+            $out['error'] = 'RACE_INTERNAL_SWAP not configured';
+
+            return $out;
+        }
+
+        try {
+            $rpc = BscJsonRpcClient::fromConfig();
+            $reserves = $this->readReserves($rpc, $internal);
+            $race = $reserves['race'] ?? '0';
+            $usdt = $reserves['usdt'] ?? '0';
+
+            $out['reserve_race'] = $this->weiToHuman($race);
+            $out['reserve_usdt'] = $this->weiToHuman($usdt);
+
+            $priceWei = null;
+            if (bccomp($race, '0', 0) > 0 && bccomp($usdt, '0', 0) > 0) {
+                $priceWei = bcdiv(bcmul($usdt, bcpow('10', '18', 0), 0), $race, 0);
+            }
+            if ($priceWei === null || $priceWei === '0') {
+                $priceWei = $this->readUint256($rpc, $internal, self::EFFECTIVE_PRICE);
+            }
+            if ($priceWei === null || $priceWei === '0') {
+                $priceWei = $this->readUint256($rpc, $internal, self::STORED_PRICE);
+            }
+
+            if ($priceWei !== null && $priceWei !== '0') {
+                $priceHuman = $this->weiToHuman($priceWei, 8);
+                $out['price_usd'] = $priceHuman;
+                $this->remember((float) $priceHuman);
+            }
+
+            // TVL ≈ USDT reserve + (RACE reserve × price)
+            if ($out['reserve_usdt'] !== null && $out['price_usd'] !== null && $out['reserve_race'] !== null) {
+                $raceUsd = bcmul($out['reserve_race'], $out['price_usd'], 8);
+                $out['tvl_usdt'] = number_format((float) bcadd($out['reserve_usdt'], $raceUsd, 8), 2, '.', '');
+            }
+
+            $out['ok'] = true;
+        } catch (\Throwable $e) {
+            Log::warning('InternalSwap reserves snapshot failed', ['error' => $e->getMessage()]);
+            $out['error'] = $e->getMessage();
+        }
+
+        return $out;
+    }
+
     private function remember(float $price): void
     {
         try {
@@ -106,7 +179,12 @@ final class RaceInternalSwapPriceService
 
             $wei = $this->readUint256($rpc, $internal, self::EFFECTIVE_PRICE);
             if ($wei === null || $wei === '0') {
-                $wei = $this->reservesRatioWei($rpc, $internal);
+                $reserves = $this->readReserves($rpc, $internal);
+                $race = $reserves['race'] ?? '0';
+                $usdt = $reserves['usdt'] ?? '0';
+                if (bccomp($race, '0', 0) > 0 && bccomp($usdt, '0', 0) > 0) {
+                    $wei = bcdiv(bcmul($usdt, bcpow('10', '18', 0), 0), $race, 0);
+                }
             }
             if ($wei === null || $wei === '0') {
                 $wei = $this->readUint256($rpc, $internal, self::STORED_PRICE);
@@ -116,13 +194,7 @@ final class RaceInternalSwapPriceService
                 return null;
             }
 
-            if (function_exists('bcdiv')) {
-                $human = bcdiv($wei, bcpow('10', '18', 0), 8);
-
-                return (float) $human;
-            }
-
-            return ((float) $wei) / 1e18;
+            return (float) $this->weiToHuman($wei, 8);
         } catch (\Throwable $e) {
             Log::warning('Race InternalSwap price fetch failed', ['error' => $e->getMessage()]);
 
@@ -130,7 +202,10 @@ final class RaceInternalSwapPriceService
         }
     }
 
-    private function reservesRatioWei(BscJsonRpcClient $rpc, string $to): ?string
+    /**
+     * @return array{race: string, usdt: string}
+     */
+    private function readReserves(BscJsonRpcClient $rpc, string $to): array
     {
         $hex = $rpc->call('eth_call', [[
             'to' => $to,
@@ -138,23 +213,30 @@ final class RaceInternalSwapPriceService
         ], 'latest']);
 
         if (! is_string($hex) || $hex === '' || $hex === '0x') {
-            return null;
+            return ['race' => '0', 'usdt' => '0'];
         }
 
         $raw = strtolower(ltrim($hex, '0x'));
         $raw = str_pad($raw, 128, '0', STR_PAD_LEFT);
         if (strlen($raw) < 128) {
-            return null;
+            return ['race' => '0', 'usdt' => '0'];
         }
 
-        $raceWei = $this->hexToDec(substr($raw, 0, 64));
-        $usdtWei = $this->hexToDec(substr($raw, 64, 64));
-        if ($raceWei === '0' || bccomp($raceWei, '0', 0) <= 0) {
-            return null;
+        return [
+            'race' => $this->hexToDec(substr($raw, 0, 64)),
+            'usdt' => $this->hexToDec(substr($raw, 64, 64)),
+        ];
+    }
+
+    private function weiToHuman(string $wei, int $decimals = 6): string
+    {
+        if (function_exists('bcdiv')) {
+            $human = bcdiv($wei, bcpow('10', '18', 0), max(2, $decimals));
+
+            return rtrim(rtrim($human, '0'), '.') ?: '0';
         }
 
-        // ratio = usdt * 1e18 / race (18-decimal USDT per 1 RACE)
-        return bcdiv(bcmul($usdtWei, bcpow('10', '18', 0), 0), $raceWei, 0);
+        return number_format(((float) $wei) / 1e18, $decimals, '.', '');
     }
 
     private function readUint256(BscJsonRpcClient $rpc, string $to, string $selector): ?string

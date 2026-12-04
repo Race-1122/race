@@ -25,7 +25,7 @@ class PlatformScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Overview with today & total metrics for all platform activity.');
+        return __('Cash flow, InternalSwap liquidity (RACE/USDT), live price, and platform metrics.');
     }
 
     /**

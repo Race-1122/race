@@ -8,6 +8,7 @@ use App\Models\RaceCoinSwap;
 use App\Models\User;
 use App\Models\UserWallet;
 use App\Models\Withdrawal;
+use App\Services\Blockchain\RaceInternalSwapPriceService;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -21,6 +22,7 @@ class AdminDashboardStats
     public function summarize(): array
     {
         $today = now()->startOfDay();
+        $liquidity = app(RaceInternalSwapPriceService::class)->reservesSnapshot();
 
         return [
             'deposits' => $this->whenTable(
@@ -71,6 +73,12 @@ class AdminDashboardStats
                 (new UserWallet)->getTable(),
                 fn () => $this->raceCoinSupplyMetric(),
             ),
+            'liquidity' => $liquidity,
+            'live_price' => [
+                'price_usd' => $liquidity['price_usd'] ?? null,
+                'source' => 'InternalSwap',
+                'ok' => (bool) ($liquidity['ok'] ?? false),
+            ],
         ];
     }
 
