@@ -71,6 +71,38 @@ function formatDueDate(iso) {
     });
 }
 
+/** Stake create time: ISO string, unix seconds, or unix ms. */
+function formatStakeCreatedAt(row) {
+    const iso = row?.started_at_iso || row?.created_at || null;
+    if (iso) {
+        const d = new Date(iso);
+        if (!Number.isNaN(d.getTime())) {
+            return d.toLocaleString(undefined, {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+            });
+        }
+    }
+    const ts = Number(row?.started_at);
+    if (Number.isFinite(ts) && ts > 0) {
+        const ms = ts < 1e12 ? ts * 1000 : ts;
+        const d = new Date(ms);
+        if (!Number.isNaN(d.getTime())) {
+            return d.toLocaleString(undefined, {
+                year: 'numeric',
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+            });
+        }
+    }
+    return '—';
+}
+
 export default function Investment({
     builtForGrowth = {
         min_amount_usd: '1.00',
@@ -871,6 +903,7 @@ export default function Investment({
                             <table className="w-full min-w-[32rem] text-left text-xs sm:min-w-0 sm:text-sm">
                                 <thead>
                                     <tr className="border-b border-slate-200 bg-slate-100/90 text-fintech-muted">
+                                        <th className="px-3 py-2.5 font-semibold sm:px-4">Date</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">RACE</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">USDT</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">Plan</th>
@@ -898,6 +931,9 @@ export default function Investment({
                                                       : 'bg-white'
                                             }`}
                                         >
+                                            <td className="whitespace-nowrap px-3 py-3 text-fintech-muted sm:px-4">
+                                                {formatStakeCreatedAt(row)}
+                                            </td>
                                             <td className="px-3 py-3 font-semibold sm:px-4">
                                                 {formatRaceCoins(row.staked_race)} RACE
                                             </td>
@@ -933,6 +969,7 @@ export default function Investment({
                             <table className="w-full min-w-[32rem] text-left text-xs sm:min-w-0 sm:text-sm">
                                 <thead>
                                     <tr className="border-b border-slate-200 bg-slate-100/90 text-fintech-muted">
+                                        <th className="px-3 py-2.5 font-semibold sm:px-4">Date</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">USDT</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">Stake #</th>
                                         <th className="px-3 py-2.5 font-semibold sm:px-4">Tx</th>
@@ -947,6 +984,9 @@ export default function Investment({
                                                 i % 2 === 0 ? 'bg-sky-50/30' : 'bg-white'
                                             }`}
                                         >
+                                            <td className="whitespace-nowrap px-3 py-3 text-fintech-muted sm:px-4">
+                                                {formatStakeCreatedAt(row)}
+                                            </td>
                                             <td className="px-3 py-3 font-semibold sm:px-4">
                                                 {formatUsd(row.principal_usdt)}
                                             </td>
@@ -985,6 +1025,7 @@ export default function Investment({
                                 <table className="w-full min-w-[36rem] text-left text-xs sm:min-w-0 sm:text-sm">
                                     <thead>
                                         <tr className="border-b border-slate-200 bg-slate-100/90 text-fintech-muted">
+                                            <th className="px-3 py-2.5 font-semibold sm:px-4">Date</th>
                                             <th className="px-3 py-2.5 font-semibold sm:px-4">Amount</th>
                                             <th className="px-3 py-2.5 font-semibold sm:px-4">Tier</th>
                                             <th className="px-3 py-2.5 font-semibold sm:px-4">Days paid</th>
@@ -1001,6 +1042,9 @@ export default function Investment({
                                                     i % 2 === 0 ? 'bg-sky-50/30' : 'bg-white'
                                                 }`}
                                             >
+                                                <td className="whitespace-nowrap px-3 py-3 text-fintech-muted sm:px-4">
+                                                    {formatStakeCreatedAt(inv)}
+                                                </td>
                                                 <td className="px-3 py-3 font-semibold text-fintech-ink sm:px-4">
                                                     {formatUsd(inv.amount_usd)}
                                                 </td>

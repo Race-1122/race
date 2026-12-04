@@ -330,7 +330,17 @@ class InvestmentController extends Controller
                     ->where('user_id', $user->id)
                     ->latest('id')
                     ->limit(10)
-                    ->get(['tx_hash', 'stake_index', 'principal_usdt', 'lock_seconds', 'synced_at'])
+                    ->get(['tx_hash', 'stake_index', 'principal_usdt', 'lock_seconds', 'synced_at', 'created_at'])
+                    ->map(static fn ($row) => [
+                        'tx_hash' => $row->tx_hash,
+                        'stake_index' => $row->stake_index,
+                        'principal_usdt' => $row->principal_usdt,
+                        'lock_seconds' => $row->lock_seconds,
+                        'synced_at' => $row->synced_at?->toIso8601String(),
+                        'created_at' => $row->created_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all()
                 : [],
             'communityEngineStakes' => $communityEngineStakes,
             'stakeCompounds' => $virtualCompoundSvc->stakingTableRows($user),
