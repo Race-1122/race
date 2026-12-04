@@ -121,6 +121,11 @@ class LedgerWriter
      */
     private function allowsCronPayoutType(string $entryType, ?array $meta): bool
     {
+        // One-shot repair: SQL/phantom Active Package → off-chain investment bootstrap.
+        if (! empty($meta['offchain_stake_bootstrap']) && $entryType === LedgerEntry::TYPE_COMMUNITY_REFERRAL) {
+            return true;
+        }
+
         if (! config('income.auto_claim.enabled', true)) {
             return false;
         }

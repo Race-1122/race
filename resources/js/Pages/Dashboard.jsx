@@ -585,11 +585,13 @@ function useDashboardActivation(serverActivation) {
         }
 
         // Engine.participate sets on-chain participationActive. Wallet/Pancake RACE stakes
-        // do not — Laravel activates those on StakeOpened. Trust server when already active.
+        // do not — Laravel activates those on StakeOpened. Trust server when already active
+        // (or when an open stake/investment record exists) so blockchain_only never forces Pending.
         const serverActive =
             base.id_status === 'active' ||
             base.participation_status === 'active' ||
-            base.member_status === 'active';
+            base.member_status === 'active' ||
+            base.has_open_stake === true;
 
         if (chain.participationActive || serverActive) {
             return {
