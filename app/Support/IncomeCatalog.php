@@ -357,6 +357,12 @@ class IncomeCatalog
         $meta = is_array($row->meta) ? $row->meta : [];
         [$level, $levelLabel, $detail] = self::transactionContext($row, $meta, $memberLabels, $investmentPrincipals);
 
+        $fromId = (int) ($meta['from_user_id'] ?? 0);
+        if ($fromId <= 0 && $row->entry_type === LedgerEntry::TYPE_AFFILIATE_PLACEMENT && $row->reference_id) {
+            $fromId = (int) $row->reference_id;
+        }
+        $fromMember = $fromId > 0 ? ($memberLabels[$fromId] ?? null) : null;
+
         return [
             'id' => $row->id,
             'entry_type' => $row->entry_type,
@@ -368,6 +374,7 @@ class IncomeCatalog
             'reference_id' => $row->reference_id,
             'level' => $level,
             'level_label' => $levelLabel,
+            'from_member' => $fromMember,
             'detail' => $detail,
             'created_at' => $row->created_at,
         ];
@@ -577,11 +584,19 @@ class IncomeCatalog
      */
     private static function networkRoiContext(LedgerEntry $row, array $meta, array $memberLabels): array
     {
-        if (! isset($meta['network_level'])) {
+        $level = isset($meta['network_level'])
+            ? (int) $meta['network_level']
+            : (isset($meta['level']) ? (int) $meta['level'] : null);
+
+        // ROI Sharing Framework credits are always L1; older/odd rows may omit network_level.
+        if ($level === null && (($meta['framework'] ?? '') === 'roi_sharing' || ! empty($meta['from_user_id']))) {
+            $level = 1;
+        }
+
+        if ($level === null) {
             return [null, null, null];
         }
 
-        $level = (int) $meta['network_level'];
         $levelLabel = 'Level '.$level;
 
         $fromId = (int) ($meta['from_user_id'] ?? 0);

@@ -32,19 +32,31 @@ class AffiliateNetworkRoiPageService
 
         $lifetime = 0.0;
         $paymentCount = 0;
+        /** @var array<int, array{from_user_id: int, payment_count: int, earned_usd: float}> $bySource */
+        $bySource = [];
+
         foreach ($entries as $row) {
-            $lifetime += (float) $row->amount_usd;
+            $amount = (float) $row->amount_usd;
+            $lifetime += $amount;
             $paymentCount++;
+
+            $meta = is_array($row->meta) ? $row->meta : [];
+            $fromId = (int) ($meta['from_user_id'] ?? 0);
+            if ($fromId <= 0) {
+                continue;
+            }
+            if (! isset($bySource[$fromId])) {
+                $bySource[$fromId] = [
+                    'from_user_id' => $fromId,
+                    'payment_count' => 0,
+                    'earned_usd' => 0.0,
+                ];
+            }
+            $bySource[$fromId]['payment_count']++;
+            $bySource[$fromId]['earned_usd'] += $amount;
         }
 
-        $fromUserIds = [];
-        foreach ($entries->take(20) as $row) {
-            $meta = is_array($row->meta) ? $row->meta : [];
-            if (! empty($meta['from_user_id'])) {
-                $fromUserIds[] = (int) $meta['from_user_id'];
-            }
-        }
-        $fromUserIds = array_values(array_unique($fromUserIds));
+        $fromUserIds = array_keys($bySource);
         $memberCodes = $fromUserIds === []
             ? []
             : User::query()
@@ -54,6 +66,21 @@ class AffiliateNetworkRoiPageService
                     $u->id => MemberCode::format($u->member_number),
                 ])
                 ->all();
+
+        $sources = collect($bySource)
+            ->sortByDesc(static fn (array $s) => $s['earned_usd'])
+            ->values()
+            ->map(static function (array $s) use ($memberCodes) {
+                $fromId = (int) $s['from_user_id'];
+
+                return [
+                    'from_user_id' => $fromId,
+                    'from_member_code' => $memberCodes[$fromId] ?? null,
+                    'payment_count' => (int) $s['payment_count'],
+                    'earned_usd' => number_format((float) $s['earned_usd'], 4, '.', ''),
+                ];
+            })
+            ->all();
 
         $levels = [
             [
@@ -69,12 +96,19 @@ class AffiliateNetworkRoiPageService
             ],
         ];
 
-        $recent = $entries->take(15)->map(static function (LedgerEntry $row) use ($memberCodes) {
+        // Show enough recent rows that credits from every source stay visible
+        // (one busy direct can otherwise fill a tiny window alone).
+        $recentLimit = max(40, count($bySource) * 8);
+
+        $recent = $entries->take($recentLimit)->map(static function (LedgerEntry $row) use ($memberCodes) {
             $meta = is_array($row->meta) ? $row->meta : [];
             $fromId = (int) ($meta['from_user_id'] ?? 0);
+            $level = isset($meta['network_level'])
+                ? (int) $meta['network_level']
+                : (isset($meta['level']) ? (int) $meta['level'] : 1);
 
             return [
-                'level' => 1,
+                'level' => $level > 0 ? $level : 1,
                 'percent' => $meta['percent'] ?? null,
                 'amount_usd' => $row->amount_usd,
                 'from_member_code' => $fromId > 0 ? ($memberCodes[$fromId] ?? null) : null,
@@ -86,8 +120,10 @@ class AffiliateNetworkRoiPageService
             'program_name' => 'ROI Sharing Framework',
             'direct_active_count' => $directCount,
             'lifetime_earned_usd' => number_format($lifetime, 4, '.', ''),
-            'trigger_note' => 'Level 1 (direct) only: up to '.$pct.'% of each direct’s daily staking ROI. Unlimited directs. Credited when your direct claims their staking ROI.',
+            'source_count' => count($sources),
+            'trigger_note' => 'Level 1 (direct) only: up to '.$pct.'% of each direct’s daily staking ROI. Unlimited directs. Credited when your direct claims their staking ROI. Every source member’s credits are listed below.',
             'levels' => $levels,
+            'sources' => $sources,
             'recent_payouts' => $recent,
         ];
     }
