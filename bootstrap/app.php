@@ -66,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'referral.register' => \App\Http\Middleware\RequireReferralForRegister::class,
+            'member.id_active' => \App\Http\Middleware\EnsureMemberIdActive::class,
         ]);
 
         // TokenPocket / in-app WebView often omit CSRF cookies on fetch.

@@ -206,7 +206,7 @@ class User extends OrchidUser
 
         // Testing override: ignore personal OFF + 24h stake lock (global admin OFF still wins above).
         if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
-            return true;
+            return app(\App\Services\Member\MemberActivationService::class)->isIdActive($this);
         }
 
         if ((bool) $this->withdrawals_disabled) {
@@ -214,6 +214,10 @@ class User extends OrchidUser
         }
 
         if ($this->withdrawals_locked_until !== null && $this->withdrawals_locked_until->isFuture()) {
+            return false;
+        }
+
+        if (! app(\App\Services\Member\MemberActivationService::class)->isIdActive($this)) {
             return false;
         }
 
@@ -236,6 +240,10 @@ class User extends OrchidUser
                 ->format('d M Y, h:i A');
 
             return 'Withdrawals are locked for all members until '.$when.'.';
+        }
+
+        if (! app(\App\Services\Member\MemberActivationService::class)->isIdActive($this)) {
+            return 'Your Member ID is inactive. Activate with staking before you can withdraw.';
         }
 
         if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {

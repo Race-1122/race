@@ -45,6 +45,7 @@ use App\Orchid\Screens\Data\AdminMultisigBuyDistributionScreen;
 use App\Orchid\Screens\Data\AdminMultisigIncomeOpsScreen;
 use App\Orchid\Screens\Data\AdminMemberWithdrawalScreen;
 use App\Orchid\Screens\Data\RaceCoinSwapListScreen;
+use App\Orchid\Screens\Data\SwapTransactionListScreen;
 use App\Orchid\Screens\Data\UserWalletEditScreen;
 use App\Orchid\Screens\Data\UserWalletListScreen;
 use App\Orchid\Screens\Data\UserFullDataListScreen;
@@ -186,6 +187,7 @@ Route::screen('data/user-wallets/{user_wallet}/edit', UserWalletEditScreen::clas
 Route::screen('data/user-wallets', UserWalletListScreen::class)->name('platform.data.user-wallets');
 
 Route::screen('data/race-coin-swaps', RaceCoinSwapListScreen::class)->name('platform.data.race-coin-swaps');
+Route::screen('data/swap-transactions', SwapTransactionListScreen::class)->name('platform.data.swap-transactions');
 
 Route::screen('data/withdrawals', WithdrawalListScreen::class)->name('platform.data.withdrawals');
 Route::screen('data/withdrawals/{withdrawal}/edit', WithdrawalEditScreen::class)->name('platform.data.withdrawals.edit');

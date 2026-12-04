@@ -21,7 +21,8 @@ import {
     readInternalPriceUsdtPerRace,
     sellInternalViaController,
 } from '@/lib/web3RaceSwapController';
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { csrfHeaders } from '@/lib/csrf';
+import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 
 function formatUsd(n) {
@@ -68,6 +69,8 @@ export default function Swap({
         id_activation_usd: '50.00',
         id_active: false,
     },
+    can_internal_swap = false,
+    internal_swap_transactions = [],
 }) {
     const { auth, blockchain } = usePage().props;
     const wallet = auth.user?.wallet_address || '';
@@ -193,9 +196,12 @@ export default function Swap({
 
     const minOut = useMemo(() => applySlippage(quoteOut, slippageBps), [quoteOut, slippageBps]);
 
+    const memberSwapAllowed = Boolean(can_internal_swap);
+
     const canSwap = !wallet
         ? !connecting && !networkSwitching
         : configured &&
+          memberSwapAllowed &&
           !modeUnavailable &&
           !fullyPaused &&
           Number(amountIn) > 0 &&
@@ -203,6 +209,38 @@ export default function Swap({
           !swapStep &&
           !connecting &&
           !networkSwitching;
+
+    const recordSwapTx = async ({ side, amountInHuman, amountOutWei, txHash }) => {
+        const amountOutHuman = Number(formatTokenWei(amountOutWei, 18, 8).replace(/,/g, ''));
+        let feeUsdt = null;
+        if (side === 'sell' && Number.isFinite(amountOutHuman) && amountOutHuman > 0) {
+            // Net out already has 2% sell fee deducted → recover fee for ledger.
+            feeUsdt = (amountOutHuman / 0.98) * 0.02;
+        }
+        try {
+            await fetch(route('swap.record_transaction'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
+                },
+                body: JSON.stringify({
+                    side,
+                    amount_in: Number(amountInHuman),
+                    amount_out: Number.isFinite(amountOutHuman) ? amountOutHuman : null,
+                    fee_usdt: feeUsdt,
+                    price_usdt_per_race: livePriceUsd > 0 ? livePriceUsd : null,
+                    tx_hash: txHash,
+                }),
+            });
+            router.reload({ only: ['internal_swap_transactions'] });
+        } catch {
+            // On-chain swap already succeeded — DB record can be backfilled later.
+        }
+    };
 
     const connectWallet = async () => {
         setWalletError(null);
@@ -247,6 +285,10 @@ export default function Swap({
             setSwapError('Internal Swap is not configured (Controller / InternalSwap / RACE / USDT).');
             return;
         }
+        if (!memberSwapAllowed) {
+            setSwapError('Internal Swap is only for activated system members (Member ID required).');
+            return;
+        }
         if (Number(amountIn) <= 0) {
             setSwapError('Enter an amount greater than zero.');
             return;
@@ -259,6 +301,7 @@ export default function Swap({
             setSwapStep('approve');
             const amountWei = parseTokenAmount(String(amountIn), 18);
             const minReceived = minOut > 0n ? minOut : 1n;
+            const quotedOut = quoteOut;
 
             const auth = await fetchSwapAuthorization({
                 tradeRoute: 1, // Internal only
@@ -300,6 +343,12 @@ export default function Swap({
                     ? 'Swap complete — net USDT after 2% fee is in your wallet.'
                     : 'Swap complete — RACE is in your wallet (0% buy fee).',
             );
+            await recordSwapTx({
+                side: direction,
+                amountInHuman: amountIn,
+                amountOutWei: quotedOut,
+                txHash,
+            });
             setAmountIn('');
             setQuoteOut(0n);
         } catch (err) {
@@ -376,6 +425,11 @@ export default function Swap({
                             <p className="text-sm text-amber-600">
                                 RaceSwapController / InternalSwap / RACE / USDT missing. Set V3 contract
                                 addresses in .env.
+                            </p>
+                        ) : !memberSwapAllowed ? (
+                            <p className="text-sm text-amber-700">
+                                Internal Swap sirf activated system Member ID walon ke liye hai. Pehle stake /
+                                ID activate karo.
                             </p>
                         ) : modeUnavailable ? (
                             <p className="text-sm text-amber-600">
@@ -594,6 +648,69 @@ export default function Swap({
                         </p>
                     </PanelCard>
                 )}
+
+                <PanelCard title="Internal Swap history" icon="wallet">
+                    {(!internal_swap_transactions || internal_swap_transactions.length === 0) ? (
+                        <p className="rx-empty">No Internal Swap transactions yet.</p>
+                    ) : (
+                        <div className="-mx-1 overflow-hidden rounded-xl border border-fintech-line bg-white sm:mx-0">
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs text-fintech-muted sm:text-sm">
+                                    <thead className="border-b border-fintech-line bg-fintech-soft text-[0.65rem] font-semibold uppercase tracking-wide sm:text-xs">
+                                        <tr>
+                                            <th className="px-3 py-2.5">Date</th>
+                                            <th className="px-3 py-2.5">Side</th>
+                                            <th className="px-3 py-2.5">In</th>
+                                            <th className="px-3 py-2.5">Out</th>
+                                            <th className="px-3 py-2.5">Tx</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-fintech-line">
+                                        {internal_swap_transactions.map((row) => (
+                                            <tr key={row.id} className="hover:bg-fintech-soft/80">
+                                                <td className="whitespace-nowrap px-3 py-2.5">
+                                                    {row.created_at
+                                                        ? new Date(row.created_at).toLocaleString(undefined, {
+                                                              month: 'short',
+                                                              day: 'numeric',
+                                                              hour: '2-digit',
+                                                              minute: '2-digit',
+                                                          })
+                                                        : '—'}
+                                                </td>
+                                                <td className="whitespace-nowrap px-3 py-2.5 font-semibold uppercase text-fintech-ink">
+                                                    {row.side}
+                                                </td>
+                                                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-fintech-ink">
+                                                    {formatCoins(row.amount_in)} {row.token_in || ''}
+                                                </td>
+                                                <td className="whitespace-nowrap px-3 py-2.5 font-mono text-fintech-ink">
+                                                    {row.amount_out != null
+                                                        ? `${formatCoins(row.amount_out)} ${row.token_out || ''}`
+                                                        : '—'}
+                                                </td>
+                                                <td className="whitespace-nowrap px-3 py-2.5 font-mono">
+                                                    {row.tx_hash ? (
+                                                        <a
+                                                            href={`${explorer}/tx/${row.tx_hash}`}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="text-sky-600 hover:underline"
+                                                        >
+                                                            {String(row.tx_hash).slice(0, 10)}…
+                                                        </a>
+                                                    ) : (
+                                                        '—'
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+                </PanelCard>
             </MemberPageShell>
         </AuthenticatedLayout>
     );

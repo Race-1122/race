@@ -21,7 +21,12 @@ class WithdrawalListScreen extends Screen
     {
         $this->loadSearchFromRequest();
         $q = Withdrawal::query()->with('user:id,name,email,member_number,level');
-        $this->applyAdminSearch($q, $this->search, ['status', 'destination_address']);
+        $this->applyAdminSearch($q, $this->search, [
+            'status',
+            'destination_address',
+            'race_tx_hash',
+            'admin_fee_tx_hash',
+        ]);
 
         return [
             'search' => $this->search,

@@ -106,7 +106,7 @@ Route::get('/admin/mlm-dashboard', function () {
     return redirect()->route('platform.index');
 })->name('admin.mlm.dashboard');
 
-Route::middleware(['auth'])->group(function () {
+Route::middleware(['auth', 'member.id_active'])->group(function () {
     Route::match(['get', 'post'], '/admin-view-as/exit', [\App\Http\Controllers\AdminViewAsUserController::class, 'exit'])
         ->name('admin.view_as.exit');
 
@@ -239,6 +239,9 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/swap/authorize-trade', [SwapController::class, 'authorizeTrade'])
         ->middleware('throttle:30,1')
         ->name('swap.authorize_trade');
+    Route::post('/swap/record-transaction', [SwapController::class, 'recordTransaction'])
+        ->middleware('throttle:30,1')
+        ->name('swap.record_transaction');
     Route::post('/swap/buy-make-whole', [SwapController::class, 'makeWholeBuy'])
         ->middleware('throttle:20,1')
         ->name('swap.buy_make_whole');

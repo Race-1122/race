@@ -216,6 +216,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.race-coin-swaps')
                 ->permission('platform.data'),
 
+            Menu::make(__('Swap transactions'))
+                ->icon('bs.arrow-repeat')
+                ->route('platform.data.swap-transactions')
+                ->permission('platform.data'),
+
             Menu::make(__('Member popup'))
                 ->icon('bs.chat-square-text')
                 ->route('platform.data.member-popup')

@@ -56,9 +56,47 @@ class MemberActivationService
         return ! $user->is_blocked;
     }
 
+    /**
+     * Member ID Active = not blocked and (id_activated_at OR $50+ participation OR open stake).
+     * Inactive IDs must not earn income, withdraw, or browse member pages (except activation).
+     */
+    public function isIdActive(User $user): bool
+    {
+        if ($user->is_blocked) {
+            return false;
+        }
+
+        if ($user->id_activated_at !== null) {
+            return true;
+        }
+
+        if ($this->hasParticipation($user)) {
+            return true;
+        }
+
+        return $this->hasOpenStakeRecord($user);
+    }
+
     public function canEarnParticipationIncome(User $user): bool
     {
-        return $this->hasParticipation($user) && ! $user->is_blocked;
+        return $this->isIdActive($user) && $this->hasParticipation($user);
+    }
+
+    /** Any program income (ROI share, referral, leadership, claim). */
+    public function canReceiveIncome(User $user): bool
+    {
+        return $this->isIdActive($user);
+    }
+
+    public function assertIdActive(User $user, string $field = 'account'): void
+    {
+        if ($this->isIdActive($user)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            $field => __('Your Member ID is inactive. Activate with staking first.'),
+        ]);
     }
 
     public function assertCanPurchaseParticipation(User $user): void
@@ -87,10 +125,8 @@ class MemberActivationService
         $blocked = (bool) $user->is_blocked;
         $participating = $this->hasParticipation($user);
         $hasOpenStake = $this->hasOpenStakeRecord($user);
-        $idRecorded = $user->id_activated_at !== null;
-        // Display: stake record or activation timestamps count as Active (Wallet RACE path).
+        $idActive = $this->isIdActive($user);
         $stakingActive = $participating || $hasOpenStake;
-        $idActive = ! $blocked && ($idRecorded || $stakingActive);
         $memberActive = $idActive;
 
         return [
@@ -105,16 +141,18 @@ class MemberActivationService
             'has_open_stake' => $hasOpenStake,
             'income_eligibility' => $blocked
                 ? 'disabled'
-                : ($stakingActive ? 'full' : 'participation_pending'),
+                : ($idActive ? 'full' : 'inactive_id'),
             'income_eligibility_label' => match (true) {
                 $blocked => __('Disabled — account blocked'),
-                ! $stakingActive => __('Add $50+ staking for full program incomes'),
+                ! $idActive => __('Inactive ID — no income, withdraw, or member pages until you stake'),
                 default => __('Full program enabled'),
             },
             'can_purchase_participation' => ! $blocked && ! $stakingActive,
+            'can_withdraw' => $idActive && ! $blocked,
+            'pages_locked' => ! $idActive,
             'next_step' => match (true) {
                 $blocked => 'none',
-                ! $stakingActive => 'participation',
+                ! $idActive => 'participation',
                 default => 'none',
             },
         ];

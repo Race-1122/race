@@ -54,7 +54,18 @@ class SwapTradeAuthService
             throw new RuntimeException('Bind a wallet before requesting swap authorization.');
         }
 
-        // Member panel is Internal-only; refuse Pancake auth signatures.
+        // Only registered system members with an activated Member ID may Internal Swap.
+        if ($user->member_number === null || (string) $user->member_number === '') {
+            throw new RuntimeException('Swap is only for members with a system ID.');
+        }
+        if ($user->id_activated_at === null && $user->participation_activated_at === null) {
+            throw new RuntimeException('Activate your Member ID (stake $50+) before using Internal Swap.');
+        }
+        if ($user->is_blocked) {
+            throw new RuntimeException('Your account is blocked and cannot swap.');
+        }
+
+        // Member panel is Internal-only (BSC Internal vault); refuse Pancake auth signatures.
         if ($route !== self::ROUTE_INTERNAL) {
             throw new RuntimeException('Only Internal Swap is enabled.');
         }

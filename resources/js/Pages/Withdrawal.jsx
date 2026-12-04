@@ -659,6 +659,11 @@ export default function Withdrawal({
                         </form>
                     </PanelCard>
 
+                </div>
+                </>
+                )}
+
+                <div className="mx-auto w-full min-w-0 max-w-lg">
                     <PanelCard title="Withdrawal history" icon="withdrawal" className="mt-5">
                         {withdrawals.length === 0 ? (
                             <p className="rx-empty">No withdrawal requests yet.</p>
@@ -726,8 +731,6 @@ export default function Withdrawal({
                         )}
                     </PanelCard>
                 </div>
-                </>
-                )}
             </MemberPageShell>
         </AuthenticatedLayout>
     );

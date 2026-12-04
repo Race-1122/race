@@ -130,6 +130,8 @@ class WithdrawalService
             \App\Support\BlockchainMode::assertReadOnlyRewards();
         }
 
+        app(\App\Services\Member\MemberActivationService::class)->assertIdActive($user, 'amount_usd');
+
         if (! $user->canRequestWithdrawal()) {
             throw ValidationException::withMessages([
                 'amount_usd' => __($user->withdrawalLockMessage()
