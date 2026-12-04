@@ -139,6 +139,11 @@ export default function Investment({
         engineConfig?.wallet_race_stake_contract ||
         blockchain?.contracts?.wallet_race_stake ||
         '';
+    /** Must match RaceWalletRaceStake.raceToken() (live = legacy 0xa296…, not new 0xd1ae…). */
+    const walletRaceToken =
+        engineConfig?.wallet_race_token ||
+        blockchain?.contracts?.wallet_race_token ||
+        raceToken;
     const [walletRaceBalance, setWalletRaceBalance] = useState(0n);
     const [amountRace, setAmountRace] = useState('50');
     const [livePancakePriceUsd, setLivePancakePriceUsd] = useState(() =>
@@ -240,12 +245,13 @@ export default function Investment({
         let cancelled = false;
         async function loadWalletRaceAndPrice() {
             const rpcUrl = engineConfig.rpc_url || blockchain?.rpc_url || '';
-            if (!onChain || !walletAddress || !raceToken) {
+            const stakeToken = walletRaceToken || raceToken;
+            if (!onChain || !walletAddress || !stakeToken) {
                 setWalletRaceBalance(0n);
             } else {
                 try {
                     const bal = await readErc20Balance({
-                        token: raceToken,
+                        token: stakeToken,
                         wallet: walletAddress,
                         rpcUrl,
                     });
@@ -259,13 +265,13 @@ export default function Investment({
                 }
             }
 
-            if (!onChain || !pancakeRouter || !raceToken || !usdtContract) {
+            if (!onChain || !pancakeRouter || !stakeToken || !usdtContract) {
                 return;
             }
             try {
                 const usdtWei = await readRaceUsdtPrice({
                     router: pancakeRouter,
-                    raceToken,
+                    raceToken: stakeToken,
                     usdtContract,
                     rpcUrl,
                 });
@@ -284,6 +290,7 @@ export default function Investment({
         onChain,
         walletAddress,
         raceToken,
+        walletRaceToken,
         pancakeRouter,
         usdtContract,
         engineConfig.rpc_url,
@@ -320,6 +327,10 @@ export default function Investment({
                 notifyError('Wallet RACE stake contract is not configured.', 'Stake');
                 return;
             }
+            if (!walletRaceToken || !/^0x[a-fA-F0-9]{40}$/.test(walletRaceToken)) {
+                notifyError('Wallet RACE stake token is not configured.', 'Stake');
+                return;
+            }
             const needWei = (() => {
                 try {
                     return BigInt(Math.floor(Number(amountRace) * 1e18));
@@ -329,7 +340,7 @@ export default function Investment({
             })();
             if (needWei > walletRaceBalance) {
                 notifyError(
-                    `Insufficient RACE. Wallet has ${formatTokenWei(walletRaceBalance, 18, 4)} RACE — enter that or less (not more).`,
+                    `Insufficient stake-pool RACE (legacy token). Wallet has ${formatTokenWei(walletRaceBalance, 18, 4)} — enter that or less. New RACE (0xd1ae…) cannot stake on this contract.`,
                     'Stake',
                 );
                 return;
@@ -344,7 +355,7 @@ export default function Investment({
                           walletAddress,
                           stakeContract: walletRaceStakeContract,
                           engineContract,
-                          raceToken,
+                          raceToken: walletRaceToken,
                           raceAmount: amountRace,
                           lockSeconds: tier.seconds ?? 0,
                           sponsorWallet: on_chain_sponsor_wallet,

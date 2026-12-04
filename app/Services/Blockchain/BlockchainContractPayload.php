@@ -20,6 +20,11 @@ final class BlockchainContractPayload
 
         $engine = (string) config('blockchain.contracts.community_engine', '');
         $walletRaceStake = (string) config('blockchain.contracts.wallet_race_stake', '');
+        $raceToken = (string) config('blockchain.contracts.race_token', '');
+        $walletRaceToken = (string) config('blockchain.contracts.wallet_race_token', '');
+        if ($walletRaceToken === '') {
+            $walletRaceToken = $raceToken;
+        }
         $participation = \App\Support\LegacyParticipationGuard::applicationEnabled()
             ? (string) config('blockchain.contracts.participation', '')
             : '';
@@ -35,9 +40,10 @@ final class BlockchainContractPayload
             'is_testnet' => BlockchainMode::effectiveChainId() === 97,
             'engine_contract' => $engine,
             'wallet_race_stake_contract' => $walletRaceStake,
+            'wallet_race_token' => $walletRaceToken,
             'participation_contract' => $participation,
             'contract' => $contract,
-            'race_token' => (string) config('blockchain.contracts.race_token', ''),
+            'race_token' => $raceToken,
             'usdt_contract' => (string) config('blockchain.contracts.usdt', config('participation_contract.on_chain.usdt_contract', '')),
             'income_hold' => \App\Models\SiteSetting::incomeHoldAddress(),
             'min_usdt' => number_format((float) RewardPlan::builtForGrowth()['min_amount_usd'], 2, '.', ''),
@@ -85,6 +91,10 @@ final class BlockchainContractPayload
                 'race_token' => $raceToken,
                 'community_engine' => $engineAddress,
                 'wallet_race_stake' => (string) config('blockchain.contracts.wallet_race_stake', ''),
+                'wallet_race_token' => (string) (
+                    config('blockchain.contracts.wallet_race_token')
+                        ?: config('blockchain.contracts.race_token', '')
+                ),
                 'participation' => (string) ($engine['participation_contract'] ?? ''),
                 'reward_vault' => (string) config('blockchain.contracts.reward_vault', ''),
                 'reward_price_oracle' => (string) config('blockchain.contracts.reward_price_oracle', ''),
