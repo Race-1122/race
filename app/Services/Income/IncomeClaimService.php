@@ -139,6 +139,12 @@ class IncomeClaimService
                 ]);
             }
 
+            if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($locked)) {
+                throw ValidationException::withMessages([
+                    'claim' => __('Your Member ID is inactive. Activate with staking first.'),
+                ]);
+            }
+
             if (! $ignoreCooldown) {
                 $next = $this->nextClaimAt($locked);
                 if ($next !== null && now()->lt($next)) {

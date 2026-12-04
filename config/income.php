@@ -49,6 +49,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Community catalog incomes under REWARDS_ENGINE=blockchain_only
+    |--------------------------------------------------------------------------
+    | When true, Laravel still pays Community Referrals, Leadership, Team Rewards,
+    | Rank-11 monthly, EMI / rollover, and related ledger types. On-chain Engine
+    | remains the stake ROI mint source; this does not change RACE tokenomics.
+    */
+    'community_payouts_in_blockchain_only' => filter_var(
+        env('INCOME_COMMUNITY_PAYOUTS_IN_BLOCKCHAIN_ONLY', true),
+        FILTER_VALIDATE_BOOL
+    ),
+
+    /*
+    |--------------------------------------------------------------------------
     | Auto-claim cron (virtual income wallet)
     |--------------------------------------------------------------------------
     | Midnight batch credits everyone with accrued ROI into Virtual Income Wallet.

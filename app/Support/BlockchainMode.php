@@ -50,11 +50,20 @@ class BlockchainMode
 
     public static function assertReadOnlyRewards(): void
     {
-        if (self::blockchainOnly()) {
-            throw new \RuntimeException(
-                'Laravel reward calculation is disabled. Blockchain is the only rewards engine.',
-            );
+        if (! self::blockchainOnly()) {
+            return;
         }
+
+        // Community Rewards Program (referral / leadership / team / ROI share / EMI)
+        // still settles in Laravel; Engine mint covers on-chain stake ROI only.
+        if (config('income.community_payouts_in_blockchain_only', true)
+            || config('income.auto_claim.enabled', true)) {
+            return;
+        }
+
+        throw new \RuntimeException(
+            'Laravel reward calculation is disabled. Blockchain is the only rewards engine.',
+        );
     }
 
     /**

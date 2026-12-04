@@ -111,7 +111,13 @@ class AffiliateNetworkRoiService
         }
 
         $sponsor = User::query()->find($claimer->referred_by);
-        if (! $sponsor || $sponsor->is_blocked || $sponsor->participation_activated_at === null) {
+        if (! $sponsor || $sponsor->is_blocked) {
+            return;
+        }
+        if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($sponsor)) {
+            return;
+        }
+        if ($sponsor->participation_activated_at === null) {
             return;
         }
 

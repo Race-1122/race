@@ -99,8 +99,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->withoutOverlapping(30);
         }
 
-        if ($hybridIncome) {
-            // Community income (leadership) is released once a day at 12:00 (config income.claim.community_release_at).
+        // Community catalog incomes (leadership / EMI / rollover) — keep running under blockchain_only
+        // when auto_claim (or explicit community_payouts flag) is on; Engine mint covers stake ROI only.
+        if ($hybridIncome || $autoClaimOn || (bool) config('income.community_payouts_in_blockchain_only', true)) {
             $communityAt = (string) config('income.claim.community_release_at', '12:00');
             $schedule->command('income:pay-community-leadership')->dailyAt($communityAt)->timezone($incomeTz);
             $schedule->command('income:pay-community-leadership-rank11-monthly')->monthlyOn(1, '04:00')->timezone($incomeTz);

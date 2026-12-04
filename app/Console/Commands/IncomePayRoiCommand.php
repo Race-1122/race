@@ -103,6 +103,9 @@ class IncomePayRoiCommand extends Command
             if (! $user || $user->is_blocked) {
                 return;
             }
+            if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($user)) {
+                return;
+            }
 
             $principal = (string) $inv->amount_usd;
             $dailyPct = (string) $inv->roi_percent_daily;
@@ -154,6 +157,9 @@ class IncomePayRoiCommand extends Command
     ): void {
         $user = $inv->user()->lockForUpdate()->first();
         if (! $user || $user->is_blocked || $user->participation_activated_at === null) {
+            return;
+        }
+        if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($user)) {
             return;
         }
 

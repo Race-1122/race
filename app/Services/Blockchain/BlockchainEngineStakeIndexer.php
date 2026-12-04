@@ -94,6 +94,38 @@ class BlockchainEngineStakeIndexer
         // Pancake / wallet RACE stake must activate Member ID same as ICO createStake (new stake only).
         if ($result['written']) {
             $this->activateUserAfterStake($result['user_id']);
+            $this->payWalletRaceCommunityReferral($topics, $contract);
+        }
+    }
+
+    /**
+     * RaceWalletRaceStake has no on-chain CommunityReferralPaid — credit L1–L10 in Laravel.
+     *
+     * @param  list<string>  $topics
+     */
+    private function payWalletRaceCommunityReferral(array $topics, string $contract): void
+    {
+        try {
+            $wallet = isset($topics[1]) ? strtolower('0x'.substr((string) $topics[1], 26)) : '';
+            $stakeIndex = isset($topics[2]) ? (int) hexdec((string) $topics[2]) : null;
+            if ($wallet === '' || $stakeIndex === null) {
+                return;
+            }
+
+            $stake = BlockchainEngineStake::query()
+                ->where('wallet_address', $wallet)
+                ->where('stake_index', $stakeIndex)
+                ->where('contract_address', strtolower($contract))
+                ->first();
+            if (! $stake) {
+                return;
+            }
+
+            app(\App\Services\Income\WalletRaceCommunityReferralService::class)->payForStake($stake);
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::warning('Wallet-RACE community referral failed after stake index', [
+                'error' => $e->getMessage(),
+            ]);
         }
     }
 

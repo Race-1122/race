@@ -49,6 +49,10 @@ class ReferralTree
             return false;
         }
 
+        if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($recipient)) {
+            return false;
+        }
+
         return true;
     }
 
