@@ -38,13 +38,15 @@ return [
         ),
         'wallet_race_stake' => env('RACE_WALLET_STAKE_CONTRACT', ''),
         /**
-         * BEP-20 pulled by RaceWalletRaceStake.raceToken() (immutable at deploy).
-         * Live WRS 0xbcb767… still uses legacy RACE 0xa296… — not the new 0xd1ae… token.
+         * BEP-20 pulled by the ACTIVE RaceWalletRaceStake.raceToken().
+         * New-token WRS uses RACE_TOKEN_CONTRACT (0xd1ae…). Legacy WRS 0xbcb767… stays on 0xa296… untouched.
          */
-        'wallet_race_token' => env(
-            'RACE_WALLET_STAKE_TOKEN',
-            '0xa29683442d9221Df0Eb7AFF3932c1E165FFa93EB',
+        'wallet_race_token' => env('RACE_WALLET_STAKE_TOKEN', env('RACE_TOKEN_CONTRACT', '')),
+        'wallet_race_stake_legacy' => env(
+            'RACE_WALLET_STAKE_LEGACY_CONTRACT',
+            '0xbcb76726D87e0c794Ae34BBf692c2D204eF9B29c',
         ),
+        'wallet_race_stake_reward_vault' => env('RACE_WALLET_STAKE_REWARD_VAULT', ''),
         'participation' => env('RACE_PARTICIPATION_CONTRACT', ''),
         'reward_vault' => env('RACE_REWARD_VAULT_CONTRACT', ''),
         'reward_price_oracle' => env('RACE_REWARD_PRICE_ORACLE_CONTRACT', ''),

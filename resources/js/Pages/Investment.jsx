@@ -139,7 +139,7 @@ export default function Investment({
         engineConfig?.wallet_race_stake_contract ||
         blockchain?.contracts?.wallet_race_stake ||
         '';
-    /** Must match RaceWalletRaceStake.raceToken() (live = legacy 0xa296…, not new 0xd1ae…). */
+    /** Must match active RaceWalletRaceStake.raceToken() (new-token WRS = 0xd1ae…). */
     const walletRaceToken =
         engineConfig?.wallet_race_token ||
         blockchain?.contracts?.wallet_race_token ||
@@ -340,7 +340,7 @@ export default function Investment({
             })();
             if (needWei > walletRaceBalance) {
                 notifyError(
-                    `Insufficient stake-pool RACE (legacy token). Wallet has ${formatTokenWei(walletRaceBalance, 18, 4)} — enter that or less. New RACE (0xd1ae…) cannot stake on this contract.`,
+                    `Insufficient RACE. Wallet has ${formatTokenWei(walletRaceBalance, 18, 4)} RACE — enter that or less (not more).`,
                     'Stake',
                 );
                 return;
