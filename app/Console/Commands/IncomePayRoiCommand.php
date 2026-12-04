@@ -39,6 +39,17 @@ class IncomePayRoiCommand extends Command
             $this->warn("TESTING force-due: marked {$n} active stake(s) due now.");
         }
 
+        // Active stakes with a daily rate but null next_roi_at never enter pay-roi (empty ROI ledger + no L1 sharing).
+        $healed = Investment::query()
+            ->where('status', Investment::STATUS_ACTIVE)
+            ->whereNull('next_roi_at')
+            ->whereNotNull('roi_percent_daily')
+            ->where('roi_percent_daily', '>', 0)
+            ->update(['next_roi_at' => now()]);
+        if ($healed > 0) {
+            $this->warn("Healed {$healed} active stake(s) missing next_roi_at (scheduled due now).");
+        }
+
         Investment::query()
             ->where('status', Investment::STATUS_ACTIVE)
             ->whereNotNull('next_roi_at')

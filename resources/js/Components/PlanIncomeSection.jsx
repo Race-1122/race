@@ -38,21 +38,17 @@ function formatNum(value, digits = 4) {
     return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: digits });
 }
 
-/** Daily on-chain claims: coins received + value at today's RACE rate + date (shown inside Staking Reward Rates). */
+/** Daily staking claims: USDT credited (principal × rate) is primary; RACE is secondary. */
 function DailyClaimsList({ claims, virtualCompound = null }) {
     const items = claims?.items ?? [];
     if (items.length === 0 && !virtualCompound?.can_compound) return null;
+    const todayClaimUsd = Number(claims?.today_value_claim_usd ?? 0);
 
     return (
         <motion.div className="relative mt-4 border-t border-white/80 pt-4">
             <div className="flex flex-wrap items-end justify-between gap-2">
                 <p className="text-[0.65rem] font-bold uppercase tracking-wider text-slate-500">Daily claims</p>
                 <div className="flex flex-wrap items-center gap-2">
-                    {claims?.rate_usd != null ? (
-                        <p className="text-[0.65rem] text-slate-500">
-                            Today&apos;s rate: 1 RACE = ${formatNum(claims.rate_usd, 4)}
-                        </p>
-                    ) : null}
                     {virtualCompound?.can_compound ? (
                         <CompoundToStakeButton
                             availableUsd={virtualCompound.available_usd}
@@ -69,12 +65,14 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                 </span>
                 <span className="text-right">
                     <span className="block font-mono text-sm font-bold text-emerald-700">
-                        {Number(claims?.today_race) > 0 ? '+' : ''}
-                        {formatNum(claims?.today_race ?? 0, 6)} RACE
+                        {todayClaimUsd > 0 ? '+' : ''}
+                        {formatUsd(todayClaimUsd)}
                     </span>
-                    <span className="block font-mono text-[11px] text-emerald-700/80">
-                        ≈ ${formatNum(claims?.today_value_now_usd ?? 0, 4)} today
-                    </span>
+                    {Number(claims?.today_race) > 0 ? (
+                        <span className="block font-mono text-[11px] text-emerald-700/80">
+                            ≈ {formatNum(claims.today_race, 6)} RACE
+                        </span>
+                    ) : null}
                 </span>
             </div>
             {items.length > 0 ? (
@@ -89,6 +87,7 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                               minute: '2-digit',
                           })
                         : '—';
+                    const claimUsd = Number(c.value_at_claim_usd ?? 0);
                     return (
                         <li
                             key={c.id}
@@ -107,11 +106,13 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                             </span>
                             <span className="shrink-0 text-right">
                                 <span className="block font-mono text-sm font-bold text-emerald-600">
-                                    +{formatNum(c.race, 6)} RACE
+                                    +{formatUsd(claimUsd)}
                                 </span>
-                                <span className="block font-mono text-[11px] text-slate-500">
-                                    ≈ ${formatNum(c.value_now_usd, 4)} today
-                                </span>
+                                {Number(c.race) > 0 ? (
+                                    <span className="block font-mono text-[11px] text-slate-500">
+                                        ≈ {formatNum(c.race, 6)} RACE
+                                    </span>
+                                ) : null}
                             </span>
                         </li>
                     );
@@ -133,8 +134,9 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
         : payouts;
     const recent = ledgerPayouts.slice(0, 5);
     const todayFromPayouts = ledgerPayouts.reduce((sum, p) => sum + Number(p.amount_usd || 0), 0);
+    // Staking TODAY = credited USDT (principal × daily %), never RACE × live market price.
     const todayUsd = isStaking
-        ? todayFromPayouts + Number(dailyClaims?.today_value_now_usd || 0)
+        ? todayFromPayouts + Number(dailyClaims?.today_value_claim_usd || 0)
         : todayFromPayouts;
     const raceLine = raceEquivLabel(row.amount_usd, racePriceUsd);
     const motionProps = animate

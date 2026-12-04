@@ -156,7 +156,7 @@ function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceU
 
                     <div className="mt-4 rounded-xl border border-emerald-200/70 bg-white/80 px-3 py-3">
                         <p className="text-[0.65rem] font-bold uppercase tracking-wider text-emerald-800">
-                            Staking RACE received today
+                            Staking income today
                         </p>
                         <p
                             className={`mt-1 font-mono text-xl font-extrabold ${
@@ -164,11 +164,15 @@ function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceU
                             }`}
                         >
                             {hasStakingToday ? '+' : ''}
-                            {formatRace(claims.today_race ?? 0)} RACE
+                            {formatUsdt(claims.today_value_claim_usd ?? 0)}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">
                             {todayClaimCount > 0
-                                ? `${todayClaimCount} staking claim${todayClaimCount === 1 ? '' : 's'} · ≈ ${formatUsdt(claims.today_value_now_usd ?? 0)} at today's rate`
+                                ? `${todayClaimCount} staking claim${todayClaimCount === 1 ? '' : 's'}${
+                                      Number(claims.today_race ?? 0) > 0
+                                          ? ` · ≈ ${formatRace(claims.today_race)} RACE`
+                                          : ''
+                                  }`
                                 : 'No staking claim yet today — appears after you claim or mint'}
                         </p>
                         {Number(claims.total_race ?? 0) > 0 ? (

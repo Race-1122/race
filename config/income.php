@@ -54,7 +54,8 @@ return [
     | Midnight batch credits everyone with accrued ROI into Virtual Income Wallet.
     | Frequent --due-only runs catch users whose 24h window just opened.
     | Works even if REWARDS_ENGINE=blockchain_only for platform stakes that have
-    | next_roi_at set (ICO on-chain mirrors with null next_roi_at are skipped by pay-roi).
+    | next_roi_at set. Active stakes missing next_roi_at are healed by income:pay-roi
+    | (and income:repair-missing-roi-schedule) so ROI ledger / L1 sharing are not stuck.
     */
     'auto_claim' => [
         'enabled' => filter_var(env('INCOME_AUTO_CLAIM_ENABLED', true), FILTER_VALIDATE_BOOL),

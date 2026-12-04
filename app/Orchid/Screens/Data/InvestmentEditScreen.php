@@ -163,6 +163,14 @@ class InvestmentEditScreen extends Screen
         ])['investment'];
 
         $investment->fill($data);
+        if (
+            $investment->status === Investment::STATUS_ACTIVE
+            && $investment->next_roi_at === null
+            && $investment->roi_percent_daily !== null
+            && bccomp((string) $investment->roi_percent_daily, '0', 4) > 0
+        ) {
+            $investment->next_roi_at = now();
+        }
         $investment->save();
 
         Toast::info(__('Saved'));

@@ -14,6 +14,7 @@ use App\Console\Commands\IncomePayCommunityLeadershipCommand;
 use App\Console\Commands\IncomePayCommunityLeadershipRank11MonthlyCommand;
 use App\Console\Commands\IncomePayRoiCommand;
 use App\Console\Commands\IncomePayRoiSharingCommand;
+use App\Console\Commands\IncomeRepairMissingRoiScheduleCommand;
 use App\Console\Commands\IncomePurgeCronDayCommand;
 use App\Console\Commands\IncomeReleaseStakeEmisCommand;
 use App\Console\Commands\IncomeRolloverHoldingsCommand;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([
         IncomePayRoiCommand::class,
         IncomePayRoiSharingCommand::class,
+        IncomeRepairMissingRoiScheduleCommand::class,
         IncomePayCommunityLeadershipCommand::class,
         IncomePayCommunityLeadershipRank11MonthlyCommand::class,
         IncomeReleaseStakeEmisCommand::class,
