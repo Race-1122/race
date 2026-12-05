@@ -438,8 +438,7 @@ export default function Swap({
                         ) : (
                             <form onSubmit={submitSwap} className="space-y-1.5">
                                 <p className="mb-2 text-xs font-semibold text-slate-300">
-                                    Mode: {modeLabel(mode, modeStatus)} · Route: Internal vault
-                                    {direction === 'sell' ? ' · Sell fee 2% USDT · Buy fee 0%' : ' · Buy fee 0%'}
+                                    {direction === 'sell' ? 'Sell fee 2% USDT' : 'Buy fee 0%'}
                                 </p>
 
                                 <div className="mb-2 flex gap-2">
