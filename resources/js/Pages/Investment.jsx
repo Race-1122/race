@@ -103,6 +103,72 @@ function formatStakeCreatedAt(row) {
     return '—';
 }
 
+/** Whole days only: passed vs left until the lock the member chose. */
+function stakeDayProgress(row) {
+    const lockSeconds = Number(row?.lock_seconds) || 0;
+    const lockDays = Number(row?.lock_days) || (lockSeconds > 0 ? Math.round(lockSeconds / 86400) : 0);
+    if (!lockDays || lockDays <= 0) {
+        return null;
+    }
+
+    const now = Date.now();
+    const unlock = Number(row?.unlock_at);
+    let left = null;
+    if (Number.isFinite(unlock) && unlock > 0) {
+        const unlockMs = unlock < 1e12 ? unlock * 1000 : unlock;
+        left = Math.max(0, Math.ceil((unlockMs - now) / 86400000));
+    } else {
+        let startMs = 0;
+        if (row?.started_at_iso) {
+            const d = new Date(row.started_at_iso);
+            if (!Number.isNaN(d.getTime())) {
+                startMs = d.getTime();
+            }
+        }
+        if (!startMs) {
+            const ts = Number(row?.started_at);
+            if (Number.isFinite(ts) && ts > 0) {
+                startMs = ts < 1e12 ? ts * 1000 : ts;
+            }
+        }
+        if (!startMs) {
+            return null;
+        }
+        const passedRaw = Math.max(0, Math.floor((now - startMs) / 86400000));
+        left = Math.max(0, lockDays - passedRaw);
+    }
+
+    const passed = Math.min(lockDays, Math.max(0, lockDays - left));
+
+    return { passed, left, lockDays };
+}
+
+function StakeReleaseStatus({ row }) {
+    const progress = stakeDayProgress(row);
+    if (!progress) {
+        return (
+            <div>
+                <span>Active</span>
+                <p className="mt-0.5 text-[10px] font-medium normal-case text-fintech-muted">Flexible · no release date</p>
+            </div>
+        );
+    }
+
+    return (
+        <div>
+            <span>Active</span>
+            <p className="mt-0.5 text-[10px] font-semibold normal-case leading-snug text-sky-800">
+                {progress.left === 0
+                    ? 'Aaj aapki staking release hogi'
+                    : `${progress.left} din baad aapki staking release hogi`}
+            </p>
+            <p className="text-[10px] font-medium normal-case text-fintech-muted">
+                {progress.passed} din ho gaye · {progress.left} din bache
+            </p>
+        </div>
+    );
+}
+
 export default function Investment({
     builtForGrowth = {
         min_amount_usd: '1.00',
@@ -954,7 +1020,7 @@ export default function Investment({
                                                 ) : row.withdrawn ? (
                                                     'Withdrawn'
                                                 ) : (
-                                                    'Active'
+                                                    <StakeReleaseStatus row={row} />
                                                 )}
                                             </td>
                                         </tr>
