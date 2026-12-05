@@ -156,6 +156,102 @@ class StakeMintClaimService
     }
 
     /**
+     * Open stakes already indexed in DB (ICO / participation / wallet_race).
+     * Daily cron pays from these rows — contract address / RPC is not required.
+     *
+     * @return list<int>
+     */
+    protected function cronStakeIndexesFromDb(User $user): array
+    {
+        if (! Schema::hasTable('blockchain_engine_stakes')) {
+            return [];
+        }
+
+        return BlockchainEngineStake::query()
+            ->where('user_id', $user->id)
+            ->where('withdrawn', false)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->where('principal_usdt', '>', 0)
+            ->where('daily_rate_bps', '>', 0)
+            ->orderBy('stake_index')
+            ->pluck('stake_index')
+            ->map(fn ($i) => (int) $i)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Build the stake shape used by reward/cron math from an indexed DB row.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function readIndexedStake(User $user, int $stakeIndex): ?array
+    {
+        if (! Schema::hasTable('blockchain_engine_stakes')) {
+            return null;
+        }
+
+        $row = BlockchainEngineStake::query()
+            ->where('user_id', $user->id)
+            ->where('stake_index', $stakeIndex)
+            ->where('withdrawn', false)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->first();
+
+        if ($row === null || bccomp((string) $row->principal_usdt, '0', 18) <= 0) {
+            return null;
+        }
+
+        $started = (int) ($row->started_at ?? 0);
+        $adv = StakeMintAdvance::query()
+            ->where('user_id', $user->id)
+            ->where('stake_index', $stakeIndex)
+            ->value('last_onchain_reward_at');
+        $lastRewardAt = (int) ($adv ?? 0);
+        if ($lastRewardAt <= 0) {
+            $lastClaimAt = StakeMintClaim::query()
+                ->where('user_id', $user->id)
+                ->where('stake_index', $stakeIndex)
+                ->where('status', StakeMintClaim::STATUS_COMPLETED)
+                ->where(function ($q) {
+                    $q->whereNull('meta->overlay_compound_daily')
+                        ->orWhere('meta->overlay_compound_daily', false)
+                        ->orWhere('meta->overlay_compound_daily', 0);
+                })
+                ->orderByDesc('id')
+                ->value('created_at');
+            if ($lastClaimAt !== null) {
+                $lastRewardAt = $lastClaimAt instanceof \DateTimeInterface
+                    ? $lastClaimAt->getTimestamp()
+                    : (int) strtotime((string) $lastClaimAt);
+            }
+        }
+        if ($lastRewardAt <= 0) {
+            $lastRewardAt = $started > 0 ? $started : max(0, $this->now() - self::SECONDS_PER_DAY);
+        }
+
+        return [
+            'principal_usdt' => (string) $row->principal_usdt,
+            'staked_race' => (string) ($row->staked_race ?? '0'),
+            'lock_seconds' => (int) ($row->lock_seconds ?? 0),
+            'started_at' => $started,
+            'unlock_at' => (int) ($row->unlock_at ?? 0),
+            'last_reward_at' => $lastRewardAt,
+            'daily_rate_bps' => (int) ($row->daily_rate_bps ?? 0),
+            'withdrawn' => false,
+            'source_type' => (string) ($row->source_type ?? ''),
+            'from_indexed_db' => true,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>|null  $stake
      * @return array<string, mixed>|null
      */
@@ -450,23 +546,45 @@ class StakeMintClaimService
         }
 
         try {
-            $this->reconcileUser($user);
-
-            $next = $this->readNextAllowedClaimAt($wallet);
-            if ($next === null) {
-                throw ValidationException::withMessages(['claim' => __('Could not read the Engine right now. Try again shortly.')]);
+            if ($fromCron) {
+                // Cron must not die on RPC/contract reads — pay from indexed DB stakes.
+                try {
+                    $this->reconcileUser($user);
+                } catch (\Throwable $e) {
+                    Log::warning('stake-mint cron reconcile soft-fail', [
+                        'user_id' => $user->id,
+                        'message' => $e->getMessage(),
+                    ]);
+                }
+            } else {
+                $this->reconcileUser($user);
             }
+
             $now = $this->now();
-            // Manual UI: only after the one on-chain claim (wallet cooldown). Cron credits all stakes (recoup if Engine pays later).
-            if (! $skipOnchainGate && $next <= $now) {
-                throw ValidationException::withMessages([
-                    'claim' => __('Claim one stake on-chain first. This option is only for your other stakes after that claim.'),
-                ]);
+            if (! $fromCron) {
+                $next = $this->readNextAllowedClaimAt($wallet);
+                if ($next === null) {
+                    throw ValidationException::withMessages(['claim' => __('Could not read the Engine right now. Try again shortly.')]);
+                }
+                // Manual UI: only after the one on-chain claim (wallet cooldown).
+                if (! $skipOnchainGate && $next <= $now) {
+                    throw ValidationException::withMessages([
+                        'claim' => __('Claim one stake on-chain first. This option is only for your other stakes after that claim.'),
+                    ]);
+                }
             }
 
-            $stake = $this->readStake($wallet, $stakeIndex);
+            // Daily cron: prefer blockchain_engine_stakes (already invested). Chain is fallback only.
+            $stake = $fromCron ? $this->readIndexedStake($user, $stakeIndex) : null;
             if ($stake === null) {
-                throw ValidationException::withMessages(['claim' => __('Stake not found on-chain.')]);
+                $stake = $this->readStake($wallet, $stakeIndex);
+            }
+            if ($stake === null) {
+                throw ValidationException::withMessages([
+                    'claim' => $fromCron
+                        ? __('Stake not found in database for this member.')
+                        : __('Stake not found on-chain.'),
+                ]);
             }
 
             $adv = StakeMintAdvance::query()
@@ -560,6 +678,8 @@ class StakeMintClaimService
                         'engine_last_reward_at' => (int) $stake['last_reward_at'],
                         'settlement' => 'virtual_income',
                         'from_cron' => $fromCron,
+                        'from_indexed_db' => ! empty($stake['from_indexed_db']),
+                        'source_type' => (string) ($stake['source_type'] ?? ''),
                         'period' => $fromCron ? $this->cronIncomeDate() : null,
                         'schedule_anchor' => $fromCron ? '03:58' : null,
                         'price_source' => 'internal_swap_live',
@@ -609,7 +729,28 @@ class StakeMintClaimService
                     'tx_hash' => null,
                 ])->save();
 
-                return $claim->refresh();
+                $claim = $claim->refresh();
+
+                // L1 ROI sharing for this claim only (idempotent on claim id). Never runs global share sweep.
+                if ($fromCron) {
+                    try {
+                        app(AffiliateNetworkRoiService::class)->onStakeMintClaimed(
+                            $user,
+                            $usdt4,
+                            (int) $claim->id,
+                            $stakeIndex,
+                            is_array($claim->meta) ? ($claim->meta['period'] ?? null) : null,
+                        );
+                    } catch (\Throwable $e) {
+                        Log::warning('stake-mint roi-sharing soft-fail', [
+                            'user_id' => $user->id,
+                            'claim_id' => $claim->id,
+                            'message' => $e->getMessage(),
+                        ]);
+                    }
+                }
+
+                return $claim;
         });
     }
 
@@ -717,8 +858,8 @@ class StakeMintClaimService
     }
 
     /**
-     * Credit every Engine stake (4, 5, 6…) that has ≥1 day owed into Virtual Income.
-     * Each stake uses its own principal and daily ROI rate. No wallet claimReward tx.
+     * Credit every open stake into Virtual Income from indexed DB rows first.
+     * Contract / token RPC is not required for the daily cron path.
      *
      * @param  array{force?: bool}  $options
      * @return array{claims: int, usdt: string, skipped: int, errors: list<string>}
@@ -739,14 +880,19 @@ class StakeMintClaimService
             return $out;
         }
 
-        $count = $this->readStakeCount($wallet);
-        if ($count === null || $count <= 0) {
-            $out['skipped']++;
+        // Prefer DB-indexed stakes (who already invested). Fall back to chain only if none indexed.
+        $indexes = $this->cronStakeIndexesFromDb($user);
+        if ($indexes === []) {
+            $count = $this->readStakeCount($wallet);
+            if ($count === null || $count <= 0) {
+                $out['skipped']++;
 
-            return $out;
+                return $out;
+            }
+            $indexes = range(0, $count - 1);
         }
 
-        for ($i = 0; $i < $count; $i++) {
+        foreach ($indexes as $i) {
             try {
                 $claim = $this->claim($user, $i, [
                     'from_cron' => true,

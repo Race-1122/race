@@ -188,4 +188,70 @@ class AffiliateNetworkRoiService
             ],
         );
     }
+
+    /**
+     * L1 share for one stake-mint daily claim (04:00 / catch-up).
+     * Idempotent on reference stake_mint_claim:{claimId} — never doubles for other users.
+     */
+    public function onStakeMintClaimed(User $claimer, string $claimedUsd, int $claimId, int $stakeIndex, ?string $period = null): void
+    {
+        if (! RewardPlan::roiSharingEnabled()) {
+            return;
+        }
+
+        $claimedUsd = number_format((float) $claimedUsd, 4, '.', '');
+        if (bccomp($claimedUsd, '0', 4) <= 0 || $claimId <= 0 || ! $claimer->referred_by) {
+            return;
+        }
+
+        $already = LedgerEntry::query()
+            ->where('entry_type', LedgerEntry::TYPE_AFFILIATE_NETWORK_ROI)
+            ->where('reference_type', 'stake_mint_claim')
+            ->where('reference_id', $claimId)
+            ->exists();
+        if ($already) {
+            return;
+        }
+
+        $sponsor = User::query()->find($claimer->referred_by);
+        if (! $sponsor || $sponsor->is_blocked) {
+            return;
+        }
+        if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($sponsor)) {
+            return;
+        }
+        if ($sponsor->participation_activated_at === null) {
+            return;
+        }
+
+        $pct = RewardPlan::roiSharingDirectPercent();
+        if ($pct <= 0) {
+            return;
+        }
+
+        $rate = bcdiv(number_format($pct, 4, '.', ''), '100', 8);
+        $share = bcmul($claimedUsd, $rate, 4);
+        if (bccomp($share, '0', 4) <= 0) {
+            return;
+        }
+
+        $this->ledger->record(
+            $sponsor,
+            LedgerEntry::TYPE_AFFILIATE_NETWORK_ROI,
+            $share,
+            'stake_mint_claim',
+            $claimId,
+            [
+                'network_level' => 1,
+                'percent' => $pct,
+                'from_user_id' => $claimer->id,
+                'stake_index' => $stakeIndex,
+                'source_roi_entry_type' => LedgerEntry::TYPE_INCOME_CLAIM,
+                'share_trigger' => 'stake_mint_cron',
+                'base_roi_usd' => $claimedUsd,
+                'framework' => 'roi_sharing',
+                'period' => $period,
+            ],
+        );
+    }
 }

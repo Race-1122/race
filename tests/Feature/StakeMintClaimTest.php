@@ -356,7 +356,7 @@ class StakeMintClaimTest extends TestCase
         $this->inWindow();
         $user = $this->user();
 
-        StakeMintClaim::query()->create([
+        $mint = StakeMintClaim::query()->create([
             'user_id' => $user->id,
             'stake_index' => 1,
             'wallet_address' => self::WALLET,
@@ -391,6 +391,25 @@ class StakeMintClaimTest extends TestCase
         $old->forceFill([
             'created_at' => Carbon::parse('2026-11-17 04:00:00', 'Asia/Kolkata'),
         ])->save();
+
+        // Today UI reads IWT only (mint rows are skipped to avoid double lines).
+        IncomeWalletTransaction::query()->create([
+            'user_id' => $user->id,
+            'type' => IncomeWalletTransaction::TYPE_INCOME_CLAIM,
+            'direction' => IncomeWalletTransaction::DIRECTION_CREDIT,
+            'status' => IncomeWalletTransaction::STATUS_POSTED,
+            'amount' => '1.5000',
+            'balance_after' => '1.5000',
+            'currency' => 'USDT',
+            'source_reference' => 'stake_mint_claim:'.$mint->id,
+            'idempotency_key' => 'stake_mint_claim:'.$mint->id,
+            'metadata' => [
+                'stake_index' => 1,
+                'days' => 3,
+                'race_amount' => '3',
+                'claim_id' => $mint->id,
+            ],
+        ]);
 
         $coin = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $coin->shouldReceive('priceUsd')->andReturn(0.5);
@@ -460,6 +479,41 @@ class StakeMintClaimTest extends TestCase
         $this->assertSame(1, $out['claims']);
         $this->assertSame(0, bccomp($out['usdt'], '0.50', 4));
         $this->assertSame(1, StakeMintClaim::query()->where('user_id', $user->id)->count());
+    }
+
+    public function test_auto_claim_pays_from_indexed_db_when_chain_count_is_zero(): void
+    {
+        $this->inWindow();
+        $user = $this->user();
+        \App\Models\BlockchainEngineStake::query()->create([
+            'user_id' => $user->id,
+            'wallet_address' => self::WALLET,
+            'stake_index' => 0,
+            'principal_usdt' => '100',
+            'staked_race' => '200',
+            'stake_price_usdt' => '0.5',
+            'lock_seconds' => 180 * 86400,
+            'daily_rate_bps' => 50,
+            'started_at' => now()->getTimestamp() - 5 * 86400,
+            'unlock_at' => now()->getTimestamp() + 175 * 86400,
+            'source_type' => 'wallet_race',
+            'withdrawn' => false,
+            'status' => 'active',
+            'tx_hash' => '0x'.str_repeat('e', 64),
+            'contract_address' => '0x'.str_repeat('f', 40),
+        ]);
+
+        $service = $this->service();
+        $service->stakes = []; // RPC / wrong WRS address → count 0; DB still pays
+        $service->nextAllowed = null;
+
+        $out = $service->autoClaimUser($user);
+
+        $this->assertSame(1, $out['claims']);
+        $this->assertSame(0, bccomp($out['usdt'], '0.50', 4));
+        $claim = StakeMintClaim::query()->where('user_id', $user->id)->firstOrFail();
+        $this->assertTrue((bool) ($claim->meta['from_indexed_db'] ?? false));
+        $this->assertSame('wallet_race', $claim->meta['source_type'] ?? null);
     }
 
     public function test_auto_claim_credits_onchain_stake_even_when_wallet_cooldown_is_open(): void
