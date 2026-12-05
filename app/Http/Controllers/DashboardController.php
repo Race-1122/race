@@ -151,7 +151,8 @@ class DashboardController extends Controller
 
         usort($items, static fn (array $a, array $b): int => $b['_ts'] <=> $a['_ts']);
 
-        // Dashboard list = IST today only. Lifetime totals stay on dedicated pages / header.
+        // Today list = wallet IWT only (one row per credit). StakeMintClaim mirrors the same
+        // credit as "mint" — never both, or Today shows 4 lines for 2 payments.
         $tz = $this->claimTimezone();
         $todayKey = now($tz)->toDateString();
         $todayRace = '0';
@@ -159,6 +160,10 @@ class DashboardController extends Controller
         $todayCount = 0;
         $todayItems = [];
         foreach ($items as $it) {
+            // Keep true on-chain Engine events only; skip mint rows (covered by IWT below).
+            if (($it['source'] ?? '') === 'mint') {
+                continue;
+            }
             if ($it['_ts'] > 0 && Carbon::createFromTimestamp($it['_ts'], $tz)->toDateString() === $todayKey) {
                 $todayRace = bcadd($todayRace, $it['race'], 6);
                 $todayClaimUsd = bcadd($todayClaimUsd, $it['value_at_claim_usd'], 6);
@@ -167,38 +172,33 @@ class DashboardController extends Controller
             }
         }
 
-        // Virtual auto-claims (cron → income wallet) that are NOT already shown via
-        // stake_mint_claims (same credit writes both mint row + IWT — avoid double Today).
         [$todayStart, $todayEnd] = $this->todayWindowInClaimTz();
-        $virtualClaims = IncomeWalletTransaction::query()
+        $walletClaims = IncomeWalletTransaction::query()
             ->where('user_id', $user->id)
             ->where('type', IncomeWalletTransaction::TYPE_INCOME_CLAIM)
             ->where('status', IncomeWalletTransaction::STATUS_POSTED)
             ->where('direction', IncomeWalletTransaction::DIRECTION_CREDIT)
             ->whereBetween('created_at', [$todayStart, $todayEnd])
-            ->where(function ($q) {
-                $q->whereNull('metadata->claim_id')
-                    ->where(function ($q2) {
-                        $q2->whereNull('source_reference')
-                            ->orWhere('source_reference', 'not like', 'stake_mint_claim:%');
-                    });
-            })
             ->orderByDesc('id')
             ->get();
-        foreach ($virtualClaims as $row) {
+        foreach ($walletClaims as $row) {
             $meta = is_array($row->metadata) ? $row->metadata : [];
             $nested = is_array($meta['meta'] ?? null) ? $meta['meta'] : [];
             $usdt = bcadd((string) $row->amount, '0', 6);
             $race = bcadd((string) ($meta['race_amount'] ?? $nested['race_amount'] ?? '0'), '0', 6);
             $stake = (int) ($meta['stake_index'] ?? $nested['stake_index'] ?? 0);
-            $totalRace = bcadd($totalRace, $race, 6);
-            $totalClaimUsd = bcadd($totalClaimUsd, $usdt, 6);
+            $ref = (string) ($row->source_reference ?? '');
+            $fromStakeMint = $ref !== '' && (
+                str_starts_with($ref, 'stake_mint_claim:')
+                || str_starts_with($ref, 'overlay_compound_daily:')
+                || isset($meta['claim_id'])
+            );
             $todayRace = bcadd($todayRace, $race, 6);
             $todayClaimUsd = bcadd($todayClaimUsd, $usdt, 6);
             $todayCount++;
             $todayItems[] = [
                 'id' => 'v'.$row->id,
-                'source' => 'virtual',
+                'source' => $fromStakeMint ? 'mint' : 'virtual',
                 'claimed_at' => $row->created_at?->toIso8601String(),
                 '_ts' => $row->created_at?->getTimestamp() ?? 0,
                 'stake_index' => $stake,
@@ -212,7 +212,8 @@ class DashboardController extends Controller
             ];
         }
 
-        $lifetimeCount = count($items) + $virtualClaims->count();
+        $lifetimeCount = count($items);
+        usort($todayItems, static fn (array $a, array $b): int => $b['_ts'] <=> $a['_ts']);
         $items = array_map(static function (array $it): array {
             unset($it['_ts']);
 

@@ -433,6 +433,62 @@ class DashboardTodayIncomeListsTest extends TestCase
                 ->where('summary.daily_claims.items.0.source', 'virtual'));
     }
 
+    public function test_dashboard_today_does_not_double_count_stake_mint_and_iwt(): void
+    {
+        config(['app.timezone' => 'Asia/Kolkata']);
+        date_default_timezone_set('Asia/Kolkata');
+        Carbon::setTestNow(Carbon::parse('2026-12-05 13:50:00', 'Asia/Kolkata'));
+
+        $user = User::factory()->create([
+            'id_activated_at' => now(),
+            'wallet_address' => '0x'.str_repeat('ab', 20),
+        ]);
+        $when = Carbon::parse('2026-12-05 04:01:27', 'Asia/Kolkata')->utc();
+
+        $mint = \App\Models\StakeMintClaim::query()->create([
+            'user_id' => $user->id,
+            'stake_index' => 0,
+            'wallet_address' => $user->wallet_address,
+            'days' => 1,
+            'usdt_amount' => '4.85370000',
+            'race_amount' => '7.00000000',
+            'race_price_usdt' => '0.66000000',
+            'status' => \App\Models\StakeMintClaim::STATUS_COMPLETED,
+            'meta' => ['from_cron' => true, 'period' => '2026-12-05', 'settlement' => 'virtual_income'],
+        ]);
+        $mint->forceFill(['created_at' => $when])->save();
+
+        $iwt = $this->postIncomeClaim($user, '4.8537');
+        $iwt->forceFill([
+            'created_at' => $when,
+            'source_reference' => 'stake_mint_claim:'.$mint->id,
+            'metadata' => [
+                'stake_index' => 0,
+                'claim_id' => $mint->id,
+                'race_amount' => '7.00000000',
+                'from_cron' => true,
+                'note' => 'Daily auto staking ROI → Virtual Income',
+            ],
+        ])->save();
+
+        $this->mock(RaceCoinService::class, function ($mock): void {
+            $mock->shouldReceive('currentBalance')->andReturn('0');
+            $mock->shouldReceive('priceUsd')->andReturn(0.66);
+            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.6600');
+            $mock->shouldReceive('liveSwapPriceUsd')->andReturn(0.66);
+        });
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard')
+                ->where('summary.daily_claims.today_count', 1)
+                ->where('summary.daily_claims.today_value_claim_usd', '4.853700')
+                ->where('summary.daily_claims.items.0.id', 'v'.$iwt->id)
+                ->where('summary.daily_claims.items.0.source', 'mint'));
+    }
+
     public function test_dashboard_shows_completed_withdrawal_totals(): void
     {
         $user = User::factory()->create(['id_activated_at' => now()]);
@@ -629,7 +685,7 @@ class DashboardTodayIncomeListsTest extends TestCase
             'user_id' => $user->id,
             'wallet_address' => $user->wallet_address,
             'type' => IncomeWalletTransaction::TYPE_INCOME_CLAIM,
-            'source_reference' => 'stake_mint_claim:test',
+            'source_reference' => 'income_claim:test',
             'amount' => $amount,
             'balance_before_usd' => '0.0000',
             'balance_after_usd' => $amount,
