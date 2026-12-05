@@ -32,13 +32,7 @@ function LeadershipSnapshot({ snapshot }) {
     return null;
 }
 
-function formatNum(value, digits = 4) {
-    const n = Number(value ?? 0);
-    if (!Number.isFinite(n)) return '0';
-    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: digits });
-}
-
-/** Daily staking claims: USDT credited (principal × rate) is primary; RACE is secondary. */
+/** Daily staking claims: USD credited (principal × rate) only — no ≈ RACE under rows. */
 function DailyClaimsList({ claims, virtualCompound = null }) {
     const items = claims?.items ?? [];
     if (items.length === 0 && !virtualCompound?.can_compound) return null;
