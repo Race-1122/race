@@ -112,13 +112,7 @@ function DpCard({ className = '', children, hover = true }) {
     );
 }
 
-function formatRace(value, digits = 6) {
-    const n = Number(value ?? 0);
-    if (!Number.isFinite(n)) return '0';
-    return n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: digits });
-}
-
-function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceUsd, todayIncomeRace = null, virtualCompound = null }) {
+function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, virtualCompound = null }) {
     const hasEarnings = Number(amountUsd) > 0;
     const claims = dailyClaims ?? {};
     const todayClaimCount = Number(claims.today_count ?? 0);
@@ -858,8 +852,8 @@ export default function Dashboard({
                                 ICO stake pending
                             </p>
                             <p className="mt-1 text-sm text-slate-800">
-                                You bought {held_ico.race} RACE in ICO ({held_ico.count} purchase
-                                {Number(held_ico.count) === 1 ? '' : 's'}) but have not created the on-chain stake yet.
+                                You have {held_ico.count} ICO purchase
+                                {Number(held_ico.count) === 1 ? '' : 's'} waiting — create the on-chain stake to activate.
                             </p>
                             <Link
                                 href={route('ico')}
@@ -875,8 +869,6 @@ export default function Dashboard({
                         count={summary.today_income_count ?? 0}
                         dateLabel={summary.today_label}
                         dailyClaims={summary.daily_claims}
-                        racePriceUsd={summary.race_coin_price_usd}
-                        todayIncomeRace={summary.today_income_race}
                         virtualCompound={virtual_compound}
                     />
 

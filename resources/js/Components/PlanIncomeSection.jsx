@@ -1,6 +1,5 @@
 import CompoundToStakeButton from '@/Components/CompoundToStakeButton';
 import MemberIcon, { iconForIncomeKey } from '@/Components/Member/MemberIcon';
-import { raceEquivLabel } from '@/lib/raceQuote';
 import { motion } from 'framer-motion';
 import { Link, usePage } from '@inertiajs/react';
 
@@ -114,7 +113,7 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
     );
 }
 
-function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate = true, dailyClaims = null, racePriceUsd = null, virtualCompound = null }) {
+function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate = true, dailyClaims = null, virtualCompound = null }) {
     const accent = SECTION_ACCENTS[index % SECTION_ACCENTS.length];
     const isStaking = row.key === 'participation_rewards';
     const ledgerPayouts = isStaking
@@ -122,12 +121,10 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
         : payouts;
     const recent = ledgerPayouts.slice(0, 5);
     const todayFromPayouts = ledgerPayouts.reduce((sum, p) => sum + Number(p.amount_usd || 0), 0);
-    // Staking TODAY = credited USDT (principal × daily %), never RACE × live market price.
+    // Dashboard income sections: USD only (RACE price lives in the top metric card).
     const todayUsd = isStaking
         ? todayFromPayouts + Number(dailyClaims?.today_value_claim_usd || 0)
         : todayFromPayouts;
-    // Staking section: USD only (no ≈ RACE under totals / claim rows).
-    const raceLine = isStaking ? null : raceEquivLabel(row.amount_usd, racePriceUsd);
     const motionProps = animate
         ? { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.35, delay: index * 0.05 } }
         : {};
@@ -177,9 +174,6 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
                     >
                         {formatUsd(row.amount_usd)}
                     </p>
-                    {raceLine ? (
-                        <p className="mt-0.5 font-mono text-[11px] font-semibold text-sky-700">{raceLine}</p>
-                    ) : null}
                 </motion.div>
             </motion.div>
 
@@ -210,11 +204,6 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
                                         <span className="block font-mono text-sm font-bold text-emerald-600">
                                             +{formatUsd(p.amount_usd)}
                                         </span>
-                                        {!isStaking && raceEquivLabel(p.amount_usd, racePriceUsd) ? (
-                                            <span className="block font-mono text-[10px] font-semibold text-sky-700">
-                                                {raceEquivLabel(p.amount_usd, racePriceUsd)}
-                                            </span>
-                                        ) : null}
                                     </span>
                                 </li>
                             );
@@ -243,8 +232,7 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
 }
 
 export default function PlanIncomeSection({ planIncome = [], totalIncomeUsd = '0.00', incomeEntries = [], dailyClaims = null, virtualCompound = null, children = null, animate = true }) {
-    const { incomeHub, summary } = usePage().props;
-    const racePriceUsd = summary?.race_coin_price_usd ?? null;
+    const { incomeHub } = usePage().props;
     const rows = planIncome?.length ? planIncome : incomeHub?.programs ?? [];
 
     const payoutsForRow = (row) => {
@@ -270,7 +258,6 @@ export default function PlanIncomeSection({ planIncome = [], totalIncomeUsd = '0
                             payouts={payoutsForRow(row)}
                             index={i}
                             totalSections={rows.length}
-                            racePriceUsd={racePriceUsd}
                             dailyClaims={row.key === 'participation_rewards' ? dailyClaims : null}
                             virtualCompound={row.key === 'participation_rewards' ? virtualCompound : null}
                             animate={animate}

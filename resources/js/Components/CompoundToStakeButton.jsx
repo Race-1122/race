@@ -54,11 +54,10 @@ export default function CompoundToStakeButton({ availableUsd, lastStake = null, 
                 amount_usd: Number(chosen).toFixed(4),
             });
             const usdt = result.usdt;
-            const race = result.race;
             const stakeIndex = result.stake_index;
             const lockLabel = lastStake?.lock_label || `${result.lock_seconds || 0}s`;
             notifySuccess(
-                `Compounded ${formatUsdt(usdt)} (≈ ${race} RACE) into last stake #${stakeIndex} · ${lockLabel}. Nothing sent to your wallet.`,
+                `Compounded ${formatUsdt(usdt)} into last stake #${stakeIndex} · ${lockLabel}. Nothing sent to your wallet.`,
                 'Compound',
             );
             router.reload({ only: ['summary', 'virtual_compound'], preserveScroll: true });
