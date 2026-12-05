@@ -372,11 +372,13 @@ class VirtualIncomeWalletService
                 }
             }
 
-            $before = number_format((float) ($wallet->virtual_balance_usd ?? 0), 4, '.', '');
+            // Posted rows are the balance. The cached column can lag behind credits, which
+            // made compound fail while the screen still showed the income (e.g. $40).
+            $before = $this->sumBalance((int) $user->id);
             if ($direction === IncomeWalletTransaction::DIRECTION_DEBIT) {
                 if (bccomp($before, $amount, 4) < 0) {
                     throw ValidationException::withMessages([
-                        'amount' => __('Insufficient Virtual Income Wallet balance.'),
+                        'amount' => __('Insufficient income balance.'),
                     ]);
                 }
                 $after = bcsub($before, $amount, 4);

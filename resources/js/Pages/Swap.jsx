@@ -14,7 +14,6 @@ import {
 import {
     buyInternalViaController,
     fetchSwapAuthorization,
-    modeLabel,
     quoteInternalBuy,
     quoteInternalSell,
     readInternalReserves,
@@ -415,7 +414,7 @@ export default function Swap({
                         <p className="mt-1 font-mono text-2xl font-bold text-sky-700">
                             {formatTokenWei(usdtBal, 18, 2)} USDT
                         </p>
-                        <p className="mt-1 text-xs text-fintech-muted">BEP-20 · Internal vault</p>
+                        <p className="mt-1 text-xs text-fintech-muted">BEP-20</p>
                     </div>
                 </div>
 

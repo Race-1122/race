@@ -500,8 +500,8 @@ class WithdrawalService
                 ]);
 
                 try {
-                    $this->teamRewards->onWithdrawal($locked, $withdrawal);
-                    $this->creditCashOutAdminFee($withdrawal);
+                $this->teamRewards->onWithdrawal($locked, $withdrawal);
+                $this->creditCashOutAdminFee($withdrawal);
                 } catch (\Throwable $feeEx) {
                     // Authoritative / blockchain_only may block fee ledger rows; continue reserve.
                     report($feeEx);
@@ -529,29 +529,29 @@ class WithdrawalService
                 );
 
                 try {
-                    $this->ledger->record(
-                        $locked,
-                        LedgerEntry::TYPE_WALLET_WITHDRAWAL,
-                        '-'.$gross,
-                        'withdrawal',
-                        $withdrawal->id,
-                        [
-                            'fee_usd' => $teamReward,
-                            'team_reward_usd' => $teamReward,
-                            'admin_fee_usd' => $adminFee,
-                            'admin_fee_tx_hash' => $feeTxHash,
-                            'net_usd' => $net,
-                            'race_amount' => $raceAmount,
-                            'destination_address' => $destination,
-                            'income_bucket' => $incomeBucket,
-                            'fee_destination' => 'community_team_rewards',
-                            'admin_fee_destination' => 'admin_treasury',
-                            'admin_fee_settled_as' => 'on_chain_usdt',
+                $this->ledger->record(
+                    $locked,
+                    LedgerEntry::TYPE_WALLET_WITHDRAWAL,
+                    '-'.$gross,
+                    'withdrawal',
+                    $withdrawal->id,
+                    [
+                        'fee_usd' => $teamReward,
+                        'team_reward_usd' => $teamReward,
+                        'admin_fee_usd' => $adminFee,
+                        'admin_fee_tx_hash' => $feeTxHash,
+                        'net_usd' => $net,
+                        'race_amount' => $raceAmount,
+                        'destination_address' => $destination,
+                        'income_bucket' => $incomeBucket,
+                        'fee_destination' => 'community_team_rewards',
+                        'admin_fee_destination' => 'admin_treasury',
+                        'admin_fee_settled_as' => 'on_chain_usdt',
                             'settled_as' => 'race_coin_mint_pending',
-                            'approved_by_admin' => false,
+                        'approved_by_admin' => false,
                             'race_income_mint_settlement' => true,
-                        ],
-                    );
+                    ],
+                );
                 } catch (\Throwable $ledgerEx) {
                     // Authoritative / blockchain_only may block ledger row; debit already reserved.
                     report($ledgerEx);
@@ -779,11 +779,35 @@ class WithdrawalService
             }
 
             $gross = number_format((float) $w->amount_usd, 2, '.', '');
-            $balance = $this->wallets->virtualIncomeBalance($user);
-            if (bccomp($balance, $gross, 2) < 0) {
-                throw ValidationException::withMessages([
-                    'amount_usd' => __('Insufficient Virtual Income Wallet balance at approval time.'),
-                ]);
+            $reserved = IncomeWalletTransaction::query()
+                ->where('user_id', $user->id)
+                ->where('type', IncomeWalletTransaction::TYPE_WITHDRAWAL)
+                ->where('status', IncomeWalletTransaction::STATUS_POSTED)
+                ->where('direction', IncomeWalletTransaction::DIRECTION_DEBIT)
+                ->where(function ($q) use ($w) {
+                    $q->where('idempotency_key', 'withdrawal_request:'.$w->id)
+                        ->orWhere('idempotency_key', 'withdrawal_race_mint:'.$w->id);
+                })
+                ->exists();
+            if (! $reserved) {
+                $balance = $this->wallets->virtualIncomeBalance($user);
+                if (bccomp($balance, $gross, 2) < 0) {
+                    throw ValidationException::withMessages([
+                        'amount_usd' => __('Insufficient income balance at approval time.'),
+                    ]);
+                }
+                app(VirtualIncomeWalletService::class)->debit(
+                    $user,
+                    IncomeWalletTransaction::TYPE_WITHDRAWAL,
+                    $gross,
+                    'withdrawal:'.$w->id,
+                    'withdrawal_request:'.$w->id,
+                    [
+                        'withdrawal_id' => $w->id,
+                        'note' => 'Debited on admin approval (request had not reserved income)',
+                        'phase' => 'approve_debit',
+                    ],
+                );
             }
 
             $this->ensureFeesDistributed($w);

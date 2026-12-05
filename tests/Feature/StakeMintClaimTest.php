@@ -516,6 +516,67 @@ class StakeMintClaimTest extends TestCase
         $this->assertSame('wallet_race', $claim->meta['source_type'] ?? null);
     }
 
+    public function test_auto_claim_pays_second_row_when_stake_index_already_claimed_today(): void
+    {
+        $this->inWindow();
+        $user = $this->user();
+        $first = \App\Models\BlockchainEngineStake::query()->create([
+            'user_id' => $user->id,
+            'wallet_address' => self::WALLET,
+            'stake_index' => 0,
+            'principal_usdt' => '100',
+            'staked_race' => '200',
+            'stake_price_usdt' => '0.5',
+            'lock_seconds' => 180 * 86400,
+            'daily_rate_bps' => 50,
+            'started_at' => now()->getTimestamp() - 5 * 86400,
+            'unlock_at' => now()->getTimestamp() + 175 * 86400,
+            'source_type' => 'ico',
+            'withdrawn' => false,
+            'status' => 'active',
+            'tx_hash' => '0x'.str_repeat('1', 64),
+            'contract_address' => '0x'.str_repeat('2', 40),
+        ]);
+        \App\Models\BlockchainEngineStake::query()->create([
+            'user_id' => $user->id,
+            'wallet_address' => self::WALLET,
+            'stake_index' => 0,
+            'principal_usdt' => '200',
+            'staked_race' => '400',
+            'stake_price_usdt' => '0.5',
+            'lock_seconds' => 180 * 86400,
+            'daily_rate_bps' => 50,
+            'started_at' => now()->getTimestamp() - 4 * 86400,
+            'unlock_at' => now()->getTimestamp() + 176 * 86400,
+            'source_type' => 'wallet_race',
+            'withdrawn' => false,
+            'status' => 'active',
+            'tx_hash' => '0x'.str_repeat('3', 64),
+            'contract_address' => '0x'.str_repeat('4', 40),
+        ]);
+        StakeMintClaim::query()->create([
+            'user_id' => $user->id,
+            'stake_index' => 0,
+            'wallet_address' => self::WALLET,
+            'days' => 1,
+            'usdt_amount' => '0.50',
+            'race_amount' => '1',
+            'race_price_usdt' => '0.5',
+            'status' => StakeMintClaim::STATUS_COMPLETED,
+            'meta' => ['period' => now('Asia/Kolkata')->toDateString(), 'from_cron' => true],
+        ]);
+
+        $service = $this->service();
+        $service->stakes = [];
+        $out = $service->autoClaimUser($user);
+
+        $this->assertSame(1, $out['claims']);
+        $this->assertSame(0, bccomp($out['usdt'], '1.00', 4));
+        $extra = StakeMintClaim::query()->where('user_id', $user->id)->where('meta->stake_row_id', '>', 0)->first();
+        $this->assertNotNull($extra);
+        $this->assertNotSame((int) $first->id, (int) ($extra->meta['stake_row_id'] ?? 0));
+    }
+
     public function test_auto_claim_credits_onchain_stake_even_when_wallet_cooldown_is_open(): void
     {
         $this->inWindow();

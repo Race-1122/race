@@ -516,7 +516,7 @@ export default function Investment({
                     }
                 >
                     <>
-                        Stake from <strong className="text-white">$1</strong> — any amount (temporary).
+                        Stake from <strong className="text-white">$1</strong> — any amount.
                         {onChain ? ' Live market price.' : ''}
                     </>
                 </MemberPageHero>

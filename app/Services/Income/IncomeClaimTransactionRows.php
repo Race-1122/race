@@ -104,10 +104,14 @@ class IncomeClaimTransactionRows
             : bcadd((string) $row->amount, '0', 4);
 
         $detail = ! empty($meta['from_cron'])
-            ? 'Daily auto-claim → Virtual Income'
+            ? 'Daily staking reward'
             : 'Staking reward claim';
-        if ($stake > 0) {
+        if (array_key_exists('stake_index', $meta)) {
             $detail .= ' · Stake #'.$stake;
+        }
+        $source = (string) ($meta['source_type'] ?? '');
+        if ($source !== '') {
+            $detail .= ' · '.$source;
         }
 
         return [

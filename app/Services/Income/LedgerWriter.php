@@ -143,6 +143,7 @@ class LedgerWriter
             // Withdrawal fee ledger (paired with team reward split)
             LedgerEntry::TYPE_WITHDRAWAL_ADMIN_FEE,
             LedgerEntry::TYPE_WALLET_WITHDRAWAL,
+            LedgerEntry::TYPE_WALLET_DEPOSIT,
         ];
 
         return in_array($entryType, $allowed, true);

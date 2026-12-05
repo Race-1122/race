@@ -196,6 +196,19 @@ class VirtualIncomeWalletArchitectureTest extends TestCase
             ->value('virtual_balance_usd'), 4, '.', ''));
     }
 
+    public function test_debit_uses_posted_income_when_cached_column_is_zero(): void
+    {
+        $user = User::factory()->create();
+        $wallet = app(VirtualIncomeWalletService::class);
+        $wallet->credit($user, IncomeWalletTransaction::TYPE_INCOME_CLAIM, '40.0000', 'stake:1019', 'c1019');
+        \App\Models\UserWallet::query()->where('user_id', $user->id)->update(['virtual_balance_usd' => '0.0000']);
+
+        $debit = $wallet->debit($user, IncomeWalletTransaction::TYPE_COMPOUND, '40.0000', 'compound:1019', 'cmp1019');
+
+        $this->assertSame('0.0000', number_format((float) $debit->balance_after_usd, 4, '.', ''));
+        $this->assertSame('0.0000', $wallet->availableBalance($user->fresh()));
+    }
+
     public function test_income_history_preserves_source_type(): void
     {
         $user = User::factory()->create();

@@ -156,17 +156,28 @@ class StakeMintClaimService
     }
 
     /**
-     * Open stakes already indexed in DB (ICO / participation / wallet_race).
-     * Daily cron pays from these rows — contract address / RPC is not required.
+     * Every open indexed stake row. Same stake_index can exist twice (ICO + wallet_race);
+     * each row is its own daily payout.
      *
-     * @return list<int>
+     * @return list<array{stake_index: int, row_id: int}>
      */
-    protected function cronStakeIndexesFromDb(User $user): array
+    protected function cronStakeTargetsFromDb(User $user): array
     {
         if (! Schema::hasTable('blockchain_engine_stakes')) {
             return [];
         }
 
+        return $this->openStakeRows($user)
+            ->map(fn (BlockchainEngineStake $row) => [
+                'stake_index' => (int) $row->stake_index,
+                'row_id' => (int) $row->id,
+            ])
+            ->values()
+            ->all();
+    }
+
+    protected function openStakeRows(User $user)
+    {
         return BlockchainEngineStake::query()
             ->where('user_id', $user->id)
             ->where('withdrawn', false)
@@ -177,11 +188,8 @@ class StakeMintClaimService
             ->where('principal_usdt', '>', 0)
             ->where('daily_rate_bps', '>', 0)
             ->orderBy('stake_index')
-            ->pluck('stake_index')
-            ->map(fn ($i) => (int) $i)
-            ->unique()
-            ->values()
-            ->all();
+            ->orderBy('id')
+            ->get();
     }
 
     /**
@@ -189,16 +197,22 @@ class StakeMintClaimService
      *
      * @return array<string, mixed>|null
      */
-    protected function readIndexedStake(User $user, int $stakeIndex): ?array
+    protected function readIndexedStake(User $user, int $stakeIndex, int $rowId = 0): ?array
     {
         if (! Schema::hasTable('blockchain_engine_stakes')) {
             return null;
         }
 
-        $row = BlockchainEngineStake::query()
+        $query = BlockchainEngineStake::query()
             ->where('user_id', $user->id)
-            ->where('stake_index', $stakeIndex)
-            ->where('withdrawn', false)
+            ->where('withdrawn', false);
+        if ($rowId > 0) {
+            $query->where('id', $rowId);
+        } else {
+            $query->where('stake_index', $stakeIndex);
+        }
+
+        $row = $query
             ->where(function ($q) {
                 $q->whereNull('status')
                     ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
@@ -248,6 +262,7 @@ class StakeMintClaimService
             'withdrawn' => false,
             'source_type' => (string) ($row->source_type ?? ''),
             'from_indexed_db' => true,
+            'stake_row_id' => (int) $row->id,
         ];
     }
 
@@ -337,13 +352,12 @@ class StakeMintClaimService
         return true;
     }
 
-    protected function alreadyCronPaidToday(int $userId, int $stakeIndex): bool
+    protected function alreadyCronPaidToday(int $userId, int $stakeIndex, int $rowId = 0): bool
     {
         $today = $this->cronIncomeDate();
 
-        return StakeMintClaim::query()
+        $base = StakeMintClaim::query()
             ->where('user_id', $userId)
-            ->where('stake_index', $stakeIndex)
             ->where('status', StakeMintClaim::STATUS_COMPLETED)
             ->where(function ($q) use ($today) {
                 $q->where('meta->period', $today)
@@ -353,8 +367,42 @@ class StakeMintClaimService
                 $q->whereNull('meta->overlay_compound_daily')
                     ->orWhere('meta->overlay_compound_daily', false)
                     ->orWhere('meta->overlay_compound_daily', 0);
+            });
+
+        if ($rowId <= 0) {
+            return (clone $base)->where('stake_index', $stakeIndex)->exists();
+        }
+
+        if ((clone $base)->where('meta->stake_row_id', $rowId)->exists()) {
+            return true;
+        }
+
+        $legacyCoversIndex = (clone $base)
+            ->where('stake_index', $stakeIndex)
+            ->where(function ($q) {
+                $q->whereNull('meta->stake_row_id')
+                    ->orWhere('meta->stake_row_id', 0)
+                    ->orWhere('meta->stake_row_id', '');
             })
             ->exists();
+        if (! $legacyCoversIndex) {
+            return false;
+        }
+
+        $oldestId = (int) BlockchainEngineStake::query()
+            ->where('user_id', $userId)
+            ->where('stake_index', $stakeIndex)
+            ->where('withdrawn', false)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->where('principal_usdt', '>', 0)
+            ->where('daily_rate_bps', '>', 0)
+            ->orderBy('id')
+            ->value('id');
+
+        return $oldestId === $rowId;
     }
 
     /**
@@ -574,8 +622,9 @@ class StakeMintClaimService
                 }
             }
 
+            $rowId = (int) ($options['stake_row_id'] ?? 0);
             // Daily cron: prefer blockchain_engine_stakes (already invested). Chain is fallback only.
-            $stake = $fromCron ? $this->readIndexedStake($user, $stakeIndex) : null;
+            $stake = $fromCron ? $this->readIndexedStake($user, $stakeIndex, $rowId) : null;
             if ($stake === null) {
                 $stake = $this->readStake($wallet, $stakeIndex);
             }
@@ -599,7 +648,7 @@ class StakeMintClaimService
                 // days must not skip an active stake that has no claim today.
                 if ($days <= 0
                     && $this->cronStakePayable($stake, $now)
-                    && ! $this->alreadyCronPaidToday((int) $user->id, $stakeIndex)
+                    && ! $this->alreadyCronPaidToday((int) $user->id, $stakeIndex, (int) ($stake['stake_row_id'] ?? $rowId))
                 ) {
                     $days = 1;
                 }
@@ -680,6 +729,7 @@ class StakeMintClaimService
                         'from_cron' => $fromCron,
                         'from_indexed_db' => ! empty($stake['from_indexed_db']),
                         'source_type' => (string) ($stake['source_type'] ?? ''),
+                        'stake_row_id' => (int) ($stake['stake_row_id'] ?? 0),
                         'period' => $fromCron ? $this->cronIncomeDate() : null,
                         'schedule_anchor' => $fromCron ? '03:58' : null,
                         'price_source' => 'internal_swap_live',
@@ -698,6 +748,8 @@ class StakeMintClaimService
                     "stake_mint_claim:{$claim->id}",
                     [
                         'stake_index' => $stakeIndex,
+                        'stake_row_id' => (int) ($stake['stake_row_id'] ?? 0),
+                        'source_type' => (string) ($stake['source_type'] ?? ''),
                         'days' => $days,
                         'race_amount' => $reward['race'],
                         'race_price_usdt' => $reward['price'] ?? '0',
@@ -880,24 +932,29 @@ class StakeMintClaimService
             return $out;
         }
 
-        // Prefer DB-indexed stakes (who already invested). Fall back to chain only if none indexed.
-        $indexes = $this->cronStakeIndexesFromDb($user);
-        if ($indexes === []) {
+        // Prefer each DB stake row (duplicate stake_index still pays). Chain only if none indexed.
+        $targets = $this->cronStakeTargetsFromDb($user);
+        if ($targets === []) {
             $count = $this->readStakeCount($wallet);
             if ($count === null || $count <= 0) {
                 $out['skipped']++;
 
                 return $out;
             }
-            $indexes = range(0, $count - 1);
+            $targets = array_map(
+                fn (int $i) => ['stake_index' => $i, 'row_id' => 0],
+                range(0, $count - 1),
+            );
         }
 
-        foreach ($indexes as $i) {
+        foreach ($targets as $target) {
+            $i = (int) $target['stake_index'];
             try {
                 $claim = $this->claim($user, $i, [
                     'from_cron' => true,
                     'skip_onchain_gate' => true,
                     'force' => (bool) ($options['force'] ?? false),
+                    'stake_row_id' => (int) $target['row_id'],
                 ]);
                 $out['claims']++;
                 $out['usdt'] = bcadd($out['usdt'], number_format((float) $claim->usdt_amount, 4, '.', ''), 4);
