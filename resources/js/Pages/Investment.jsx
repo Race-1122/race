@@ -222,7 +222,7 @@ export default function Investment({
         engineConfig?.usdt_contract || blockchain?.contracts?.usdt || '';
     const [onChainBusy, setOnChainBusy] = useState(false);
     /** usdt = Engine.participate; wallet_race = RaceWalletRaceStake.stakeRace */
-    const [stakeSource, setStakeSource] = useState('usdt');
+    const [stakeSource, setStakeSource] = useState('wallet_race');
     const walletRaceStakeContract =
         engineConfig?.wallet_race_stake_contract ||
         blockchain?.contracts?.wallet_race_stake ||
@@ -677,34 +677,14 @@ export default function Investment({
                             />
                             <div className="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-950">
                                 Min {formatUsd(onChainParticipation.min_usdt ?? '1')} USDT · Live price{' '}
-                                {pancakePrice > 0 ? formatRacePriceUsd(pancakePrice) : '—'} / RACE · Choose USDT or
-                                wallet RACE below, then lock period.
+                                {pancakePrice > 0 ? formatRacePriceUsd(pancakePrice) : '—'} / RACE · Stake with wallet
+                                RACE, then lock period.
                             </div>
                             <div>
                                 <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-fintech-muted">
                                     Stake with
                                 </p>
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <label
-                                        className={`cursor-pointer rounded-xl border px-4 py-3 transition ${
-                                            stakeSource === 'usdt'
-                                                ? 'border-[#2563EB] bg-sky-50 ring-2 ring-[#2563EB]/20'
-                                                : 'border-slate-200 bg-white hover:border-slate-300'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="stake_source"
-                                            value="usdt"
-                                            className="sr-only"
-                                            checked={stakeSource === 'usdt'}
-                                            onChange={() => setStakeSource('usdt')}
-                                        />
-                                        <p className="text-sm font-bold text-fintech-ink">Wallet USDT</p>
-                                        <p className="mt-1 text-xs text-fintech-muted">
-                                            Swap USDT → RACE inside Engine, then stake
-                                        </p>
-                                    </label>
                                     <label
                                         className={`cursor-pointer rounded-xl border px-4 py-3 transition ${
                                             !walletRaceStakeContract
