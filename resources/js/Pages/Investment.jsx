@@ -680,39 +680,24 @@ export default function Investment({
                                 {pancakePrice > 0 ? formatRacePriceUsd(pancakePrice) : '—'} / RACE · Stake with wallet
                                 RACE, then lock period.
                             </div>
-                            <div>
-                                <p className="mb-3 text-[11px] font-bold uppercase tracking-wider text-fintech-muted">
-                                    Stake with
-                                </p>
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <label
-                                        className={`cursor-pointer rounded-xl border px-4 py-3 transition ${
-                                            !walletRaceStakeContract
-                                                ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-60'
-                                                : stakeSource === 'wallet_race'
-                                                  ? 'border-violet-500 bg-violet-50 ring-2 ring-violet-300/40'
-                                                  : 'border-slate-200 bg-white hover:border-slate-300'
-                                        }`}
-                                    >
-                                        <input
-                                            type="radio"
-                                            name="stake_source"
-                                            value="wallet_race"
-                                            className="sr-only"
-                                            disabled={!walletRaceStakeContract}
-                                            checked={stakeSource === 'wallet_race'}
-                                            onChange={() => {
-                                                if (walletRaceStakeContract) setStakeSource('wallet_race');
-                                            }}
-                                        />
-                                        <p className="text-sm font-bold text-fintech-ink">Wallet RACE</p>
-                                        <p className="mt-1 text-xs text-fintech-muted">
-                                            {walletRaceStakeContract
-                                                ? `Use BEP-20 RACE in your wallet · ${formatTokenWei(walletRaceBalance, 18, 4)} RACE`
-                                                : 'Contract not configured (RACE_WALLET_STAKE_CONTRACT)'}
+                            <div className="rounded-2xl border-2 border-violet-500 bg-gradient-to-br from-violet-600 via-violet-500 to-indigo-500 p-4 text-white shadow-lg shadow-violet-500/30">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div>
+                                        <p className="text-[11px] font-bold uppercase tracking-wider text-violet-100">
+                                            Stake with
                                         </p>
-                                    </label>
+                                        <p className="mt-1 text-lg font-bold">Wallet RACE</p>
+                                        <p className="mt-1 text-xs text-violet-100">BEP-20 RACE in your wallet</p>
+                                    </div>
+                                    <span className="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide">
+                                        Selected
+                                    </span>
                                 </div>
+                                <p className="mt-3 text-2xl font-bold tabular-nums">
+                                    {walletRaceStakeContract
+                                        ? `${formatTokenWei(walletRaceBalance, 18, 4)} RACE`
+                                        : 'Not configured'}
+                                </p>
                             </div>
                         </div>
                     ) : null}
