@@ -146,17 +146,19 @@ class LedgerController extends Controller
     /**
      * IST calendar day as [fromUtc, toUtc, istStart].
      *
+     * DB timestamps are UTC wall-clock; always convert claim-day bounds to UTC
+     * so Today works when APP_TIMEZONE is Asia/Kolkata (or any non-UTC zone).
+     *
      * @return array{0: Carbon, 1: Carbon, 2: Carbon}
      */
     private function dayRangeInClaimTz(string $ymd): array
     {
         $tz = $this->claimTimezone();
-        $appTz = (string) config('app.timezone', 'UTC');
         $istDay = Carbon::parse($ymd, $tz)->startOfDay();
 
         return [
-            $istDay->copy()->timezone($appTz),
-            $istDay->copy()->endOfDay()->timezone($appTz),
+            $istDay->copy()->utc(),
+            $istDay->copy()->endOfDay()->utc(),
             $istDay,
         ];
     }

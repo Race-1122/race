@@ -198,18 +198,20 @@ class DashboardController extends Controller
     }
 
     /**
-     * Inclusive IST calendar day, converted to app timezone for TIMESTAMP queries.
+     * Inclusive IST calendar day as UTC bounds for TIMESTAMP queries.
+     *
+     * created_at is stored UTC; converting only to APP_TIMEZONE breaks Today
+     * when APP_TIMEZONE is Asia/Kolkata (naive SQL compares wall clocks).
      *
      * @return array{0: Carbon, 1: Carbon}
      */
     private function todayWindowInClaimTz(): array
     {
         $tz = $this->claimTimezone();
-        $appTz = (string) config('app.timezone', 'UTC');
 
         return [
-            now($tz)->startOfDay()->timezone($appTz),
-            now($tz)->endOfDay()->timezone($appTz),
+            now($tz)->startOfDay()->utc(),
+            now($tz)->endOfDay()->utc(),
         ];
     }
 

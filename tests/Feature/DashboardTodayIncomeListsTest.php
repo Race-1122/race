@@ -16,9 +16,22 @@ class DashboardTodayIncomeListsTest extends TestCase
 {
     use RefreshDatabase;
 
+    private string $originalAppTimezone;
+
+    private string $originalPhpTimezone;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->originalAppTimezone = (string) config('app.timezone', 'UTC');
+        $this->originalPhpTimezone = date_default_timezone_get();
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        config(['app.timezone' => $this->originalAppTimezone]);
+        date_default_timezone_set($this->originalPhpTimezone);
         parent::tearDown();
     }
 
@@ -26,7 +39,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $writer = app(LedgerWriter::class);
 
         $today = $writer->record(
@@ -70,7 +83,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-25 12:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $this->postIncomeClaim($user, '27.5000');
         IncomeWalletTransaction::query()->create([
             'user_id' => $user->id,
@@ -124,7 +137,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $writer = app(LedgerWriter::class);
 
         $writer->record(
@@ -160,7 +173,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $writer = app(LedgerWriter::class);
 
         $todayRoi = $writer->record(
@@ -229,7 +242,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $today = $this->postCompound($user, '25.0000');
         $yesterday = $this->postCompound($user, '10.0000');
         $yesterday->forceFill([
@@ -257,7 +270,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $today = $this->postCompound($user, '25.0000');
         $yesterday = $this->postCompound($user, '10.0000');
         $yesterday->forceFill([
@@ -281,7 +294,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-22 09:00:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $writer = app(LedgerWriter::class);
 
         $oldLedger = $writer->record(
@@ -341,7 +354,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         Carbon::setTestNow(Carbon::parse('2026-11-25 14:26:00', 'Asia/Kolkata'));
 
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $claim = $this->postIncomeClaim($user, '20.4461');
         $claim->forceFill([
             'created_at' => Carbon::parse('2026-11-25 04:00:18', 'Asia/Kolkata')
@@ -363,9 +376,36 @@ class DashboardTodayIncomeListsTest extends TestCase
                 ->where('day_total_usd', '20.45'));
     }
 
+    public function test_staking_today_works_when_app_timezone_is_asia_kolkata(): void
+    {
+        config(['app.timezone' => 'Asia/Kolkata']);
+        date_default_timezone_set('Asia/Kolkata');
+        Carbon::setTestNow(Carbon::parse('2026-12-05 13:50:00', 'Asia/Kolkata'));
+
+        $user = User::factory()->create(['id_activated_at' => now()]);
+        $claim = $this->postIncomeClaim($user, '4.8537');
+        // Cron at 04:15 IST = previous UTC calendar date.
+        $claim->forceFill([
+            'created_at' => Carbon::parse('2026-12-05 04:15:06', 'Asia/Kolkata')->utc(),
+        ])->save();
+
+        $this->actingAs($user)
+            ->get(route('transactions', [
+                'income' => 'participation_rewards',
+                'date' => '2026-12-05',
+            ]))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Transactions')
+                ->where('filter_date_label', 'Today')
+                ->has('entries', 1)
+                ->where('entries.0.id', 'iwt-claim-'.$claim->id)
+                ->where('day_total_usd', '4.85'));
+    }
+
     public function test_dashboard_shows_completed_withdrawal_totals(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         Withdrawal::query()->create([
             'user_id' => $user->id,
             'amount_usd' => '14.56',
@@ -405,7 +445,7 @@ class DashboardTodayIncomeListsTest extends TestCase
 
     public function test_withdrawal_history_includes_usdt_deducted_and_race_received(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         Withdrawal::query()->create([
             'user_id' => $user->id,
             'amount_usd' => '14.56',
@@ -438,7 +478,7 @@ class DashboardTodayIncomeListsTest extends TestCase
 
     public function test_total_reward_uses_wallet_earned_not_extra_ledger(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $this->postIncomeClaim($user, '50.0000');
         IncomeWalletTransaction::query()->create([
             'user_id' => $user->id,
@@ -482,7 +522,7 @@ class DashboardTodayIncomeListsTest extends TestCase
 
     public function test_total_earnings_page_matches_wallet_total_reward(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->create(['id_activated_at' => now()]);
         $this->postIncomeClaim($user, '27.5000');
         IncomeWalletTransaction::query()->create([
             'user_id' => $user->id,
@@ -512,6 +552,7 @@ class DashboardTodayIncomeListsTest extends TestCase
     {
         $user = User::factory()->create([
             'wallet_address' => '0x'.str_repeat('ab', 20),
+            'id_activated_at' => now(),
         ]);
         \App\Models\BlockchainEngineStake::query()->create([
             'user_id' => $user->id,

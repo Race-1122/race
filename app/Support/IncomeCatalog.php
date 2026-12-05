@@ -142,11 +142,26 @@ class IncomeCatalog
         ];
     }
 
+    /** @var array<int, array> */
+    private static array $summarizeMemo = [];
+
+    /** @var array<int, string> */
+    private static array $totalIncomeMemo = [];
+
+    /** @var array<int, array> */
+    private static array $hubMemo = [];
+
+    public static function flushMemos(): void
+    {
+        self::$summarizeMemo = [];
+        self::$totalIncomeMemo = [];
+        self::$hubMemo = [];
+    }
+
     public static function summarizeForUser(int $userId): array
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$summarizeMemo[$userId])) {
+            return self::$summarizeMemo[$userId];
         }
 
         /** @var Collection<string, object{entry_type: string, total: string|float, cnt: int}> $totals */
@@ -202,7 +217,7 @@ class IncomeCatalog
             ];
         }
 
-        return $memo[$userId] = $summary;
+        return self::$summarizeMemo[$userId] = $summary;
     }
 
     /**
@@ -236,14 +251,13 @@ class IncomeCatalog
 
     public static function totalIncomeUsd(int $userId): string
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$totalIncomeMemo[$userId])) {
+            return self::$totalIncomeMemo[$userId];
         }
 
         $user = User::query()->find($userId);
         if (! $user) {
-            return $memo[$userId] = '0.00';
+            return self::$totalIncomeMemo[$userId] = '0.00';
         }
 
         // Same source as Dashboard "Total Reward Earned" (wallet credits, not ledger-only).
@@ -251,7 +265,7 @@ class IncomeCatalog
         $sum = (float) ($buckets['daily_claim_earned_usd'] ?? 0)
             + (float) ($buckets['other_earned_usd'] ?? 0);
 
-        return $memo[$userId] = number_format($sum, 2, '.', '');
+        return self::$totalIncomeMemo[$userId] = number_format($sum, 2, '.', '');
     }
 
     /**
@@ -267,9 +281,8 @@ class IncomeCatalog
      */
     public static function hubForUser(int $userId): array
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$hubMemo[$userId])) {
+            return self::$hubMemo[$userId];
         }
 
         $programs = self::summarizeForUser($userId);
@@ -291,7 +304,7 @@ class IncomeCatalog
             return $enriched;
         }, $programs);
 
-        return $memo[$userId] = [
+        return self::$hubMemo[$userId] = [
             'total_income_usd' => self::totalIncomeUsd($userId),
             'earned_count' => $earnedCount,
             'program_count' => count($programs),

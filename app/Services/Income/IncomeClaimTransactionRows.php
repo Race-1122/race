@@ -71,10 +71,15 @@ class IncomeClaimTransactionRows
 
     private function baseQuery(int $userId): Builder
     {
+        // Skip IWT rows already mirrored on ledger_entries (same claim written twice).
         return IncomeWalletTransaction::query()
             ->where('user_id', $userId)
             ->where('type', IncomeWalletTransaction::TYPE_INCOME_CLAIM)
-            ->where('status', IncomeWalletTransaction::STATUS_POSTED);
+            ->where('status', IncomeWalletTransaction::STATUS_POSTED)
+            ->where(function (Builder $q): void {
+                $q->whereNull('metadata->ledger_entry_id')
+                    ->orWhere('metadata->ledger_entry_id', '');
+            });
     }
 
     /**
