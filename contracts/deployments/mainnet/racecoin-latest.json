@@ -1,11 +1,10 @@
 {
   "network": "bsc",
   "chainId": 56,
-  "deployedAt": "2026-09-25T10:25:29.516Z",
-  "raceCoin": "0x093C8ebEdd1248f96E3dfbC4941059c3dbBb495C",
+  "deployedAt": "2026-12-03T09:58:20.187Z",
+  "raceCoin": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
   "maxSupply": "150000000",
   "initialMint": "1000000",
-  "icoAdminWallet": "0x568B11c83A104c81c70cde58cCdbF4aa9c97b225",
-  "raceMultiSig": "0x46aC99282929bb95B4362Aa06CbbAdecEC3D2e4B",
-  "note": "ICO/Engine still point at previous token until core rewired or redeployed."
+  "raceMultiSig": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "note": "V3 RaceCoinNext — production pointer. Older addresses superseded."
 }

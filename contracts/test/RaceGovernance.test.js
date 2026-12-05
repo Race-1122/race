@@ -56,7 +56,7 @@ describe('RaceGovernance (community 10–12 wallets)', function () {
             ethers.parseEther('100'),
         );
 
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const raceCoin = await RaceCoin.deploy(
             members[0].address,
             members[0].address,
@@ -275,7 +275,7 @@ describe('RaceGovernance (community 10–12 wallets)', function () {
         ).to.be.revertedWithCustomError(raceCoin, 'OwnableUnauthorizedAccount');
 
         await expect(vault.connect(members[0]).pay(members[0].address, 1n)).to.be.revertedWith(
-            'RaceRewardVault: not engine',
+            'RaceRewardVault: not payer',
         );
         expect(await vault.engine()).to.equal(await engine.getAddress());
     });

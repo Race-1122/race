@@ -6,6 +6,7 @@ use App\Models\RaceCoinSwap;
 use App\Models\User;
 use App\Models\UserFundTransaction;
 use App\Models\UserWallet;
+use App\Services\Blockchain\RaceInternalSwapPriceService;
 use App\Services\Blockchain\RacePancakePriceService;
 use App\Services\Ledger\UserFundTransactionRecorder;
 use App\Support\RewardPlan;
@@ -14,17 +15,61 @@ use Illuminate\Support\Facades\DB;
 class RaceCoinService
 {
     /**
-     * Display + Internal Swap quote: live Pancake RACE/USDT when available.
-     * Falls back to ICO phase price only if RPC/pool fails.
+     * Soft display quote: InternalSwap → Pancake → ICO phase.
+     * Prefer liveSwapPriceUsd() / requireWithdrawLivePriceUsd() for income RACE conversion.
      */
     public function priceUsd(): float
     {
-        $live = app(RacePancakePriceService::class)->priceUsd();
-        if ($live !== null && $live > 0) {
-            return $live;
+        $swap = app(RaceInternalSwapPriceService::class)->priceUsd();
+        if ($swap !== null && $swap > 0) {
+            return $swap;
+        }
+
+        $pancake = app(RacePancakePriceService::class)->priceUsd();
+        if ($pancake !== null && $pancake > 0) {
+            return $pancake;
         }
 
         return $this->icoPhasePriceUsd();
+    }
+
+    /**
+     * Withdraw mint: InternalSwap live only (no Pancake / ICO / stake-time price).
+     *
+     * @throws \RuntimeException
+     */
+    public function requireWithdrawLivePriceUsd(int $maxAttempts = 10): float
+    {
+        return app(RaceInternalSwapPriceService::class)->requireLivePriceUsd($maxAttempts);
+    }
+
+    /**
+     * Income / daily-claim / compound RACE show+credit: today's InternalSwap price.
+     * Stake-time Engine reward_price / ICO buy price are historical only — never reuse here.
+     *
+     * @throws \RuntimeException when InternalSwap cannot be read
+     */
+    public function liveSwapPriceUsd(int $maxAttempts = 5): float
+    {
+        try {
+            return $this->requireWithdrawLivePriceUsd($maxAttempts);
+        } catch (\Throwable $e) {
+            $soft = app(RaceInternalSwapPriceService::class)->priceUsd();
+            if ($soft !== null && $soft > 0) {
+                return $soft;
+            }
+
+            throw new \RuntimeException(
+                'Live InternalSwap price unavailable for income RACE conversion.',
+                0,
+                $e instanceof \Throwable ? $e : null,
+            );
+        }
+    }
+
+    public function liveSwapPriceUsdtString(int $decimals = 18): string
+    {
+        return number_format($this->liveSwapPriceUsd(), $decimals, '.', '');
     }
 
     public function icoPhasePriceUsd(): float
@@ -40,9 +85,22 @@ class RaceCoinService
         return number_format($this->priceUsd(), $decimals, '.', '');
     }
 
+    public function formattedLiveSwapPriceUsd(int $decimals = 4): string
+    {
+        return number_format($this->liveSwapPriceUsd(), $decimals, '.', '');
+    }
+
     public function coinsForUsdt(float $usdtAmount): string
     {
-        $price = $this->priceUsd();
+        try {
+            return $this->coinsForUsdtAtPrice($usdtAmount, $this->liveSwapPriceUsd());
+        } catch (\Throwable) {
+            return $this->coinsForUsdtAtPrice($usdtAmount, $this->priceUsd());
+        }
+    }
+
+    public function coinsForUsdtAtPrice(float $usdtAmount, float $price): string
+    {
         if ($price <= 0) {
             return '0.0000';
         }

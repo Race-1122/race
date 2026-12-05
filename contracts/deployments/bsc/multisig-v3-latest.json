@@ -1,0 +1,21 @@
+{
+  "network": "bsc",
+  "chainId": 56,
+  "deployedAt": "2026-12-03T07:15:32.535Z",
+  "deployer": "0x4b6E78fe59dfFbC08a2b91048D2532eCFeF74aF6",
+  "RaceMultiSigV3": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "deployTx": "0xbd1f40c9f66de19215c17c682ff2299b9f59dcf1ba35b082e4a26bcf5df0cbbd",
+  "deployBlock": 137148248,
+  "gasUsed": "2275289",
+  "REQUIRED": "3",
+  "TIMELOCK": "0",
+  "signers": [
+    "0xCc2B87f8E8AABc295e1119E186c3021bA6F32339",
+    "0x8B2Ac41931d4869E7a53144BaF5C1fa052E8Df24",
+    "0xDE64cA155dEb48B459360FB8E3c4e7167Bfeb150",
+    "0xE9db9ea0fC494fB1Fc743DAfD5a0a436cA19EECA",
+    "0x71DDFC006c21756DF7b07fB4357f6F6B33CE11f9"
+  ],
+  "bscscan": "https://bscscan.com/address/0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "note": "Multisig only. Token/Controller/InternalSwap/Vault NOT deployed in this tx."
+}

@@ -7,7 +7,7 @@ const { ethers } = require('hardhat');
 describe('Security: RaceCoin mint paths', function () {
     it('rejects unauthorized mint', async function () {
         const [owner, attacker] = await ethers.getSigners();
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,
@@ -22,7 +22,7 @@ describe('Security: RaceCoin mint paths', function () {
 
     it('minter cannot exceed MAX_SUPPLY', async function () {
         const [owner] = await ethers.getSigners();
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,
@@ -38,7 +38,7 @@ describe('Security: RaceCoin mint paths', function () {
 
     it('expense mint is owner-only and capped at 30M', async function () {
         const [owner, attacker, dest] = await ethers.getSigners();
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,
@@ -70,7 +70,7 @@ describe('Security: RaceCoin mint paths', function () {
 
     it('incomeMint only for the six kinds and only minter or owner', async function () {
         const [owner, attacker, dest] = await ethers.getSigners();
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,
@@ -100,7 +100,7 @@ describe('Security: RaceCoin mint paths', function () {
 
     it('vault pay rejects non-engine caller', async function () {
         const [owner, attacker] = await ethers.getSigners();
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,
@@ -112,7 +112,7 @@ describe('Security: RaceCoin mint paths', function () {
         const vault = await RaceRewardVault.deploy(owner.address, await race.getAddress());
         await race.setMinter(await vault.getAddress(), true);
         await expect(vault.connect(attacker).pay(attacker.address, 1n)).to.be.revertedWith(
-            'RaceRewardVault: not engine',
+            'RaceRewardVault: not payer',
         );
     });
 });

@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ENV_PATH = path.join(__dirname, '..', '..', '.env');
+const TESTNET_ENV_PATH = path.join(__dirname, '..', '..', '.env.testnet');
 const LARAVEL_ENV_PATH = path.join(__dirname, '..', '..', '..', '.env');
 
 function parseEnvFile(filePath) {
@@ -141,9 +142,43 @@ function loadContractsEnv() {
     }
 }
 
+/**
+ * Load ONLY contracts/.env.testnet into process.env for BSC Testnet deploy.
+ * Does not read contracts/.env or Laravel .env. Refuses if file missing.
+ * Clears CONFIRM_MAINNET_DEPLOYMENT if somehow present in the shell.
+ */
+function loadTestnetEnvOnly() {
+    if (!fs.existsSync(TESTNET_ENV_PATH)) {
+        throw new Error(
+            'STOP: contracts/.env.testnet missing. Copy .env.testnet.example → .env.testnet and fill TESTNET-only secrets.',
+        );
+    }
+    const parsed = parseEnvFile(TESTNET_ENV_PATH);
+    // Force-apply testnet file values (override shell pollution from production).
+    for (const [k, v] of Object.entries(parsed)) {
+        process.env[k] = v;
+    }
+    delete process.env.CONFIRM_MAINNET_DEPLOYMENT;
+    if (String(process.env.DEPLOY_ENV || '').toLowerCase() === 'mainnet') {
+        throw new Error('STOP: .env.testnet must not set DEPLOY_ENV=mainnet');
+    }
+    if (String(process.env.EXPECTED_CHAIN_ID || '') === '56') {
+        throw new Error('STOP: .env.testnet must not set EXPECTED_CHAIN_ID=56');
+    }
+    process.env.DEPLOY_ENV = 'testnet';
+    process.env.EXPECTED_CHAIN_ID = '97';
+    if (!process.env.BSC_TESTNET_RPC && process.env.BSC_TESTNET_RPC_URL) {
+        process.env.BSC_TESTNET_RPC = process.env.BSC_TESTNET_RPC_URL;
+    }
+    return TESTNET_ENV_PATH;
+}
+
 module.exports = {
     ENV_PATH,
+    TESTNET_ENV_PATH,
+    parseEnvFile,
     loadContractsEnv,
+    loadTestnetEnvOnly,
     envFirst,
     resolveMultisigSignersRaw,
     resolveGovernanceMembersRaw,

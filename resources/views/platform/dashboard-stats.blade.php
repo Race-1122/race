@@ -1,19 +1,40 @@
 @php
+    $deposits = $dashboard['deposits'] ?? [];
+    $withdrawals = $dashboard['withdrawals'] ?? [];
+    $liquidity = $dashboard['liquidity'] ?? [];
+    $livePrice = $dashboard['live_price'] ?? [];
+    $priceLabel = ! empty($livePrice['price_usd'])
+        ? '$'.number_format((float) $livePrice['price_usd'], 6, '.', ',')
+        : '—';
+
+    $cashFlow = [
+        [
+            'label' => __('Today deposit'),
+            'value' => '$'.($deposits['today_amount'] ?? '0.00'),
+            'sub' => number_format($deposits['today_count'] ?? 0).' '.__('txns'),
+            'tone' => 'in',
+        ],
+        [
+            'label' => __('Today withdraw'),
+            'value' => '$'.($withdrawals['today_amount'] ?? '0.00'),
+            'sub' => number_format($withdrawals['today_count'] ?? 0).' '.__('txns'),
+            'tone' => 'out',
+        ],
+        [
+            'label' => __('Total deposit'),
+            'value' => '$'.($deposits['total_amount'] ?? '0.00'),
+            'sub' => number_format($deposits['total_count'] ?? 0).' '.__('txns'),
+            'tone' => 'in',
+        ],
+        [
+            'label' => __('Total withdraw'),
+            'value' => '$'.($withdrawals['total_amount'] ?? '0.00'),
+            'sub' => number_format($withdrawals['total_count'] ?? 0).' '.__('txns'),
+            'tone' => 'out',
+        ],
+    ];
+
     $cards = [
-        'deposits' => [
-            'label' => __('Deposits'),
-            'icon' => 'bs.box-arrow-in-down',
-            'tone' => 'success',
-            'route' => 'platform.data.ledger-entries',
-            'hint' => __('Wallet credits'),
-        ],
-        'withdrawals' => [
-            'label' => __('Withdrawals'),
-            'icon' => 'bs.box-arrow-up-right',
-            'tone' => 'danger',
-            'route' => 'platform.data.withdrawals',
-            'hint' => __('Member payouts'),
-        ],
         'users' => [
             'label' => __('Users'),
             'icon' => 'bs.people',
@@ -61,11 +82,16 @@
                 <p class="rx-dash-hero__eyebrow">{{ config('app.name') }} · {{ __('Admin') }}</p>
                 <h2 class="rx-dash-hero__title">{{ __('Platform overview') }}</h2>
                 <p class="rx-dash-hero__meta">
-                    {{ __('Today') }} & {{ __('Total') }} · {{ now()->format('l, M j, Y') }}
+                    {{ __('Cash flow · Swap liquidity · Live price') }} · {{ now()->format('l, M j, Y') }}
                 </p>
             </div>
         </div>
         <div class="rx-dash-hero__chips">
+            <span class="rx-dash-chip rx-dash-chip--price" title="{{ __('InternalSwap live price') }}">
+                <span class="rx-dash-chip__label">{{ __('RACE price') }}</span>
+                <strong>{{ $priceLabel }}</strong>
+                <span class="rx-dash-chip__unit">USDT</span>
+            </span>
             <span class="rx-dash-chip rx-dash-chip--live">
                 <span class="rx-dash-chip__dot"></span>{{ __('Live data') }}
             </span>
@@ -73,9 +99,84 @@
         </div>
     </header>
 
+    {{-- Cash flow: today / total deposit & withdraw --}}
     <div class="rx-dash-section">
         <div class="rx-dash-section__head">
-            <h3 class="rx-dash-section__title">{{ __('Key metrics') }}</h3>
+            <h3 class="rx-dash-section__title">{{ __('Cash flow') }}</h3>
+            <p class="rx-dash-section__desc">{{ __('Today and lifetime wallet deposits / member withdrawals (USD).') }}</p>
+        </div>
+        <div class="rx-dash-cash">
+            @foreach ($cashFlow as $item)
+                <article class="rx-dash-cash__card rx-dash-cash__card--{{ $item['tone'] }}">
+                    <p class="rx-dash-cash__label">{{ $item['label'] }}</p>
+                    <p class="rx-dash-cash__value">{{ $item['value'] }}</p>
+                    <p class="rx-dash-cash__sub">{{ $item['sub'] }}</p>
+                </article>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Internal Swap / ICO-side liquidity pool --}}
+    <div class="rx-dash-section">
+        <div class="rx-dash-section__head">
+            <h3 class="rx-dash-section__title">{{ __('Swap liquidity pool') }}</h3>
+            <p class="rx-dash-section__desc">
+                {{ __('InternalSwap vault — RACE & USDT reserves used for member BUY/SELL (ICO-era liquidity).') }}
+            </p>
+        </div>
+
+        <div class="rx-dash-liq">
+            <div class="rx-dash-liq__main">
+                <div class="rx-dash-liq__cell">
+                    <span class="rx-dash-liq__kicker">{{ __('RACE in pool') }}</span>
+                    <span class="rx-dash-liq__num">{{ $liquidity['reserve_race'] ?? '—' }}</span>
+                    <span class="rx-dash-liq__unit">RACE</span>
+                </div>
+                <div class="rx-dash-liq__divider" aria-hidden="true"></div>
+                <div class="rx-dash-liq__cell">
+                    <span class="rx-dash-liq__kicker">{{ __('USDT in pool') }}</span>
+                    <span class="rx-dash-liq__num">{{ $liquidity['reserve_usdt'] ?? '—' }}</span>
+                    <span class="rx-dash-liq__unit">USDT</span>
+                </div>
+                <div class="rx-dash-liq__divider" aria-hidden="true"></div>
+                <div class="rx-dash-liq__cell">
+                    <span class="rx-dash-liq__kicker">{{ __('Live price') }}</span>
+                    <span class="rx-dash-liq__num rx-dash-liq__num--price">{{ $priceLabel }}</span>
+                    <span class="rx-dash-liq__unit">USDT / 1 RACE</span>
+                </div>
+                <div class="rx-dash-liq__divider" aria-hidden="true"></div>
+                <div class="rx-dash-liq__cell">
+                    <span class="rx-dash-liq__kicker">{{ __('Est. TVL') }}</span>
+                    <span class="rx-dash-liq__num">{{ isset($liquidity['tvl_usdt']) ? '$'.$liquidity['tvl_usdt'] : '—' }}</span>
+                    <span class="rx-dash-liq__unit">USDT</span>
+                </div>
+            </div>
+            <div class="rx-dash-liq__foot">
+                @if (! empty($liquidity['ok']))
+                    <span class="rx-dash-liq__status rx-dash-liq__status--ok">{{ __('On-chain synced') }}</span>
+                @else
+                    <span class="rx-dash-liq__status rx-dash-liq__status--warn">
+                        {{ $liquidity['error'] ?? __('Liquidity data unavailable') }}
+                    </span>
+                @endif
+                @if (! empty($liquidity['internal_swap']))
+                    <code class="rx-dash-liq__addr" title="{{ $liquidity['internal_swap'] }}">
+                        {{ Str::limit($liquidity['internal_swap'], 14, '…'.substr($liquidity['internal_swap'], -6)) }}
+                    </code>
+                @endif
+                @if (Route::has('platform.data.add-liquidity'))
+                    <a href="{{ route('platform.data.add-liquidity') }}" class="rx-dash-liq__link">
+                        {{ __('Manage liquidity') }}
+                        <x-orchid-icon path="bs.arrow-right" class="rx-dash-card__link-icon"/>
+                    </a>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    <div class="rx-dash-section">
+        <div class="rx-dash-section__head">
+            <h3 class="rx-dash-section__title">{{ __('Other metrics') }}</h3>
             <p class="rx-dash-section__desc">{{ __('Amounts in USD unless noted. Demo ledger rows excluded.') }}</p>
         </div>
 

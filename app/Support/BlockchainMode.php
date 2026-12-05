@@ -50,9 +50,36 @@ class BlockchainMode
 
     public static function assertReadOnlyRewards(): void
     {
-        if (self::blockchainOnly()) {
+        if (! self::blockchainOnly()) {
+            return;
+        }
+
+        // Community Rewards Program (referral / leadership / team / ROI share / EMI)
+        // still settles in Laravel; Engine mint covers on-chain stake ROI only.
+        if (config('income.community_payouts_in_blockchain_only', true)
+            || config('income.auto_claim.enabled', true)) {
+            return;
+        }
+
+        throw new \RuntimeException(
+            'Laravel reward calculation is disabled. Blockchain is the only rewards engine.',
+        );
+    }
+
+    /**
+     * New package / participation rows from Laravel (POST /investments, InvestmentRecorder).
+     * Live default: forbidden — stake create is on-chain only; compound stays off-chain.
+     */
+    public static function allowInternalStakeCreate(): bool
+    {
+        return (bool) config('income.allow_internal_stake', false);
+    }
+
+    public static function assertInternalStakeCreateAllowed(): void
+    {
+        if (! self::allowInternalStakeCreate()) {
             throw new \RuntimeException(
-                'Laravel reward calculation is disabled. Blockchain is the only rewards engine.',
+                'Internal stake create is disabled. Open stakes on-chain only; use off-chain compound for virtual income.',
             );
         }
     }

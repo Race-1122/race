@@ -35,6 +35,24 @@ class WithdrawalListLayout extends AdminVipTable
                 ->render(fn (Withdrawal $r) => AdminTable::money($r->adminFeeUsd())),
             TD::make('net_usd', __('Net'))->align(TD::ALIGN_RIGHT)
                 ->render(fn (Withdrawal $r) => AdminTable::money($r->net_usd)),
+            TD::make('race_amount', __('RACE'))->align(TD::ALIGN_RIGHT)
+                ->render(fn (Withdrawal $r) => $r->race_amount !== null
+                    ? AdminTable::text(number_format((float) $r->race_amount, 4, '.', ',').' RACE')
+                    : AdminTable::text(null)),
+            TD::make('race_tx_hash', __('RACE tx'))
+                ->render(function (Withdrawal $r) {
+                    $hash = trim((string) ($r->race_tx_hash ?? ''));
+                    if ($hash === '') {
+                        return AdminTable::text(null);
+                    }
+                    $short = strlen($hash) > 14
+                        ? substr($hash, 0, 10).'…'.substr($hash, -6)
+                        : $hash;
+                    $url = 'https://bscscan.com/tx/'.$hash;
+
+                    return '<a class="rx-admin-code" href="'.e($url).'" target="_blank" rel="noreferrer" title="'.e($hash).'">'
+                        .e($short).'</a>';
+                }),
             TD::make('status', __('Status'))->sort()
                 ->render(fn (Withdrawal $r) => AdminTable::badge(
                     Withdrawal::statusLabels()[$r->status] ?? $r->status,

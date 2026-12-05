@@ -1,0 +1,810 @@
+{
+  "chainId": 97,
+  "checkedAt": "2026-12-03T04:14:09.704Z",
+  "blockTimestamp": 1796271219,
+  "blockIso": "2026-12-03T04:13:39.000Z",
+  "multisig": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+  "TIMELOCK": 172800,
+  "REQUIRED": 3,
+  "SIGNER_COUNT": 5,
+  "operationCount": 22,
+  "allExecutable": false,
+  "anyPending": true,
+  "maxEta": 1796443928,
+  "maxEtaIso": "2026-12-05T04:12:08.000Z",
+  "secsUntilMaxEta": 172709,
+  "ops": [
+    {
+      "id": 0,
+      "label": "setQuoteToken",
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443273,
+      "etaIso": "2026-12-05T04:01:13.000Z",
+      "secsLeft": 172054,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0x86e7062dd9cd7e8019489aaa4a89a941e562ff01f516a450b55b4e9f09ee64f9"
+    },
+    {
+      "id": 1,
+      "label": "setFeeExempt_controller",
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443285,
+      "etaIso": "2026-12-05T04:01:25.000Z",
+      "secsLeft": 172066,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0xba54aeb0c622c5c354b60c9fdc4d86c5673de7d9d2beb6fe2b5abbe10091b680"
+    },
+    {
+      "id": 2,
+      "label": "setFeeExempt_internal",
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443298,
+      "etaIso": "2026-12-05T04:01:38.000Z",
+      "secsLeft": 172079,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0x3a9c3c10a776b56a73d26c311f94a369bfa9bd2191099c330142ac3efefb82ff"
+    },
+    {
+      "id": 3,
+      "label": "setTradeGateway",
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443310,
+      "etaIso": "2026-12-05T04:01:50.000Z",
+      "secsLeft": 172091,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0xafc3341ec600da88698821953a81bb79a0e68ddb71bde6c57cae546cc7eee28f"
+    },
+    {
+      "id": 4,
+      "label": "setTradingController",
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443323,
+      "etaIso": "2026-12-05T04:02:03.000Z",
+      "secsLeft": 172104,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0x5ae0a45772b443a152583d53ed27d2c0ca070e4719791c8fb53f8250ba102921"
+    },
+    {
+      "id": 5,
+      "label": "setExecutor",
+      "kind": 1,
+      "target": "0xeb6598e89F824cFF7fd71cf8F0F6A41bbf231f38",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443333,
+      "etaIso": "2026-12-05T04:02:13.000Z",
+      "secsLeft": 172114,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0xb29435f785c1c26acb6eca364da83ccf4d4dd98037d2da37c96dc3a1de75b739"
+    },
+    {
+      "id": 6,
+      "label": "setFeeRecipient_internal",
+      "kind": 1,
+      "target": "0xeb6598e89F824cFF7fd71cf8F0F6A41bbf231f38",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443346,
+      "etaIso": "2026-12-05T04:02:26.000Z",
+      "secsLeft": 172127,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": "0x4a6a4b4ab6bbc0652588a9d80a77de93958fca8c691b51147f0120b3e2379cf5"
+    },
+    {
+      "id": 7,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443698,
+      "etaIso": "2026-12-05T04:08:18.000Z",
+      "secsLeft": 172479,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 8,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443710,
+      "etaIso": "2026-12-05T04:08:30.000Z",
+      "secsLeft": 172491,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 9,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443722,
+      "etaIso": "2026-12-05T04:08:42.000Z",
+      "secsLeft": 172503,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 10,
+      "label": null,
+      "kind": 1,
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443735,
+      "etaIso": "2026-12-05T04:08:55.000Z",
+      "secsLeft": 172516,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 11,
+      "label": null,
+      "kind": 1,
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443749,
+      "etaIso": "2026-12-05T04:09:09.000Z",
+      "secsLeft": 172530,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 12,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443765,
+      "etaIso": "2026-12-05T04:09:25.000Z",
+      "secsLeft": 172546,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 13,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443780,
+      "etaIso": "2026-12-05T04:09:40.000Z",
+      "secsLeft": 172561,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 14,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443794,
+      "etaIso": "2026-12-05T04:09:54.000Z",
+      "secsLeft": 172575,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 15,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443808,
+      "etaIso": "2026-12-05T04:10:08.000Z",
+      "secsLeft": 172589,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 16,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443822,
+      "etaIso": "2026-12-05T04:10:22.000Z",
+      "secsLeft": 172603,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 17,
+      "label": null,
+      "kind": 1,
+      "target": "0x39F1DDf9d1d3c390E3398CbDa98E3e32Ab1dDE13",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443835,
+      "etaIso": "2026-12-05T04:10:35.000Z",
+      "secsLeft": 172616,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 18,
+      "label": null,
+      "kind": 1,
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443845,
+      "etaIso": "2026-12-05T04:10:45.000Z",
+      "secsLeft": 172626,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 19,
+      "label": null,
+      "kind": 1,
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443857,
+      "etaIso": "2026-12-05T04:10:57.000Z",
+      "secsLeft": 172638,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 20,
+      "label": null,
+      "kind": 1,
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443869,
+      "etaIso": "2026-12-05T04:11:09.000Z",
+      "secsLeft": 172650,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    },
+    {
+      "id": 21,
+      "label": null,
+      "kind": 1,
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "executed": false,
+      "confirmations": 3,
+      "required": 3,
+      "eta": 1796443928,
+      "etaIso": "2026-12-05T04:12:08.000Z",
+      "secsLeft": 172709,
+      "executable": false,
+      "approvals": [
+        {
+          "signer": "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+          "approved": true
+        },
+        {
+          "signer": "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+          "approved": true
+        },
+        {
+          "signer": "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+          "approved": true
+        },
+        {
+          "signer": "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+          "approved": false
+        },
+        {
+          "signer": "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6",
+          "approved": false
+        }
+      ],
+      "submitTx": null
+    }
+  ]
+}

@@ -61,9 +61,12 @@ describe('Security: maturity / EMI replay', function () {
 
     it('rejects other user matureStake on victim index', async function () {
         const { user, engine } = await deploy();
-        const [, other] = await ethers.getSigners();
+        const other = (await ethers.getSigners())[2];
+        expect(other.address).to.not.equal(user.address);
         await engine.connect(user).participate(USDT_100, LOCK_180);
         await time.increase(LOCK_180 + 1n);
         await expect(engine.connect(other).matureStake(0)).to.be.reverted;
+        const stake = await engine.stakeAt(user.address, 0);
+        expect(stake.withdrawn).to.equal(false);
     });
 });

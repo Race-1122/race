@@ -79,4 +79,20 @@ contract MockPancakeRouter is IPancakeRouter02 {
         IERC20(path[0]).safeTransferFrom(msg.sender, address(this), amountIn);
         IERC20(path[1]).safeTransfer(to, amounts[1]);
     }
+
+    function swapExactTokensForTokens(
+        uint256 amountIn,
+        uint256 amountOutMin,
+        address[] calldata path,
+        address to,
+        uint256 deadline
+    ) external returns (uint256[] memory amounts) {
+        require(path.length == 2, "MockRouter: path");
+        amounts = this.getAmountsOut(amountIn, path);
+        require(amounts[1] >= amountOutMin, "MockRouter: slippage");
+        IERC20(path[0]).safeTransferFrom(msg.sender, address(this), amountIn);
+        IERC20(path[1]).safeTransfer(to, amounts[1]);
+        // silence unused deadline in mock
+        deadline;
+    }
 }
