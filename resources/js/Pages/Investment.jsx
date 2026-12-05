@@ -159,11 +159,11 @@ function StakeReleaseStatus({ row }) {
             <span>Active</span>
             <p className="mt-0.5 text-[10px] font-semibold normal-case leading-snug text-sky-800">
                 {progress.left === 0
-                    ? 'Aaj aapki staking release hogi'
-                    : `${progress.left} din baad aapki staking release hogi`}
+                    ? 'Your staking releases today'
+                    : `Your staking releases in ${progress.left} day${progress.left === 1 ? '' : 's'}`}
             </p>
             <p className="text-[10px] font-medium normal-case text-fintech-muted">
-                {progress.passed} din ho gaye · {progress.left} din bache
+                {progress.passed} days passed · {progress.left} days left
             </p>
         </div>
     );
