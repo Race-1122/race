@@ -55,6 +55,11 @@ class StakeMintClaimService
         return CommunityEngineRpcReader::fromWalletRaceConfig();
     }
 
+    protected function walletRaceLegacyReader(): ?CommunityEngineRpcReader
+    {
+        return CommunityEngineRpcReader::fromWalletRaceLegacyConfig();
+    }
+
     /**
      * @return array<string, mixed>|null
      */
@@ -72,8 +77,16 @@ class StakeMintClaimService
     }
 
     /**
-     * Engine first (ICO / participation). WalletRace-only members have no Engine row —
-     * withdraw reconcile used to throw "Could not verify your stake claims on-chain".
+     * @return array<string, mixed>|null
+     */
+    protected function readWalletRaceLegacyStake(string $wallet, int $index): ?array
+    {
+        return $this->walletRaceLegacyReader()?->readStakeAt($wallet, $index);
+    }
+
+    /**
+     * Engine first (ICO / participation). Then new-token WRS, then legacy WRS
+     * (pre–0xd1ae stakes like RC1179 on 0xbcb767…).
      *
      * @return array<string, mixed>|null
      */
@@ -89,7 +102,12 @@ class StakeMintClaimService
             return $walletRace;
         }
 
-        return $engine ?? $walletRace;
+        $legacy = $this->readWalletRaceLegacyStake($wallet, $index);
+        if ($this->isOnChainLiveStake($legacy)) {
+            return $legacy;
+        }
+
+        return $engine ?? $walletRace ?? $legacy;
     }
 
     /**
@@ -117,19 +135,24 @@ class StakeMintClaimService
         return $this->walletRaceReader()?->readStakeCount($wallet);
     }
 
+    protected function readWalletRaceLegacyStakeCount(string $wallet): ?int
+    {
+        return $this->walletRaceLegacyReader()?->readStakeCount($wallet);
+    }
+
     /**
-     * Engine count first; WalletRace-only wallets (the unpaid six) have Engine 0.
-     * Using max() keeps per-contract indexes aligned with readStake fallback.
+     * Max across Engine + new WRS + legacy WRS so old wallet_race stakers still claim.
      */
     protected function readStakeCount(string $wallet): ?int
     {
         $engine = $this->readEngineStakeCount($wallet);
         $walletRace = $this->readWalletRaceStakeCount($wallet);
-        if ($engine === null && $walletRace === null) {
+        $legacy = $this->readWalletRaceLegacyStakeCount($wallet);
+        if ($engine === null && $walletRace === null && $legacy === null) {
             return null;
         }
 
-        return max((int) ($engine ?? 0), (int) ($walletRace ?? 0));
+        return max((int) ($engine ?? 0), (int) ($walletRace ?? 0), (int) ($legacy ?? 0));
     }
 
     /**

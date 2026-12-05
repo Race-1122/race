@@ -24,6 +24,11 @@ final class CommunityEngineRpcReader
         return self::forContract((string) config('blockchain.contracts.wallet_race_stake', ''));
     }
 
+    public static function fromWalletRaceLegacyConfig(): ?self
+    {
+        return self::forContract((string) config('blockchain.contracts.wallet_race_stake_legacy', ''));
+    }
+
     public static function forContract(string $address): ?self
     {
         $address = strtolower(trim($address));
