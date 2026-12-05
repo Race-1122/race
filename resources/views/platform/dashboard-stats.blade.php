@@ -42,6 +42,13 @@
             'route' => 'platform.systems.users',
             'hint' => __('Registrations'),
         ],
+        'ico_stakes' => [
+            'label' => __('ICO stake'),
+            'icon' => 'bs.stack',
+            'tone' => 'ico',
+            'route' => 'platform.data.blockchain-stakes',
+            'hint' => __('Member IDs staked from ICO'),
+        ],
         'investments' => [
             'label' => __('Investments'),
             'icon' => 'bs.cash-stack',
@@ -217,7 +224,7 @@
                                 @if ($countOnly)
                                     {{ __('new members') }}
                                 @else
-                                    {{ number_format($row['today_count'] ?? 0) }} {{ __('txns') }}
+                                    {{ number_format($row['today_count'] ?? 0) }} {{ __($row['count_label'] ?? 'txns') }}
                                 @endif
                             </span>
                         </div>
@@ -228,7 +235,7 @@
                                 @if ($countOnly)
                                     {{ __('all members') }}
                                 @else
-                                    {{ number_format($row['total_count'] ?? 0) }} {{ __('txns') }}
+                                    {{ number_format($row['total_count'] ?? 0) }} {{ __($row['count_label'] ?? 'txns') }}
                                 @endif
                             </span>
                         </div>

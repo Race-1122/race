@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Models\BlockchainEngineStake;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
 use App\Models\RaceCoinSwap;
@@ -42,6 +43,10 @@ class AdminDashboardStats
             'users' => $this->whenTable(
                 (new User)->getTable(),
                 fn () => $this->userMetric($today),
+            ),
+            'ico_stakes' => $this->whenTable(
+                (new BlockchainEngineStake)->getTable(),
+                fn () => $this->icoStakeMetric($today),
             ),
             'investments' => $this->whenTable(
                 (new Investment)->getTable(),
@@ -175,6 +180,34 @@ class AdminDashboardStats
             'total_amount' => (string) $totalCount,
             'is_count_only' => true,
         ];
+    }
+
+    /**
+     * ICO stakes: unique member IDs and principal invested.
+     *
+     * @return array{today_count: int, today_amount: string, total_count: int, total_amount: string, is_count_only: bool, count_label: string}
+     */
+    private function icoStakeMetric(CarbonInterface $today): array
+    {
+        $base = BlockchainEngineStake::query()->where('source_type', BlockchainEngineStake::SOURCE_ICO);
+        $todayQ = (clone $base)->where('created_at', '>=', $today);
+
+        return [
+            'today_count' => $this->distinctUsers($todayQ),
+            'today_amount' => $this->formatMoney((clone $todayQ)->sum('principal_usdt')),
+            'total_count' => $this->distinctUsers(clone $base),
+            'total_amount' => $this->formatMoney((clone $base)->sum('principal_usdt')),
+            'is_count_only' => false,
+            'count_label' => 'IDs',
+        ];
+    }
+
+    /**
+     * @param  Builder<Model>  $query
+     */
+    private function distinctUsers(Builder $query): int
+    {
+        return (int) ((clone $query)->selectRaw('COUNT(DISTINCT user_id) as aggregate')->value('aggregate') ?? 0);
     }
 
     private function formatMoney(float|string $value): string

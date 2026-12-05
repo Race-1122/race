@@ -351,8 +351,12 @@
 
 .rx-dash-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 1rem;
+}
+@media (max-width: 640px) {
+    .rx-dash-grid { grid-template-columns: 1fr; }
+    .rx-dash-card__metrics { grid-template-columns: 1fr; }
 }
 
 .rx-dash-card {
@@ -394,11 +398,15 @@
 .rx-dash-card--income .rx-dash-card__glow {
     background: linear-gradient(90deg, #8b5cf6, #a78bfa);
 }
+.rx-dash-card--ico .rx-dash-card__glow {
+    background: linear-gradient(90deg, #0ea5e9, #22d3ee);
+}
 .rx-dash-card--success { border-color: rgba(16, 185, 129, 0.3); }
 .rx-dash-card--danger { border-color: rgba(239, 68, 68, 0.3); }
 .rx-dash-card--vip { border-color: rgba(96, 165, 250, 0.35); }
 .rx-dash-card--gold { border-color: rgba(251, 191, 36, 0.4); }
 .rx-dash-card--income { border-color: rgba(139, 92, 246, 0.35); }
+.rx-dash-card--ico { border-color: rgba(14, 165, 233, 0.45); }
 
 .rx-dash-card__top {
     display: flex;
@@ -422,6 +430,7 @@
 .rx-dash-card--vip .rx-dash-card__icon-wrap { color: #93c5fd; box-shadow: 0 0 20px rgba(59, 130, 246, 0.25); }
 .rx-dash-card--gold .rx-dash-card__icon-wrap { color: #fde68a; box-shadow: 0 0 20px rgba(245, 158, 11, 0.25); }
 .rx-dash-card--income .rx-dash-card__icon-wrap { color: #c4b5fd; box-shadow: 0 0 20px rgba(139, 92, 246, 0.25); }
+.rx-dash-card--ico .rx-dash-card__icon-wrap { color: #7dd3fc; box-shadow: 0 0 20px rgba(14, 165, 233, 0.25); }
 .rx-dash-card__icon {
     width: 1.35rem;
     height: 1.35rem;
@@ -465,11 +474,12 @@
 }
 .rx-dash-metric__value {
     display: block;
-    font-size: 1.15rem;
+    font-size: clamp(0.95rem, 2.2vw, 1.15rem);
     font-weight: 800;
     color: #f8fafc;
-    line-height: 1.15;
+    line-height: 1.2;
     letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
 }
 .rx-dash-card--gold .rx-dash-metric__value,
 .rx-dash-metric--total .rx-dash-metric__value {
