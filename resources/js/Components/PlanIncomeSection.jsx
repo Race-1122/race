@@ -68,11 +68,6 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                         {todayClaimUsd > 0 ? '+' : ''}
                         {formatUsd(todayClaimUsd)}
                     </span>
-                    {Number(claims?.today_race) > 0 ? (
-                        <span className="block font-mono text-[11px] text-emerald-700/80">
-                            ≈ {formatNum(claims.today_race, 6)} RACE
-                        </span>
-                    ) : null}
                 </span>
             </div>
             {items.length > 0 ? (
@@ -112,11 +107,6 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                                 <span className="block font-mono text-sm font-bold text-emerald-600">
                                     +{formatUsd(claimUsd)}
                                 </span>
-                                {Number(c.race) > 0 ? (
-                                    <span className="block font-mono text-[11px] text-slate-500">
-                                        ≈ {formatNum(c.race, 6)} RACE
-                                    </span>
-                                ) : null}
                             </span>
                         </li>
                     );
@@ -142,7 +132,8 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
     const todayUsd = isStaking
         ? todayFromPayouts + Number(dailyClaims?.today_value_claim_usd || 0)
         : todayFromPayouts;
-    const raceLine = raceEquivLabel(row.amount_usd, racePriceUsd);
+    // Staking section: USD only (no ≈ RACE under totals / claim rows).
+    const raceLine = isStaking ? null : raceEquivLabel(row.amount_usd, racePriceUsd);
     const motionProps = animate
         ? { initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.35, delay: index * 0.05 } }
         : {};
@@ -225,7 +216,7 @@ function IncomeTypeSection({ row, payouts, index, hubRow, totalSections, animate
                                         <span className="block font-mono text-sm font-bold text-emerald-600">
                                             +{formatUsd(p.amount_usd)}
                                         </span>
-                                        {raceEquivLabel(p.amount_usd, racePriceUsd) ? (
+                                        {!isStaking && raceEquivLabel(p.amount_usd, racePriceUsd) ? (
                                             <span className="block font-mono text-[10px] font-semibold text-sky-700">
                                                 {raceEquivLabel(p.amount_usd, racePriceUsd)}
                                             </span>

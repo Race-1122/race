@@ -621,7 +621,14 @@ class DashboardController extends Controller
                 'balance_usd' => number_format($walletBalanceUsd, 2, '.', ''),
                 'income_buckets' => $incomeBuckets,
                 'race_coin_balance' => $raceCoinBalance,
-                'race_coin_price_usd' => $raceCoin->formattedPriceUsd(4),
+                'race_coin_price_usd' => (static function () use ($raceCoin): string {
+                    try {
+                        return $raceCoin->formattedLiveSwapPriceUsd(4);
+                    } catch (\Throwable) {
+                        return $raceCoin->formattedPriceUsd(4);
+                    }
+                })(),
+                'race_coin_price_source' => 'internal_swap',
                 'lifetime_credits_usd' => number_format((float) $lifetimeCredits, 2, '.', ''),
                 'total_income_usd' => number_format((float) $totalIncomeUsd, 2, '.', ''),
                 'today_income_usd' => number_format($todayIncomeUsd, 2, '.', ''),
