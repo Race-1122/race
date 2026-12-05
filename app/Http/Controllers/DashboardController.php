@@ -167,8 +167,8 @@ class DashboardController extends Controller
             }
         }
 
-        // Virtual auto-claims (cron → income wallet) are not on-chain / mint rows.
-        // Query by UTC IST-day window so APP_TIMEZONE=Asia/Kolkata does not drop them.
+        // Virtual auto-claims (cron → income wallet) that are NOT already shown via
+        // stake_mint_claims (same credit writes both mint row + IWT — avoid double Today).
         [$todayStart, $todayEnd] = $this->todayWindowInClaimTz();
         $virtualClaims = IncomeWalletTransaction::query()
             ->where('user_id', $user->id)
@@ -176,6 +176,13 @@ class DashboardController extends Controller
             ->where('status', IncomeWalletTransaction::STATUS_POSTED)
             ->where('direction', IncomeWalletTransaction::DIRECTION_CREDIT)
             ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->where(function ($q) {
+                $q->whereNull('metadata->claim_id')
+                    ->where(function ($q2) {
+                        $q2->whereNull('source_reference')
+                            ->orWhere('source_reference', 'not like', 'stake_mint_claim:%');
+                    });
+            })
             ->orderByDesc('id')
             ->get();
         foreach ($virtualClaims as $row) {
