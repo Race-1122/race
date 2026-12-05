@@ -32,6 +32,12 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 /*
+| Watch Panel entry — same Orchid login as /admin, view-only role (platform.watch).
+*/
+Route::redirect('/watch', '/admin/login')->name('watch.entry');
+Route::redirect('/watch/login', '/admin/login')->name('watch.login');
+
+/*
 | Admin VIP stylesheet — served via Laravel so shared hosting always finds it.
 | Correct URL: /css/admin-vip.css (not /admin-vip.css)
 */

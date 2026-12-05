@@ -16,7 +16,7 @@ class RaceCoinService
 {
     /**
      * Soft display quote: InternalSwap → Pancake → ICO phase.
-     * Do NOT use for withdraw mint — use requireWithdrawLivePriceUsd().
+     * Prefer liveSwapPriceUsd() / requireWithdrawLivePriceUsd() for income RACE conversion.
      */
     public function priceUsd(): float
     {
@@ -34,14 +34,42 @@ class RaceCoinService
     }
 
     /**
-     * Withdraw-only: InternalSwap live price with up to 10 fresh RPC attempts.
-     * No Pancake / ICO / cached wrong price — failure must block the withdrawal.
+     * Withdraw mint: InternalSwap live only (no Pancake / ICO / stake-time price).
      *
      * @throws \RuntimeException
      */
     public function requireWithdrawLivePriceUsd(int $maxAttempts = 10): float
     {
         return app(RaceInternalSwapPriceService::class)->requireLivePriceUsd($maxAttempts);
+    }
+
+    /**
+     * Income / daily-claim / compound RACE show+credit: today's InternalSwap price.
+     * Stake-time Engine reward_price / ICO buy price are historical only — never reuse here.
+     *
+     * @throws \RuntimeException when InternalSwap cannot be read
+     */
+    public function liveSwapPriceUsd(int $maxAttempts = 5): float
+    {
+        try {
+            return $this->requireWithdrawLivePriceUsd($maxAttempts);
+        } catch (\Throwable $e) {
+            $soft = app(RaceInternalSwapPriceService::class)->priceUsd();
+            if ($soft !== null && $soft > 0) {
+                return $soft;
+            }
+
+            throw new \RuntimeException(
+                'Live InternalSwap price unavailable for income RACE conversion.',
+                0,
+                $e instanceof \Throwable ? $e : null,
+            );
+        }
+    }
+
+    public function liveSwapPriceUsdtString(int $decimals = 18): string
+    {
+        return number_format($this->liveSwapPriceUsd(), $decimals, '.', '');
     }
 
     public function icoPhasePriceUsd(): float
@@ -57,9 +85,18 @@ class RaceCoinService
         return number_format($this->priceUsd(), $decimals, '.', '');
     }
 
+    public function formattedLiveSwapPriceUsd(int $decimals = 4): string
+    {
+        return number_format($this->liveSwapPriceUsd(), $decimals, '.', '');
+    }
+
     public function coinsForUsdt(float $usdtAmount): string
     {
-        return $this->coinsForUsdtAtPrice($usdtAmount, $this->priceUsd());
+        try {
+            return $this->coinsForUsdtAtPrice($usdtAmount, $this->liveSwapPriceUsd());
+        } catch (\Throwable) {
+            return $this->coinsForUsdtAtPrice($usdtAmount, $this->priceUsd());
+        }
     }
 
     public function coinsForUsdtAtPrice(float $usdtAmount, float $price): string

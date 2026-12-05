@@ -45,7 +45,14 @@ class VirtualIncomeWalletController extends Controller
         return Inertia::render('VirtualIncomeWallet', [
             'summary' => $summary,
             'history' => $history,
-            'race_price_usd' => app(RaceCoinService::class)->formattedPriceUsd(8),
+            'race_price_usd' => (static function (): string {
+                $svc = app(RaceCoinService::class);
+                try {
+                    return $svc->formattedLiveSwapPriceUsd(8);
+                } catch (\Throwable) {
+                    return $svc->formattedPriceUsd(8);
+                }
+            })(),
             'rewards_engine' => (string) config('blockchain.rewards_engine', 'hybrid'),
             'blockchain_only' => \App\Support\BlockchainMode::blockchainOnly(),
             'on_chain_income' => [

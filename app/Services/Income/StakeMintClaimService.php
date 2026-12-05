@@ -276,16 +276,17 @@ class StakeMintClaimService
     }
 
     /**
-     * Same formula as the Engine, truncated.
+     * Engine USDT formula (principal × daily bps × days). RACE uses today's InternalSwap
+     * price — never stake-time reward_price_usdt (that was only for stake create).
      *
      * @param  array<string, mixed>  $stake
-     * @return array{usdt: string, race: string}
+     * @return array{usdt: string, race: string, price: string}
      */
     public function rewardFor(array $stake, int $days): array
     {
-        $price = (string) ($stake['reward_price_usdt'] ?? '0');
-        if ($days <= 0 || bccomp($price, '0', 18) <= 0) {
-            return ['usdt' => '0.00000000', 'race' => '0.00000000'];
+        $empty = ['usdt' => '0.00000000', 'race' => '0.00000000', 'price' => '0'];
+        if ($days <= 0) {
+            return $empty;
         }
 
         $usdt = bcdiv(
@@ -293,9 +294,30 @@ class StakeMintClaimService
             '10000',
             8,
         );
+
+        try {
+            $price = $this->resolveLiveRewardPriceUsdt();
+        } catch (\Throwable $e) {
+            Log::warning('stake mint: live swap price unavailable', ['error' => $e->getMessage()]);
+
+            return ['usdt' => $usdt, 'race' => '0.00000000', 'price' => '0'];
+        }
+
+        if (bccomp($price, '0', 18) <= 0) {
+            return ['usdt' => $usdt, 'race' => '0.00000000', 'price' => '0'];
+        }
+
         $race = bcdiv($usdt, $price, 8);
 
-        return ['usdt' => $usdt, 'race' => $race];
+        return ['usdt' => $usdt, 'race' => $race, 'price' => $price];
+    }
+
+    /**
+     * Today's InternalSwap USDT-per-RACE. Overridable in fakes/tests.
+     */
+    protected function resolveLiveRewardPriceUsdt(): string
+    {
+        return app(RaceCoinService::class)->liveSwapPriceUsdtString(18);
     }
 
     // ── Read model for the dashboard ────────────────────────────────────────
@@ -509,7 +531,7 @@ class StakeMintClaimService
                     'days' => $days,
                     'usdt_amount' => $reward['usdt'],
                     'race_amount' => $reward['race'],
-                    'race_price_usdt' => bcadd((string) $stake['reward_price_usdt'], '0', 8),
+                    'race_price_usdt' => bcadd((string) ($reward['price'] ?? '0'), '0', 8),
                     'status' => StakeMintClaim::STATUS_PENDING,
                     'meta' => [
                         'engine_last_reward_at' => (int) $stake['last_reward_at'],
@@ -517,6 +539,7 @@ class StakeMintClaimService
                         'from_cron' => $fromCron,
                         'period' => $fromCron ? $this->cronIncomeDate() : null,
                         'schedule_anchor' => $fromCron ? '03:58' : null,
+                        'price_source' => 'internal_swap_live',
                         'note' => $fromCron
                             ? 'Daily auto-claim → Virtual Income (04:00 IST)'
                             : 'Credited to Virtual Income; RACE mint + fees on withdraw',
@@ -534,7 +557,8 @@ class StakeMintClaimService
                         'stake_index' => $stakeIndex,
                         'days' => $days,
                         'race_amount' => $reward['race'],
-                        'race_price_usdt' => $stake['reward_price_usdt'],
+                        'race_price_usdt' => $reward['price'] ?? '0',
+                        'price_source' => 'internal_swap_live',
                         'usdt_amount' => $reward['usdt'],
                         'claim_id' => $claim->id,
                         'from_cron' => $fromCron,
@@ -624,7 +648,7 @@ class StakeMintClaimService
                 'days' => 1,
                 'usdt_amount' => $reward['usdt'],
                 'race_amount' => $reward['race'],
-                'race_price_usdt' => bcadd((string) $stake['reward_price_usdt'], '0', 8),
+                'race_price_usdt' => bcadd((string) ($reward['price'] ?? '0'), '0', 8),
                 'status' => StakeMintClaim::STATUS_PENDING,
                 'meta' => [
                     'overlay_compound_daily' => true,
@@ -633,6 +657,7 @@ class StakeMintClaimService
                     'extra_principal_usdt' => $extra,
                     'settlement' => 'virtual_income',
                     'from_cron' => true,
+                    'price_source' => 'internal_swap_live',
                     'note' => 'Compound overlay daily ROI → Virtual Income (04:00 IST; parent stake lock, no compound timer)',
                 ],
             ]);
@@ -650,7 +675,8 @@ class StakeMintClaimService
                     'days' => 1,
                     'extra_principal_usdt' => $extra,
                     'race_amount' => $reward['race'],
-                    'race_price_usdt' => $stake['reward_price_usdt'],
+                    'race_price_usdt' => $reward['price'] ?? '0',
+                    'price_source' => 'internal_swap_live',
                     'usdt_amount' => $reward['usdt'],
                     'claim_id' => $claim->id,
                     'from_cron' => true,

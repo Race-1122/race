@@ -25,6 +25,9 @@ class FakeChainStakeMintClaimService extends StakeMintClaimService
 
     public ?int $nextAllowed = null;
 
+    /** Live InternalSwap price used for RACE conversion (not stake-time reward_price). */
+    public string $liveRewardPriceUsdt = '0.500000000000000000';
+
     protected function readStake(string $wallet, int $index): ?array
     {
         return $this->stakes[$index] ?? null;
@@ -38,6 +41,11 @@ class FakeChainStakeMintClaimService extends StakeMintClaimService
     protected function readNextAllowedClaimAt(string $wallet): ?int
     {
         return $this->nextAllowed;
+    }
+
+    protected function resolveLiveRewardPriceUsdt(): string
+    {
+        return $this->liveRewardPriceUsdt;
     }
 
     public function enabled(): bool
@@ -58,6 +66,8 @@ class FakeSplitChainStakeMintClaimService extends StakeMintClaimService
     public ?array $walletRaceStake = null;
 
     public ?int $nextAllowed = null;
+
+    public string $liveRewardPriceUsdt = '0.500000000000000000';
 
     protected function readEngineStake(string $wallet, int $index): ?array
     {
@@ -82,6 +92,11 @@ class FakeSplitChainStakeMintClaimService extends StakeMintClaimService
     protected function readNextAllowedClaimAt(string $wallet): ?int
     {
         return $this->nextAllowed;
+    }
+
+    protected function resolveLiveRewardPriceUsdt(): string
+    {
+        return $this->liveRewardPriceUsdt;
     }
 
     public function enabled(): bool
@@ -158,6 +173,8 @@ class StakeMintClaimTest extends TestCase
         $this->assertNull($claim->tx_hash);
         $this->assertSame(3, (int) $claim->days);
         $this->assertSame(0, bccomp(app(WalletBalanceService::class)->virtualIncomeBalance($user), '1.5', 4));
+        $this->assertSame(0, bccomp((string) $claim->race_amount, '3', 8));
+        $this->assertSame(0, bccomp((string) $claim->race_price_usdt, '0.5', 8));
         $advance = StakeMintAdvance::query()->where('user_id', $user->id)->where('stake_index', 1)->firstOrFail();
         $this->assertSame(3, (int) $advance->days_outstanding);
         $this->assertSame(0, bccomp((string) $advance->usdt_outstanding, '1.5', 8));
@@ -166,6 +183,23 @@ class StakeMintClaimTest extends TestCase
             ->where('type', IncomeWalletTransaction::TYPE_INCOME_CLAIM)
             ->where('direction', IncomeWalletTransaction::DIRECTION_CREDIT)
             ->count());
+    }
+
+    public function test_daily_claim_race_uses_live_swap_price_not_stake_reward_price(): void
+    {
+        $this->inWindow();
+        $user = $this->user();
+        $service = $this->service();
+        // Stake-time price 0.50, but live swap is 0.25 → RACE doubles.
+        $service->liveRewardPriceUsdt = '0.250000000000000000';
+        $service->stakes = [1 => $this->stake(3)];
+
+        $claim = $service->claim($user, 1);
+
+        $this->assertSame(0, bccomp((string) $claim->usdt_amount, '1.5', 8));
+        $this->assertSame(0, bccomp((string) $claim->race_amount, '6', 8));
+        $this->assertSame(0, bccomp((string) $claim->race_price_usdt, '0.25', 8));
+        $this->assertSame('internal_swap_live', $claim->meta['price_source'] ?? null);
     }
 
     public function test_second_claim_same_day_has_nothing_to_claim(): void
@@ -360,6 +394,7 @@ class StakeMintClaimTest extends TestCase
 
         $coin = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $coin->shouldReceive('priceUsd')->andReturn(0.5);
+        $coin->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
 
         $controller = app(\App\Http\Controllers\DashboardController::class);
         $method = new \ReflectionMethod($controller, 'dailyClaimsForUser');
@@ -604,6 +639,7 @@ class StakeMintClaimTest extends TestCase
 
         $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $price->shouldReceive('priceUsd')->andReturn(0.5);
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
         $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
 
         $this->actingAs($user)
@@ -662,6 +698,7 @@ class StakeMintClaimTest extends TestCase
 
         $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $price->shouldReceive('priceUsd')->andReturn(0.5);
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
         $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
 
         $this->actingAs($user)
@@ -683,6 +720,10 @@ class StakeMintClaimTest extends TestCase
     {
         $this->inWindow();
         $user = $this->user();
+        $user->forceFill([
+            'id_activated_at' => now(),
+            'participation_activated_at' => now(),
+        ])->save();
         app(VirtualIncomeWalletService::class)->credit(
             $user,
             IncomeWalletTransaction::TYPE_INCOME_CLAIM,
@@ -693,6 +734,7 @@ class StakeMintClaimTest extends TestCase
 
         $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $price->shouldReceive('priceUsd')->andReturn(0.5);
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
         $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
 
         $this->actingAs($user)
@@ -799,6 +841,7 @@ class StakeMintClaimTest extends TestCase
 
         $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $price->shouldReceive('priceUsd')->andReturn(0.5);
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
         $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
 
         $this->actingAs($user)
@@ -840,6 +883,7 @@ class StakeMintClaimTest extends TestCase
 
         $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
         $price->shouldReceive('priceUsd')->andReturn(0.5);
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
         $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
 
         $this->actingAs($user)
@@ -970,3 +1014,4 @@ class StakeMintClaimTest extends TestCase
         $service->reconcileUser($user);
     }
 }
+

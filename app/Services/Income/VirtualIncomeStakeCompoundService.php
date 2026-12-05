@@ -220,9 +220,13 @@ class VirtualIncomeStakeCompoundService
             ]);
         }
 
-        $price = number_format((float) $this->raceCoin->priceUsd(), 8, '.', '');
-        if (bccomp($price, '0', 8) <= 0) {
-            $price = (string) ($target['price'] ?? '0');
+        // Always today's InternalSwap — never stake-time / ICO buy price.
+        try {
+            $price = number_format($this->raceCoin->liveSwapPriceUsd(), 8, '.', '');
+        } catch (\Throwable $e) {
+            throw ValidationException::withMessages([
+                'compound' => __('Live swap price unavailable. Try again shortly.'),
+            ]);
         }
         $race = bccomp($price, '0', 8) > 0 ? bcdiv($amount, $price, 8) : '0.00000000';
 
@@ -557,7 +561,6 @@ class VirtualIncomeStakeCompoundService
             ->first();
 
         if ($row) {
-            $price = (string) ($row->stake_price_usdt ?: '0');
             $source = (string) ($row->source_type ?: BlockchainEngineStake::SOURCE_ICO);
             $contract = strtolower(trim((string) ($row->contract_address ?: '')));
             if ($contract === '') {
@@ -569,7 +572,7 @@ class VirtualIncomeStakeCompoundService
 
             return [
                 'index' => $index,
-                'price' => bccomp($price, '0', 18) > 0 ? $price : '0',
+                'price' => $this->liveSwapPriceOrZero(),
                 'lock_seconds' => $lockSeconds,
                 'lock_label' => $this->lockLabel($lockSeconds),
                 'source_type' => $source,
@@ -603,7 +606,7 @@ class VirtualIncomeStakeCompoundService
 
             return [
                 'index' => $i,
-                'price' => (string) ($last['reward_price_usdt'] ?? '0'),
+                'price' => $this->liveSwapPriceOrZero(),
                 'lock_seconds' => $lockSeconds,
                 'lock_label' => $this->lockLabel($lockSeconds),
                 'source_type' => $source,
@@ -614,6 +617,15 @@ class VirtualIncomeStakeCompoundService
         }
 
         return null;
+    }
+
+    private function liveSwapPriceOrZero(): string
+    {
+        try {
+            return number_format($this->raceCoin->liveSwapPriceUsd(), 18, '.', '');
+        } catch (\Throwable) {
+            return '0';
+        }
     }
 
     private function pendingCompoundQuery(int $userId, int $stakeIndex)

@@ -4,7 +4,6 @@ import MemberPageHero from '@/Components/Member/MemberPageHero';
 import MemberPageShell from '@/Components/Member/MemberPageShell';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { formatMemberCode } from '@/lib/memberCode';
-import { raceEquivLabel } from '@/lib/raceQuote';
 import { chainIdMatches, readChainIdHex, readEngineMemberState } from '@/lib/web3Engine';
 import { getWalletProvider, walletRequest } from '@/lib/web3Wallet';
 import CompoundToStakeButton from '@/Components/CompoundToStakeButton';
@@ -122,13 +121,9 @@ function formatRace(value, digits = 6) {
 function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceUsd, todayIncomeRace = null, virtualCompound = null }) {
     const hasEarnings = Number(amountUsd) > 0;
     const claims = dailyClaims ?? {};
-    const todayRace = Number(claims.today_race ?? 0);
     const todayClaimCount = Number(claims.today_count ?? 0);
-    const hasStakingToday = todayRace > 0 || todayClaimCount > 0;
-    const combinedRace = Number(todayIncomeRace);
-    const raceLine = Number.isFinite(combinedRace) && combinedRace > 0
-        ? `≈ ${formatRace(combinedRace, 4)} RACE`
-        : raceEquivLabel(amountUsd, racePriceUsd);
+    const stakingUsd = Number(claims.today_value_claim_usd ?? 0);
+    const hasStakingToday = stakingUsd > 0 || todayClaimCount > 0;
 
     return (
         <DpCard className="border-emerald-200/80 bg-gradient-to-br from-emerald-50/90 via-white/80 to-sky-50/50 p-5 sm:p-6">
@@ -145,9 +140,6 @@ function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceU
                     >
                         {formatUsd(amountUsd)}
                     </p>
-                    {raceLine ? (
-                        <p className="mt-0.5 font-mono text-sm font-semibold text-sky-700">{raceLine}</p>
-                    ) : null}
                     <p className="mt-1 text-xs text-slate-500">
                         {count > 0
                             ? `${count} credit${count === 1 ? '' : 's'} today · staking + referrals + ROI share + leadership + team + other`
@@ -168,19 +160,9 @@ function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, racePriceU
                         </p>
                         <p className="mt-0.5 text-xs text-slate-500">
                             {todayClaimCount > 0
-                                ? `${todayClaimCount} staking claim${todayClaimCount === 1 ? '' : 's'}${
-                                      Number(claims.today_race ?? 0) > 0
-                                          ? ` · ≈ ${formatRace(claims.today_race)} RACE`
-                                          : ''
-                                  }`
+                                ? `${todayClaimCount} staking claim${todayClaimCount === 1 ? '' : 's'} (USD)`
                                 : 'No staking claim yet today — appears after you claim or mint'}
                         </p>
-                        {Number(claims.total_race ?? 0) > 0 ? (
-                            <p className="mt-2 border-t border-emerald-100 pt-2 text-[11px] text-slate-500">
-                                Total staking claims recorded: {formatRace(claims.total_race)} RACE (
-                                {claims.count} claim{claims.count === 1 ? '' : 's'})
-                            </p>
-                        ) : null}
                         {(claims.compounds ?? []).length > 0 ? (
                             <p className="mt-2 border-t border-violet-100 pt-2 text-[11px] font-semibold text-violet-800">
                                 {(claims.compounds ?? []).length} compound
@@ -728,7 +710,6 @@ export default function Dashboard({
         {
             title: 'Total balance',
             value: formatUsdt(summary.balance_usd),
-            raceLine: raceEquivLabel(summary.balance_usd, summary.race_coin_price_usd),
             sub: `Daily claim ${formatUsdt(buckets.daily_claim_usd)} · Other ${formatUsdt(buckets.other_usd)}`,
             tintClass: 'bg-blue-400/30',
             icon: (
@@ -742,25 +723,9 @@ export default function Dashboard({
             ),
         },
         {
-            title: 'Race Coin',
-            value: formatRacePriceUsd(summary.race_coin_price_usd),
-            valueClassName: 'text-emerald-600',
-            tintClass: 'bg-violet-400/30',
-            icon: (
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
-                    <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
-                    />
-                </svg>
-            ),
-        },
-        {
             title: 'Total reward earned',
             value: formatUsd(summary.total_income_usd ?? summary.lifetime_credits_usd),
-            raceLine: raceEquivLabel(summary.total_income_usd ?? summary.lifetime_credits_usd, summary.race_coin_price_usd),
-            sub: `${formatUsdt(summary.balance_usd)} remaining`,
+            sub: `${formatUsdt(summary.balance_usd)} remaining · USD only`,
             tintClass: 'bg-emerald-400/25',
             icon: (
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
@@ -821,10 +786,6 @@ export default function Dashboard({
         {
             title: 'Total withdrawal',
             value: formatUsdt(summary.total_withdrawn_usd),
-            raceLine:
-                Number(summary.total_withdrawn_race) > 0
-                    ? `≈ ${formatRace(summary.total_withdrawn_race, 4)} RACE`
-                    : raceEquivLabel(summary.total_withdrawn_usd, summary.race_coin_price_usd),
             sub:
                 Number(summary.total_withdrawn_count) > 0
                     ? `${summary.total_withdrawn_count} completed`

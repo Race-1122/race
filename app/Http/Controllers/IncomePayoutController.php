@@ -29,7 +29,12 @@ class IncomePayoutController extends Controller
 
         $racePrice = null;
         try {
-            $racePrice = app(RaceCoinService::class)->formattedPriceUsd(8);
+            $svc = app(RaceCoinService::class);
+            try {
+                $racePrice = $svc->formattedLiveSwapPriceUsd(8);
+            } catch (\Throwable) {
+                $racePrice = $svc->formattedPriceUsd(8);
+            }
         } catch (\Throwable $e) {
             report($e);
         }

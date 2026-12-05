@@ -66,7 +66,11 @@ class DashboardController extends Controller
      */
     private function dailyClaimsForUser(User $user, RaceCoinService $raceCoin): array
     {
-        $price = $raceCoin->priceUsd();
+        try {
+            $price = $raceCoin->liveSwapPriceUsd();
+        } catch (\Throwable) {
+            $price = $raceCoin->priceUsd();
+        }
         $rate = number_format($price, 8, '.', '');
         $wallet = strtolower(trim((string) $user->wallet_address));
         $wei = '1000000000000000000';
@@ -376,7 +380,11 @@ class DashboardController extends Controller
         $todayIncomeCount = (int) ($todayIwt->cnt ?? 0);
         $stakingTodayUsd = (float) ($todayIwt->staking ?? 0);
         $otherTodayUsd = max(0.0, $todayIncomeUsd - $stakingTodayUsd);
-        $priceUsd = (float) $raceCoin->priceUsd();
+        try {
+            $priceUsd = (float) $raceCoin->liveSwapPriceUsd();
+        } catch (\Throwable) {
+            $priceUsd = (float) $raceCoin->priceUsd();
+        }
         $stakingTodayRace = (float) ($dailyClaims['today_race'] ?? 0);
         if ($stakingTodayRace <= 0 && $stakingTodayUsd > 0 && $priceUsd > 0) {
             $stakingTodayRace = $stakingTodayUsd / $priceUsd;

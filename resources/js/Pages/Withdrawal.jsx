@@ -1,4 +1,4 @@
-import PrimaryButton from '@/Components/PrimaryButton';
+﻿import PrimaryButton from '@/Components/PrimaryButton';
 import PanelCard from '@/Components/PanelCard';
 import TextInput from '@/Components/TextInput';
 import MemberAlert from '@/Components/Member/MemberAlert';
@@ -455,9 +455,9 @@ export default function Withdrawal({
                             <p className="mt-1 break-words text-2xl font-bold text-fintech-ink">
                                 {formatUsdtBalance(totalBalance)}
                             </p>
-                            {raceEquivLabel(totalBalance, race_price_usd) ? (
+                            {raceEquivLabel(totalBalance, race_price_usd, { allow: true }) ? (
                                 <p className="mt-0.5 font-mono text-sm font-semibold text-sky-700">
-                                    {raceEquivLabel(totalBalance, race_price_usd)}
+                                    {raceEquivLabel(totalBalance, race_price_usd, { allow: true })}
                                 </p>
                             ) : null}
                             <p className="mt-1 text-[11px] text-fintech-muted">
@@ -471,9 +471,9 @@ export default function Withdrawal({
                             <p className="mt-1 break-words text-xl font-bold text-fintech-ink">
                                 {formatUsdtBalance(dailyClaimBal)}
                             </p>
-                            {raceEquivLabel(dailyClaimBal, race_price_usd) ? (
+                            {raceEquivLabel(dailyClaimBal, race_price_usd, { allow: true }) ? (
                                 <p className="mt-0.5 font-mono text-sm font-semibold text-sky-700">
-                                    {raceEquivLabel(dailyClaimBal, race_price_usd)}
+                                    {raceEquivLabel(dailyClaimBal, race_price_usd, { allow: true })}
                                 </p>
                             ) : null}
                             <p className="mt-1 text-[11px] text-fintech-muted">
@@ -491,9 +491,9 @@ export default function Withdrawal({
                             <p className="mt-1 break-words text-xl font-bold text-fintech-ink">
                                 {formatUsdtBalance(otherBal)}
                             </p>
-                            {raceEquivLabel(otherBal, race_price_usd) ? (
+                            {raceEquivLabel(otherBal, race_price_usd, { allow: true }) ? (
                                 <p className="mt-0.5 font-mono text-sm font-semibold text-sky-700">
-                                    {raceEquivLabel(otherBal, race_price_usd)}
+                                    {raceEquivLabel(otherBal, race_price_usd, { allow: true })}
                                 </p>
                             ) : null}
                             <p className="mt-1 text-[11px] text-fintech-muted">
@@ -591,12 +591,12 @@ export default function Withdrawal({
                                                 withdrawal: <strong>{formatUsdtBalance(net)}</strong>
                                             </>
                                         )}
-                                        {raceEquivLabel(net, race_price_usd) ? (
+                                        {raceEquivLabel(net, race_price_usd, { allow: true }) ? (
                                             <>
                                                 {' '}
                                                 · You receive{' '}
                                                 <strong className="text-sky-700">
-                                                    {raceEquivLabel(net, race_price_usd)}
+                                                    {raceEquivLabel(net, race_price_usd, { allow: true })}
                                                 </strong>
                                             </>
                                         ) : null}

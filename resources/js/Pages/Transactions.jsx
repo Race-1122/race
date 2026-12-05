@@ -48,14 +48,16 @@ function isRaceRow(row) {
 }
 
 function RowAmount({ row, align = 'right' }) {
+    // Member UI is USD-only; RACE asset rows still show USDT notional.
     if (isRaceRow(row)) {
         return (
-            <div className={align === 'right' ? 'text-right' : ''}>
-                <p className="font-mono text-sm font-bold tabular-nums text-emerald-600">+ {formatRace(row.amount_race)}</p>
-                <p className="font-mono text-[11px] font-medium tabular-nums text-slate-500">
-                    ≈ {formatUsd(row.amount_usd)} USDT
-                </p>
-            </div>
+            <p
+                className={`font-mono text-sm font-bold tabular-nums text-emerald-600 ${
+                    align === 'right' ? 'text-right' : ''
+                }`}
+            >
+                {formatUsd(row.amount_usd, true)}
+            </p>
         );
     }
     const pos = Number(row.amount_usd) >= 0;
@@ -324,11 +326,11 @@ export default function Transactions({
                     icon="transactions"
                 />
 
-                {race_level_income && Number(race_level_income.race) > 0 ? (
+                {race_level_income && Number(race_level_income.usdt) > 0 ? (
                     <MemberStatCard
-                        label="Level income received (RACE coin)"
-                        value={formatRace(race_level_income.race)}
-                        hint={`≈ ${formatUsd(race_level_income.usdt)} USDT value · RACE is credited straight to your wallet at stake time`}
+                        label="Level income received"
+                        value={formatUsd(race_level_income.usdt)}
+                        hint="USD value of level income"
                         icon="transactions"
                     />
                 ) : null}

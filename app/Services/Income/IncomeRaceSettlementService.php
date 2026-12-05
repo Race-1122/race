@@ -36,11 +36,17 @@ class IncomeRaceSettlementService
             ]);
         }
 
-        $price = $this->raceCoin->formattedPriceUsd(8);
-        $race = $this->raceCoin->coinsForUsdt((float) $usdt);
+        try {
+            $price = $this->raceCoin->formattedLiveSwapPriceUsd(8);
+            $race = $this->raceCoin->coinsForUsdt((float) $usdt);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages([
+                'user_id' => __('Live InternalSwap price unavailable. Try again shortly.'),
+            ]);
+        }
         if (bccomp($race, '0', 8) <= 0) {
             throw ValidationException::withMessages([
-                'user_id' => __('RACE quote is zero — check price oracle / Pancake.'),
+                'user_id' => __('RACE quote is zero — check InternalSwap live price.'),
             ]);
         }
 

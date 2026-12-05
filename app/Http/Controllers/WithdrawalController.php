@@ -86,7 +86,14 @@ class WithdrawalController extends Controller
             'withdrawals_locked_until' => $user->withdrawals_locked_until?->toIso8601String(),
             'rate_limit' => $withdrawalService->rateLimitStatus($user),
             'race_mint_on_withdraw' => $raceMintOnWithdraw,
-            'race_price_usd' => app(RaceCoinService::class)->formattedPriceUsd(8),
+            'race_price_usd' => (static function (): string {
+                $svc = app(RaceCoinService::class);
+                try {
+                    return $svc->formattedLiveSwapPriceUsd(8);
+                } catch (\Throwable) {
+                    return $svc->formattedPriceUsd(8);
+                }
+            })(),
             'withdrawals' => $withdrawals,
         ]);
     }

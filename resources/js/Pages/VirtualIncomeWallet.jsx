@@ -3,7 +3,6 @@ import MemberPageShell from '@/Components/Member/MemberPageShell';
 import MemberTableScroll from '@/Components/Member/MemberTableScroll';
 import PanelCard from '@/Components/PanelCard';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
-import { raceEquivLabel } from '@/lib/raceQuote';
 import { Head, Link } from '@inertiajs/react';
 
 function formatUsd(n) {
@@ -17,14 +16,8 @@ function formatUsd(n) {
     }).format(v);
 }
 
-function UsdWithRace({ usd, price }) {
-    const line = raceEquivLabel(usd, price);
-    return (
-        <>
-            <p className="mt-1 text-2xl font-bold text-fintech-ink">{formatUsd(usd)}</p>
-            {line ? <p className="mt-0.5 font-mono text-sm font-semibold text-sky-700">{line}</p> : null}
-        </>
-    );
+function UsdOnly({ usd }) {
+    return <p className="mt-1 text-2xl font-bold text-fintech-ink">{formatUsd(usd)}</p>;
 }
 
 export default function VirtualIncomeWallet({
@@ -75,7 +68,7 @@ export default function VirtualIncomeWallet({
                         icon="wallet"
                         className="!p-4"
                     >
-                        <UsdWithRace usd={summary.available_balance_usd} price={race_price_usd} />
+                        <UsdOnly usd={summary.available_balance_usd} />
                         {on_chain_income.via_income_module || on_chain_income.mint_on_withdraw ? (
                             <p className="mt-2 text-xs text-fintech-muted">
                                 Withdraw settles V3 RACE via IncomeModule
@@ -91,16 +84,16 @@ export default function VirtualIncomeWallet({
                         ) : null}
                     </PanelCard>
                     <PanelCard title="Today&apos;s income" icon="investment" className="!p-4">
-                        <UsdWithRace usd={summary.today_income_usd} price={race_price_usd} />
+                        <UsdOnly usd={summary.today_income_usd} />
                     </PanelCard>
                     <PanelCard title="Total claimed" icon="payout" className="!p-4">
-                        <UsdWithRace usd={summary.total_claimed_usd} price={race_price_usd} />
+                        <UsdOnly usd={summary.total_claimed_usd} />
                     </PanelCard>
                     <PanelCard title="Total compounded" icon="swap" className="!p-4">
-                        <UsdWithRace usd={summary.total_compounded_usd} price={race_price_usd} />
+                        <UsdOnly usd={summary.total_compounded_usd} />
                     </PanelCard>
                     <PanelCard title="Total withdrawn (gross)" icon="withdrawal" className="!p-4">
-                        <UsdWithRace usd={summary.total_withdrawn_usd} price={race_price_usd} />
+                        <UsdOnly usd={summary.total_withdrawn_usd} />
                     </PanelCard>
                 </div>
 
@@ -145,11 +138,6 @@ export default function VirtualIncomeWallet({
                                             </td>
                                             <td className="px-3 py-2 text-right font-mono">
                                                 <span className="block">{formatUsd(row.amount)}</span>
-                                                {raceEquivLabel(row.amount, race_price_usd) ? (
-                                                    <span className="block text-[10px] font-semibold text-sky-700">
-                                                        {raceEquivLabel(row.amount, race_price_usd)}
-                                                    </span>
-                                                ) : null}
                                             </td>
                                             <td className="px-3 py-2 text-right font-mono font-semibold">
                                                 {row.balance_after_usd != null ? formatUsd(row.balance_after_usd) : '—'}
@@ -185,14 +173,6 @@ export default function VirtualIncomeWallet({
                                                 <span className="block">
                                                     {formatUsd(row.net_amount ?? row.amount ?? 0)}
                                                 </span>
-                                                {raceEquivLabel(row.net_amount ?? row.amount ?? 0, race_price_usd) ? (
-                                                    <span className="block text-[10px] font-semibold text-sky-700">
-                                                        {raceEquivLabel(
-                                                            row.net_amount ?? row.amount ?? 0,
-                                                            race_price_usd,
-                                                        )}
-                                                    </span>
-                                                ) : null}
                                             </td>
                                         </tr>
                                     ))}

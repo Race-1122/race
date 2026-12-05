@@ -50,6 +50,7 @@ use App\Orchid\Screens\Data\UserWalletEditScreen;
 use App\Orchid\Screens\Data\UserWalletListScreen;
 use App\Orchid\Screens\Data\UserFullDataListScreen;
 use App\Orchid\Screens\Data\UserFullDataShowScreen;
+use App\Orchid\Screens\Data\WatchPanelHomeScreen;
 use App\Orchid\Screens\User\UserEditScreen;
 use App\Orchid\Screens\User\UserListScreen;
 use App\Orchid\Screens\User\UserProfileScreen;
@@ -122,6 +123,11 @@ Route::screen('roles', RoleListScreen::class)
 
 // Application data (tables) — register create/edit before list so "create" is not captured as {method?}.
 Route::screen('data/treasury', TreasurySettingsScreen::class)->name('platform.data.treasury');
+Route::screen('data/watch', WatchPanelHomeScreen::class)
+    ->name('platform.data.watch-home')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push(__('Watch Panel'), route('platform.data.watch-home')));
 Route::screen('data/blockchain', BlockchainOverviewScreen::class)
     ->name('platform.data.blockchain-overview')
     ->breadcrumbs(fn (Trail $trail) => $trail
