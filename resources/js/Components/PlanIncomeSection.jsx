@@ -98,10 +98,14 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                                 <span className="ml-1 text-slate-400">· Stake #{c.stake_index}</span>
                                 <span
                                     className={`ml-1 rounded px-1.5 py-0.5 text-[9px] font-semibold uppercase ${
-                                        c.source === 'mint' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'
+                                        c.source === 'mint'
+                                            ? 'bg-sky-100 text-sky-700'
+                                            : c.source === 'virtual'
+                                              ? 'bg-emerald-100 text-emerald-700'
+                                              : 'bg-slate-100 text-slate-600'
                                     }`}
                                 >
-                                    {c.source === 'mint' ? 'Mint' : 'Engine'}
+                                    {c.source === 'mint' ? 'Mint' : c.source === 'virtual' ? 'Virtual' : 'Engine'}
                                 </span>
                             </span>
                             <span className="shrink-0 text-right">

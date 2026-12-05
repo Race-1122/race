@@ -166,14 +166,52 @@ class DashboardController extends Controller
                 $todayItems[] = $it;
             }
         }
-        $lifetimeCount = count($items);
+
+        // Virtual auto-claims (cron → income wallet) are not on-chain / mint rows.
+        // Query by UTC IST-day window so APP_TIMEZONE=Asia/Kolkata does not drop them.
+        [$todayStart, $todayEnd] = $this->todayWindowInClaimTz();
+        $virtualClaims = IncomeWalletTransaction::query()
+            ->where('user_id', $user->id)
+            ->where('type', IncomeWalletTransaction::TYPE_INCOME_CLAIM)
+            ->where('status', IncomeWalletTransaction::STATUS_POSTED)
+            ->where('direction', IncomeWalletTransaction::DIRECTION_CREDIT)
+            ->whereBetween('created_at', [$todayStart, $todayEnd])
+            ->orderByDesc('id')
+            ->get();
+        foreach ($virtualClaims as $row) {
+            $meta = is_array($row->metadata) ? $row->metadata : [];
+            $nested = is_array($meta['meta'] ?? null) ? $meta['meta'] : [];
+            $usdt = bcadd((string) $row->amount, '0', 6);
+            $race = bcadd((string) ($meta['race_amount'] ?? $nested['race_amount'] ?? '0'), '0', 6);
+            $stake = (int) ($meta['stake_index'] ?? $nested['stake_index'] ?? 0);
+            $totalRace = bcadd($totalRace, $race, 6);
+            $totalClaimUsd = bcadd($totalClaimUsd, $usdt, 6);
+            $todayRace = bcadd($todayRace, $race, 6);
+            $todayClaimUsd = bcadd($todayClaimUsd, $usdt, 6);
+            $todayCount++;
+            $todayItems[] = [
+                'id' => 'v'.$row->id,
+                'source' => 'virtual',
+                'claimed_at' => $row->created_at?->toIso8601String(),
+                '_ts' => $row->created_at?->getTimestamp() ?? 0,
+                'stake_index' => $stake,
+                'days_paid' => (int) ($meta['days'] ?? $nested['days'] ?? 1),
+                'race' => $race,
+                'value_at_claim_usd' => $usdt,
+                'value_now_usd' => bccomp($race, '0', 6) > 0
+                    ? bcmul($race, $rate, 4)
+                    : number_format((float) $usdt, 4, '.', ''),
+                'tx_hash' => null,
+            ];
+        }
+
+        $lifetimeCount = count($items) + $virtualClaims->count();
         $items = array_map(static function (array $it): array {
             unset($it['_ts']);
 
             return $it;
         }, $todayItems);
 
-        [$todayStart, $todayEnd] = $this->todayWindowInClaimTz();
         $compounds = app(CompoundTransactionRows::class)->dashboardItems($user, $todayStart, $todayEnd);
 
         return [

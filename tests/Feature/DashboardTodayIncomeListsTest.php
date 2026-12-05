@@ -403,6 +403,36 @@ class DashboardTodayIncomeListsTest extends TestCase
                 ->where('day_total_usd', '4.85'));
     }
 
+    public function test_dashboard_staking_today_includes_virtual_income_claim(): void
+    {
+        config(['app.timezone' => 'Asia/Kolkata']);
+        date_default_timezone_set('Asia/Kolkata');
+        Carbon::setTestNow(Carbon::parse('2026-12-05 13:50:00', 'Asia/Kolkata'));
+
+        $user = User::factory()->create(['id_activated_at' => now()]);
+        $claim = $this->postIncomeClaim($user, '4.8537');
+        $claim->forceFill([
+            'created_at' => Carbon::parse('2026-12-05 04:15:06', 'Asia/Kolkata')->utc(),
+        ])->save();
+
+        $this->mock(RaceCoinService::class, function ($mock): void {
+            $mock->shouldReceive('currentBalance')->andReturn('0');
+            $mock->shouldReceive('priceUsd')->andReturn(0.66);
+            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.6600');
+            $mock->shouldReceive('liveSwapPriceUsd')->andReturn(0.66);
+        });
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Dashboard')
+                ->where('summary.daily_claims.today_count', 1)
+                ->where('summary.daily_claims.today_value_claim_usd', '4.853700')
+                ->where('summary.daily_claims.items.0.id', 'v'.$claim->id)
+                ->where('summary.daily_claims.items.0.source', 'virtual'));
+    }
+
     public function test_dashboard_shows_completed_withdrawal_totals(): void
     {
         $user = User::factory()->create(['id_activated_at' => now()]);
