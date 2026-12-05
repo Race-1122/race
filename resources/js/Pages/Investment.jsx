@@ -146,24 +146,14 @@ function stakeDayProgress(row) {
 function StakeReleaseStatus({ row }) {
     const progress = stakeDayProgress(row);
     if (!progress) {
-        return (
-            <div>
-                <span>Active</span>
-                <p className="mt-0.5 text-[10px] font-medium normal-case text-fintech-muted">Flexible · no release date</p>
-            </div>
-        );
+        return <span>Active</span>;
     }
 
     return (
         <div>
             <span>Active</span>
-            <p className="mt-0.5 text-[10px] font-semibold normal-case leading-snug text-sky-800">
-                {progress.left === 0
-                    ? 'Your staking releases today'
-                    : `Your staking releases in ${progress.left} day${progress.left === 1 ? '' : 's'}`}
-            </p>
-            <p className="text-[10px] font-medium normal-case text-fintech-muted">
-                {progress.passed} days passed · {progress.left} days left
+            <p className="mt-0.5 text-[10px] font-semibold normal-case text-sky-800">
+                {progress.left === 0 ? 'Releases today' : `${progress.left} days left`}
             </p>
         </div>
     );
