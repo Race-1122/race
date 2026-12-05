@@ -750,7 +750,7 @@ export default function Dashboard({
         {
             title: 'RACE coin price',
             value: formatRacePriceUsd(summary.race_coin_price_usd),
-            sub: 'Internal Swap live price',
+            sub: 'Swap live price',
             tintClass: 'bg-cyan-400/25',
             icon: (
                 <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.75}>
