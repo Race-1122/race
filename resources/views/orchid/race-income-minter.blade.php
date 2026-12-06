@@ -90,7 +90,7 @@
     </p>
     <p class="small mb-3" style="word-break:break-all"><code class="user-select-all">{{ $calldata }}</code></p>
     <ol class="small mb-3">
-        <li>{{ __('TokenPocket mein Multisig signer wallet (5 mein se).') }}</li>
+        <li>{{ __('Multisig signer wallet in TokenPocket (1 of 5).') }}</li>
         <li>{{ __('1. Submit — Multisig pe; inner target = IncomeModule address.') }}</li>
         <li>{{ __('2nd / 3rd signer: Confirm. 3/3 pe execute.') }}</li>
         <li>{{ __('Refresh → isPoster = true, then enable mint-on-withdraw.') }}</li>

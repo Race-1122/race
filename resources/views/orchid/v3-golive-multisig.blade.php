@@ -26,7 +26,7 @@
     <p class="mb-1 small"><strong>InternalSwap:</strong> <code class="user-select-all">{{ $internal_swap }}</code></p>
     <p class="mb-1 small"><strong>IncomeModule:</strong> <code class="user-select-all">{{ $income_module }}</code></p>
     <p class="mb-1 small"><strong>Poster EOA:</strong> <code class="user-select-all">{{ $poster ?: '— set RACE_INCOME_MINTER_ADDRESS' }}</code></p>
-    <p class="mb-0 small text-muted">{{ __('Purane coins / old balances yahan migrate nahi ho rahe — sirf naya stack wire.') }}</p>
+    <p class="mb-0 small text-muted">{{ __('Old coins / old balances are not migrated here — only the new stack is wired.') }}</p>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
@@ -52,11 +52,11 @@
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Execute kyun nahi chal raha tha') }}</h5>
+    <h5 class="mb-2">{{ __('Why Execute was not running') }}</h5>
     <ul class="small mb-0">
-        <li>{{ __('Chain pe 3 ALAG Multisig wallets Confirm hone chahiye — 1 ya 2 pe Execute revert (need 3).') }}</li>
-        <li>{{ __('Har step pe Submit sirf 1 baar. Phir Find Op / same Op id pe Confirm.') }}</li>
-        <li>{{ __('Neeche yellow button = abhi wahi dabao. Chain sync / Find Op use karo.') }}</li>
+        <li>{{ __('3 DIFFERENT Multisig wallets must Confirm on-chain — Execute reverts with 1 or 2 (need 3).') }}</li>
+        <li>{{ __('Submit only once per step. Then Find Op / Confirm on the same Op id.') }}</li>
+        <li>{{ __('The yellow button below is the one to press now. Use chain sync / Find Op.') }}</li>
     </ul>
 </div>
 

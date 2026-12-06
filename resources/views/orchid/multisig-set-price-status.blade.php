@@ -6,13 +6,13 @@
 
 <div class="alert alert-info">
     <strong>{{ __('Naya design') }}:</strong>
-    {{ __('Redeployed InternalSwap pe admin price set zaroori nahi — trade price auto = pool USDT ÷ RACE. Yeh page sirf emergency / empty-pool fallback hai.') }}
+    {{ __('A redeployed InternalSwap does not need an admin price — the trade price is pool USDT ÷ RACE. This page is only an emergency / empty-pool fallback.') }}
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Live vault (purana contract pe Multisig set abhi bhi kaam karta hai)') }}</h5>
+    <h5 class="mb-2">{{ __('Live vault (Multisig set still works on the current contract)') }}</h5>
     <p class="small mb-2">
-        {{ __('Purane live InternalSwap me auto USDT÷RACE nahi hai. Naya code deploy hone tak yahan Multisig se rate set karo.') }}
+        {{ __('The current live InternalSwap has no auto USDT÷RACE. Set the rate here with the Multisig until the new code is deployed.') }}
     </p>
     <p class="small mb-1"><strong>{{ __('On-chain price ab') }}:</strong> {{ $live['price'] ?? '—' }} USDT / RACE</p>
     <p class="small mb-1"><strong>{{ __('Pool') }}:</strong> {{ $live['reserve_race'] ?? '—' }} RACE + {{ $live['reserve_usdt'] ?? '—' }} USDT</p>
@@ -20,7 +20,7 @@
         <strong>{{ __('LP ratio (USDT÷RACE)') }}:</strong>
         {{ $live['suggested'] ?? '—' }}
         @if (!empty($live['suggested']))
-            — {{ __('yahi set karna natural hai (e.g. 10÷25 = 0.4)') }}
+            — {{ __('this is the natural value to set (e.g. 10÷25 = 0.4)') }}
         @endif
     </p>
     @if (!empty($live['error']))
@@ -30,5 +30,5 @@
 
 <div class="alert alert-success">
     <strong>{{ __('Easy') }}:</strong>
-    {{ __('Upar “Use LP ratio” dabao → neeche Multisig Submit → Confirm → Execute. Phir user panel naya price dikhayega.') }}
+    {{ __('Press “Use LP ratio” above → then Multisig Submit → Confirm → Execute below. The user panel will then show the new price.') }}
 </div>

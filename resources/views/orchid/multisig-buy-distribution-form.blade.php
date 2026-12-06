@@ -31,7 +31,7 @@
                 @if ($step1Done)
                     <p class="mb-0"><span class="badge bg-success">{{ __('LAGI HUI — wallets on-chain set') }}</span></p>
                 @else
-                    <p class="mb-0"><span class="badge bg-warning text-dark">{{ __('NAHI LAGI — pehle wallets set karo') }}</span></p>
+                    <p class="mb-0"><span class="badge bg-warning text-dark">{{ __('NOT SET — set the wallets first') }}</span></p>
                 @endif
             </div>
         </div>
@@ -41,7 +41,7 @@
                 @if ($step2Done)
                     <p class="mb-0"><span class="badge bg-success">{{ __('LAGI HUI — split ON (BUY pe 55/45)') }}</span></p>
                 @else
-                    <p class="mb-0"><span class="badge bg-secondary">{{ __('NAHI LAGI — START abhi pending') }}</span></p>
+                    <p class="mb-0"><span class="badge bg-secondary">{{ __('NOT SET — START is still pending') }}</span></p>
                 @endif
             </div>
         </div>
@@ -97,9 +97,9 @@
 
 {{-- 4 boxes + 2 big step buttons --}}
 <div class="bg-white rounded shadow-sm p-4 mb-3 border border-primary">
-    <h5 class="mb-1">{{ __('4 addresses yahan daalo (45%)') }}</h5>
+    <h5 class="mb-1">{{ __('Enter the 4 addresses here (45%)') }}</h5>
     <p class="small text-muted mb-3">
-        {{ __('55% liquidity automatically InternalSwap me jati hai — uske liye address nahi chahiye.') }}
+        {{ __('55% liquidity goes to InternalSwap automatically — no address is required for that share.') }}
     </p>
 
     <div class="mb-3">
@@ -130,13 +130,13 @@
     <div class="alert {{ $nextStep === 1 ? 'alert-warning' : ($nextStep === 2 ? 'alert-success' : 'alert-secondary') }} py-2">
         @if ($nextStep === 1)
             <strong>{{ __('ABHI PEHLE BUTTON ① CLICK KARO') }}</strong>
-            — {{ __('wallets Multisig pe set. Phir neeche Submit → Confirm → Execute.') }}
+            — {{ __('wallets are set on the Multisig. Then Submit → Confirm → Execute below.') }}
         @elseif ($nextStep === 2)
             <strong>{{ __('ABHI DOOSRA BUTTON ② CLICK KARO') }}</strong>
-            — {{ __('START split. Phir neeche Submit → Confirm → Execute.') }}
+            — {{ __('START the split. Then Submit → Confirm → Execute below.') }}
         @else
             <strong>{{ __('Dono Multisig lag chuke') }}</strong>
-            — {{ __('BUY pe 55/45 chal raha hai. Neeche Pause / Swap controls optional.') }}
+            — {{ __('BUY is running 55/45. Pause / Swap controls below are optional.') }}
         @endif
     </div>
 
@@ -148,7 +148,7 @@
                 style="{{ $nextStep === 1 ? 'outline:4px solid #ffc107; box-shadow:0 0 0 4px rgba(255,193,7,.35);' : '' }}">
             <span class="fs-4 fw-bold d-block">① {{ __('PEHLE YE CLICK — wallets Multisig set') }}</span>
             <span class="small d-block mt-1">
-                {{ __('4 address prepare → neeche Multisig 3/3 Execute. Status:') }}
+                {{ __('Prepare 4 addresses → Multisig 3/3 Execute below. Status:') }}
                 @if ($step1Done)
                     <span class="badge bg-success">{{ __('Multisig LAGI') }}</span>
                 @else
@@ -162,14 +162,14 @@
                 formmethod="post"
                 class="btn btn-lg {{ $nextStep === 2 ? 'btn-success' : 'btn-outline-success' }} text-start py-3"
                 style="{{ $nextStep === 2 ? 'outline:4px solid #198754; box-shadow:0 0 0 4px rgba(25,135,84,.35);' : '' }}"
-                @if (! $step1Done) title="{{ __('Pehle STEP 1 complete karo') }}" @endif>
+                @if (! $step1Done) title="{{ __('Complete STEP 1 first') }}" @endif>
             <span class="fs-4 fw-bold d-block">② {{ __('PHIR YE CLICK — START split') }}</span>
             <span class="small d-block mt-1">
-                {{ __('Split ON prepare → neeche Multisig 3/3 Execute. Status:') }}
+                {{ __('Prepare split ON → Multisig 3/3 Execute below. Status:') }}
                 @if ($step2Done)
                     <span class="badge bg-success">{{ __('Multisig LAGI (ON)') }}</span>
                 @else
-                    <span class="badge bg-dark">{{ __('Multisig NAHI / OFF') }}</span>
+                    <span class="badge bg-dark">{{ __('Multisig NOT SET / OFF') }}</span>
                 @endif
             </span>
         </button>
@@ -198,6 +198,6 @@
 <div class="alert alert-info">
     <strong>{{ __('Prepared Multisig op ready') }}:</strong> {{ $preparedTitle }}
     <br>
-    <span class="small">{{ __('Ab neeche yellow highlight: 1 Submit → 2 Confirm → 3 Execute. Jab tak Execute nahi, Multisig chain pe “lagi” nahi maani jayegi.') }}</span>
+    <span class="small">{{ __('Yellow highlight below: 1 Submit → 2 Confirm → 3 Execute. Until Execute, the Multisig is not applied on-chain.') }}</span>
 </div>
 @endif

@@ -57,8 +57,8 @@ class AdminMultisigIncomeOpsScreen extends Screen
             'storage_prefix' => 'race.ms.income',
             'page_title' => __('Income / Poster'),
             'page_note' => $poster !== ''
-                ? __('Poster EOA: '.$poster.' — server pe RACE_INCOME_MINTER_* set hona chahiye.')
-                : __('Pehle .env me RACE_INCOME_MINTER_ADDRESS set karo.'),
+                ? __('Poster EOA: '.$poster.' — RACE_INCOME_MINTER_* must be set on the server.')
+                : __('Set RACE_INCOME_MINTER_ADDRESS in .env first.'),
             'back_route' => 'platform.data.multisig-hub',
             'mint_on_withdraw' => (bool) config('race_income_mint.enabled', false),
         ]);

@@ -267,7 +267,7 @@ export default function Withdrawal({
                 const active = String(accounts?.[0] || '').trim().toLowerCase();
                 if (active && active !== from) {
                     setFeeError(
-                        `Wallet ka active account ${active.slice(0, 6)}…${active.slice(-4)} hai, lekin withdraw address ${from.slice(0, 6)}…${from.slice(-4)} hai. Wallet mein wahi account select karo jisme USDT hai, phir dobara try karo.`,
+                        `The active wallet account is ${active.slice(0, 6)}…${active.slice(-4)}, but the withdraw address is ${from.slice(0, 6)}…${from.slice(-4)}. Select the wallet account that holds the USDT, then try again.`,
                     );
                     return;
                 }

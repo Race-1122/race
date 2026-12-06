@@ -33,7 +33,7 @@ class AdminMultisigLiquidityScreen extends Screen
             'ops' => is_array($ops) ? $ops : [],
             'storage_prefix' => 'race.ms.liq',
             'page_title' => __('Liquidity withdraw'),
-            'page_note' => __('InternalSwap se RACE/USDT nikaalo (Multisig-only). addLiquidity deploy-admin wallet se hota hai — yahan nahi.'),
+            'page_note' => __('Withdraw RACE/USDT from InternalSwap (Multisig only). addLiquidity is done from the deploy-admin wallet — not here.'),
             'back_route' => 'platform.data.multisig-hub',
         ]);
     }
@@ -127,7 +127,7 @@ class AdminMultisigLiquidityScreen extends Screen
         ]];
 
         Session::put('multisig_liquidity_ops', $ops);
-        Toast::info('Prepared. Neeche Submit → Confirm → Execute.');
+        Toast::info('Prepared. Submit → Confirm → Execute below.');
     }
 
     public function clearPrepared(): void

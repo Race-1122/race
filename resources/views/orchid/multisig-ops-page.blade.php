@@ -14,7 +14,7 @@
         <p class="small text-muted mb-2">{{ $pageNote }}</p>
     @endif
     <p class="small mb-0 text-primary fw-bold">
-        {{ __('Neeche yellow highlight wala button = ABHI wahi click karo. Guide har click ke baad update hoga.') }}
+        {{ __('The yellow highlighted button below is the one to click now. The guide updates after every click.') }}
     </p>
 </div>
 

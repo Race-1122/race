@@ -14,14 +14,14 @@
 </div>
 
 <div class="alert alert-warning">
-    <strong>{{ __('Multisig nahi') }}</strong> —
+    <strong>{{ __('Not Multisig') }}</strong> —
     {{ __('Sirf deploy-admin wallet connect karke Approve + addLiquidity. Wallet must be:') }}
     <code class="user-select-all">{{ $adminWallet }}</code>
 </div>
 
 <div class="alert alert-warning">
     <strong>{{ __('Price') }}:</strong>
-    {{ __('Naya InternalSwap (auto USDT÷RACE) deploy hone ke baad admin price set nahi chahiye. Purane live vault pe abhi Multisig Set swap price alag se karna padta hai.') }}
+    {{ __('After the new InternalSwap (auto USDT÷RACE) is deployed, an admin price set is not required. The current live vault still needs a separate Multisig Set swap price.') }}
     <a class="btn btn-sm btn-outline-danger ms-2" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Set swap price (live fallback)') }}</a>
 </div>
 
@@ -39,7 +39,7 @@
 <div class="bg-white rounded shadow-sm p-4 mb-3 border border-primary">
     <h5 class="mb-3">{{ __('Add RACE + USDT') }}</h5>
     <p class="small text-muted mb-3">
-        {{ __('Dono amounts > 0 zaroori. Pehle admin wallet me USDT/RACE rakho, phir neeche buttons.') }}
+        {{ __('Both amounts must be greater than 0. Keep USDT/RACE in the admin wallet first, then use the buttons below.') }}
     </p>
 
     <div class="row g-3 mb-3">
@@ -163,7 +163,7 @@
         try {
             const from = await connect();
             const raceWei = toWei18(document.getElementById('liq-race').value);
-            if (raceWei <= 0n) throw new Error('RACE amount > 0 chahiye');
+            if (raceWei <= 0n) throw new Error('RACE amount must be greater than 0');
             setStatus('Approving RACE…');
             await send(from, race, encodeApprove(internal, raceWei));
             setStatus('RACE approve OK. Ab ③ Approve USDT.');
@@ -176,7 +176,7 @@
         try {
             const from = await connect();
             const usdtWei = toWei18(document.getElementById('liq-usdt').value);
-            if (usdtWei <= 0n) throw new Error('USDT amount > 0 chahiye');
+            if (usdtWei <= 0n) throw new Error('USDT amount must be greater than 0');
             setStatus('Approving USDT…');
             await send(from, usdt, encodeApprove(internal, usdtWei));
             setStatus('USDT approve OK. Ab ④ Add liquidity.');

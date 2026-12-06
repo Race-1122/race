@@ -20,5 +20,5 @@
 </div>
 
 <div class="alert alert-info small mb-0">
-    {{ __('Har page ke andar Multisig Approve buttons hain: Submit → Confirm → Execute. Website khud Multisig se paise nahi nikaalti — sirf calldata + wallet buttons.') }}
+    {{ __('Each page has Multisig Approve buttons: Submit → Confirm → Execute. The website does not move funds from the Multisig — it only provides calldata and wallet buttons.') }}
 </div>

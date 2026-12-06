@@ -146,7 +146,7 @@ class AdminMultisigWithdrawFundsScreen extends Screen
         }
 
         Session::put('multisig_withdraw_ops', $ops);
-        Toast::info('Prepared. Neeche Submit → Confirm → Execute.');
+        Toast::info('Prepared. Submit → Confirm → Execute below.');
     }
 
     public function clearPrepared(): void

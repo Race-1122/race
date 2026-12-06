@@ -214,7 +214,7 @@ class AdminV3GoLiveMultisigScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Ek page — Multisig V3 wiring. Har step: Submit → Confirm (3 wallets) → Execute. Purana token/balances touch nahi.');
+        return __('One page — Multisig V3 wiring. Each step: Submit → Confirm (3 wallets) → Execute. The old token and balances are not touched.');
     }
 
     /**

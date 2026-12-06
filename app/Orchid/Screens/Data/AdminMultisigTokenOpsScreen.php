@@ -27,7 +27,7 @@ class AdminMultisigTokenOpsScreen extends Screen
             $ops[] = [
                 'id' => 'fee-exempt-ctrl-on',
                 'title' => 'setFeeExempt(Controller, true)',
-                'hint' => 'Controller hops pe transfer tax nahi',
+                'hint' => 'No transfer tax on controller hops',
                 'target' => $race,
                 'calldata' => MultisigAdminContext::setFeeExemptCalldata($controller, true),
                 'value' => '0',

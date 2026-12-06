@@ -35,7 +35,7 @@ class AdminMultisigHubScreen extends Screen
                 ],
                 [
                     'title' => __('Add liquidity'),
-                    'desc' => __('Admin wallet se pool me RACE + USDT daalo'),
+                    'desc' => __('Add RACE + USDT to the pool from the admin wallet'),
                     'route' => 'platform.data.add-liquidity',
                 ],
                 [
@@ -84,7 +84,7 @@ class AdminMultisigHubScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Har kaam alag page — Submit → Confirm (3) → Execute. Confusion nahi.');
+        return __('Each action has its own page — Submit → Confirm (3) → Execute.');
     }
 
     public function commandBar(): iterable

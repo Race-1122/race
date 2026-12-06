@@ -43,7 +43,7 @@ class AdminMultisigBuyDistributionScreen extends Screen
             'default_bps' => RaceDistributionCalldata::defaultCycleBps(),
             'storage_prefix' => 'race.ms.buydist',
             'page_title' => __('BUY USDT split — 55% liquidity + 45% wallets'),
-            'page_note' => __('4 wallets set karo → Prepare → Multisig 3/3 → phir Start. Pause se split band.'),
+            'page_note' => __('Set 4 wallets → Prepare → Multisig 3/3 → then Start. Pause stops the split.'),
             'back_route' => 'platform.data.multisig-hub',
         ]);
     }
@@ -105,14 +105,14 @@ class AdminMultisigBuyDistributionScreen extends Screen
         $ops = [[
             'id' => 'set-dist-cfg-'.substr(md5(implode(',', $wallets)), 0, 8),
             'title' => 'setDistributionConfig — 55/20/10/10/5 + 4 wallets',
-            'hint' => 'Liquidity bucket locked to InternalSwap (wallet[0]=0x0). Execute ke baad Start dabao.',
+            'hint' => 'Liquidity bucket locked to InternalSwap (wallet[0]=0x0). Press Start after Execute.',
             'target' => $ctx['swap_controller'],
             'calldata' => $calldata,
             'value' => '0',
         ]];
 
         Session::put('multisig_buy_dist_ops', $ops);
-        Toast::info('Wallets prepared. Neeche 1 Submit → 2 Confirm → 3 Execute. Phir START split.');
+        Toast::info('Wallets prepared. 1 Submit → 2 Confirm → 3 Execute below. Then START the split.');
     }
 
     public function prepareStart(): void
@@ -127,7 +127,7 @@ class AdminMultisigBuyDistributionScreen extends Screen
         $ops = [[
             'id' => 'dist-start',
             'title' => 'START — setDistributionEnabled(true)',
-            'hint' => 'Pehle wallets set + Execute ho chuke hone chahiye. Iske baad har BUY pe 55/45 split.',
+            'hint' => 'Wallets must be set and Execute must be finished first. After that, every BUY uses the 55/45 split.',
             'target' => $ctx['swap_controller'],
             'calldata' => MultisigAdminContext::setDistributionEnabledCalldata(true),
             'value' => '0',
@@ -237,7 +237,7 @@ class AdminMultisigBuyDistributionScreen extends Screen
                 return null;
             }
             if (isset($seen[$w])) {
-                Toast::error('Duplicate wallet — har category alag address.');
+                Toast::error('Duplicate wallet — each category needs a different address.');
 
                 return null;
             }

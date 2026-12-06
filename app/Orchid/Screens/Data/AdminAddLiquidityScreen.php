@@ -38,7 +38,7 @@ class AdminAddLiquidityScreen extends Screen
 
     public function description(): ?string
     {
-        return __('InternalSwap pool me RACE+USDT daalo — deploy admin wallet se (Multisig nahi).');
+        return __('Add RACE+USDT to the InternalSwap pool from the deploy admin wallet (not the Multisig).');
     }
 
     public function commandBar(): iterable

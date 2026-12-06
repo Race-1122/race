@@ -49,7 +49,7 @@ class AdminMultisigSwapOpsScreen extends Screen
             $ops[] = [
                 'id' => 'dist-on',
                 'title' => 'setDistributionEnabled(true)',
-                'hint' => 'Pehle setDistributionConfig Multisig se set hona chahiye',
+                'hint' => 'setDistributionConfig must be set from the Multisig first',
                 'target' => $c,
                 'calldata' => MultisigAdminContext::setDistributionEnabledCalldata(true),
                 'value' => '0',
@@ -60,7 +60,7 @@ class AdminMultisigSwapOpsScreen extends Screen
             'ops' => $ops,
             'storage_prefix' => 'race.ms.swap',
             'page_title' => __('Swap settings'),
-            'page_note' => __('Pancake / quick toggles. 4 wallets + easy START/PAUSE: BUY 55/45 page use karo.'),
+            'page_note' => __('Pancake / quick toggles. For 4 wallets and easy START/PAUSE, use the BUY 55/45 page.'),
             'back_route' => 'platform.data.multisig-hub',
             'buy_dist_route' => 'platform.data.multisig-buy-distribution',
         ]);

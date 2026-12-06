@@ -32,7 +32,7 @@ class AdminMultisigPauseScreen extends Screen
             $ops[] = [
                 'id' => 'race-unpause',
                 'title' => 'RaceCoin.unpause()',
-                'hint' => 'Token NORMAL (Pancake auto-ON nahi)',
+                'hint' => 'Token NORMAL (Pancake is not auto-ON)',
                 'target' => $ctx['race_token'],
                 'calldata' => MultisigAdminContext::unpauseCalldata(),
                 'value' => '0',
@@ -87,7 +87,7 @@ class AdminMultisigPauseScreen extends Screen
             'ops' => $ops,
             'storage_prefix' => 'race.ms.pause',
             'page_title' => __('Pause / Unpause'),
-            'page_note' => __('Pehle soch ke pause karo. fullPause sabse strong hai.'),
+            'page_note' => __('Pause only after you mean to. fullPause is the strongest option.'),
             'back_route' => 'platform.data.multisig-hub',
         ]);
     }
@@ -99,7 +99,7 @@ class AdminMultisigPauseScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Har contract ka pause alag — 3 Multisig confirms.');
+        return __('Each contract pauses separately — 3 Multisig confirms.');
     }
 
     public function commandBar(): iterable

@@ -37,7 +37,7 @@ class AdminMultisigSetPriceScreen extends Screen
             'draft_price' => $draft,
             'storage_prefix' => 'race.ms.price',
             'page_title' => __('Set InternalSwap price (USDT per RACE)'),
-            'page_note' => __('User panel 0.05 isliye dikhata hai kyunki on-chain priceUsdtPerRace=0.05. Multisig se naya rate set karo.'),
+            'page_note' => __('The user panel shows 0.05 because the on-chain priceUsdtPerRace is 0.05. Set the new rate from the Multisig.'),
             'back_route' => 'platform.data.multisig-hub',
         ]);
     }
@@ -93,7 +93,7 @@ class AdminMultisigSetPriceScreen extends Screen
         $live = $this->readLive((string) ($ctx['internal_swap'] ?? ''));
         $suggested = (string) ($live['suggested'] ?? '');
         if ($suggested === '' || $suggested === '0') {
-            Toast::error('Pool empty — pehle liquidity add karo.');
+            Toast::error('Pool is empty — add liquidity first.');
 
             return;
         }
@@ -130,7 +130,7 @@ class AdminMultisigSetPriceScreen extends Screen
             'calldata' => MultisigAdminContext::setPriceUsdtPerRaceCalldata($wei),
             'value' => '0',
         ]]);
-        Toast::info('Prepared '.$priceHuman.' USDT/RACE. Neeche Submit → Confirm → Execute.');
+        Toast::info('Prepared '.$priceHuman.' USDT/RACE. Submit → Confirm → Execute below.');
     }
 
     private function toWei18(string $human): string

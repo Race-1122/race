@@ -11,13 +11,13 @@
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Yahan kya set hota hai') }}</h5>
+    <h5 class="mb-2">{{ __('What is set here') }}</h5>
     <p class="small mb-2">
-        {{ __('User jab BUY kare: USDT ka 55% InternalSwap liquidity me, baaki 45% neeche 4 wallets me (20% + 10% + 10% + 5%). % locked hain — sirf addresses Multisig se set.') }}
+        {{ __('When a user BUYs: 55% of the USDT goes to InternalSwap liquidity, and the other 45% goes to the 4 wallets below (20% + 10% + 10% + 5%). The percentages are locked — only the addresses are set by the Multisig.') }}
     </p>
     <ol class="small mb-0">
-        <li>{{ __('4 wallets bharo → “1) Prepare: set 4 wallets” → Submit/Confirm/Execute') }}</li>
-        <li>{{ __('Phir “2) Prepare: START split” → Submit/Confirm/Execute — tab se har BUY pe split') }}</li>
+        <li>{{ __('Fill 4 wallets → “1) Prepare: set 4 wallets” → Submit/Confirm/Execute') }}</li>
+        <li>{{ __('Then “2) Prepare: START split” → Submit/Confirm/Execute — every BUY splits after that') }}</li>
         <li>{{ __('PAUSE split = distribution OFF. Swap PAUSE = Controller pause (buy/sell band)') }}</li>
     </ol>
 </div>
@@ -76,14 +76,14 @@
         </table>
     </div>
     <p class="small text-muted mt-2 mb-0">
-        {{ __('Liquidity row hamesha 0x0 rehti hai — 55% seedha InternalSwap vault me jata hai, alag EOA nahi.') }}
+        {{ __('The liquidity row stays 0x0 — 55% goes straight to the InternalSwap vault, not to a separate EOA.') }}
     </p>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3 border border-primary">
     <h5 class="mb-2 text-primary">{{ __('Step guide') }}</h5>
-    <p class="small mb-1"><strong>1.</strong> {{ __('Neeche 4 address bharo') }}</p>
+    <p class="small mb-1"><strong>1.</strong> {{ __('Fill in the 4 addresses below') }}</p>
     <p class="small mb-1"><strong>2.</strong> {{ __('Upar “1) Prepare: set 4 wallets”') }}</p>
-    <p class="small mb-1"><strong>3.</strong> {{ __('Page ke neeche yellow button: Submit → Confirm → Execute') }}</p>
-    <p class="small mb-0"><strong>4.</strong> {{ __('Phir “2) Prepare: START split” same Multisig flow') }}</p>
+    <p class="small mb-1"><strong>3.</strong> {{ __('Yellow button at the bottom of the page: Submit → Confirm → Execute') }}</p>
+    <p class="small mb-0"><strong>4.</strong> {{ __('Then “2) Prepare: START split” using the same Multisig flow') }}</p>
 </div>
