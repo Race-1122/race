@@ -330,6 +330,8 @@ class CommunityLeadershipTest extends TestCase
         $this->assertSame('L1', $props['rows'][0]['rank_code']);
         $this->assertSame('L11', $props['rows'][10]['rank_code']);
         $this->assertArrayHasKey('live_self_hold_usd', $props);
+        $this->assertArrayHasKey('team_rank_levels', $props);
+        $this->assertSame([], $props['team_rank_levels']);
         $this->assertArrayNotHasKey('live', $props);
 
         $this->actingAs($user)

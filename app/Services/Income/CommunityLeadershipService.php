@@ -8,6 +8,7 @@ use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Support\RewardPlan;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class CommunityLeadershipService
 {
@@ -574,6 +575,7 @@ class CommunityLeadershipService
 
         return [
             'program_name' => 'Community Leadership',
+            'team_rank_levels' => $this->teamRankLevelsFor((int) $user->id),
             'live_self_hold_usd' => $self,
             'team_volume_usd' => $team,
             'team_daily_roi_usd' => $teamDailyRoi,
@@ -588,6 +590,163 @@ class CommunityLeadershipService
                 'lapse_message' => null,
             ],
         ];
+    }
+
+    /**
+     * How many downline members at each team level hold each leadership rank.
+     * A member is counted once, at their highest rank.
+     *
+     * @return list<array{level: int, users: int, no_rank: int, ranks: array<int, int>}>
+     */
+    public function teamRankLevelsFor(int $userId): array
+    {
+        $byLevel = [];
+        $depthOf = [];
+        $activated = [];
+        $childrenOf = [];
+        $parentIds = [$userId];
+
+        for ($depth = 1; $depth <= 100 && count($depthOf) < ReferralTree::UNLIMITED_DEPTH_SAFETY_CAP; $depth++) {
+            if ($parentIds === []) {
+                break;
+            }
+
+            $children = User::query()
+                ->whereIn('referred_by', $parentIds)
+                ->get(['id', 'referred_by', 'participation_activated_at']);
+
+            if ($children->isEmpty()) {
+                break;
+            }
+
+            $next = [];
+            foreach ($children as $child) {
+                $id = (int) $child->id;
+                if ($id === $userId || isset($depthOf[$id])) {
+                    continue;
+                }
+                $depthOf[$id] = $depth;
+                $activated[$id] = $child->participation_activated_at !== null;
+                $parent = (int) $child->referred_by;
+                $childrenOf[$parent][] = $id;
+                $byLevel[$depth][] = $id;
+                $next[] = $id;
+            }
+            $parentIds = $next;
+        }
+
+        $ids = array_keys($depthOf);
+        if ($ids === []) {
+            return [];
+        }
+
+        $min = number_format(RewardPlan::participationQualifyingMinUsd(), 2, '.', '');
+        $selfHold = Investment::query()
+            ->whereIn('user_id', $ids)
+            ->where('status', Investment::STATUS_ACTIVE)
+            ->where('amount_usd', '>=', $min)
+            ->groupBy('user_id')
+            ->selectRaw('user_id, SUM(amount_usd) as total')
+            ->pluck('total', 'user_id');
+
+        $ownVolume = [];
+        foreach ($ids as $id) {
+            $ownVolume[$id] = 0.0;
+        }
+        foreach (Investment::query()->whereIn('user_id', $ids)->groupBy('user_id')->selectRaw('user_id, SUM(amount_usd) as total')->pluck('total', 'user_id') as $id => $total) {
+            $ownVolume[(int) $id] += (float) $total;
+        }
+        if (Schema::hasTable('blockchain_participations')) {
+            foreach (\App\Models\BlockchainParticipation::query()
+                ->whereIn('user_id', $ids)
+                ->whereNull('investment_id')
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(principal_usdt) as total')
+                ->pluck('total', 'user_id') as $id => $total) {
+                $ownVolume[(int) $id] += (float) $total;
+            }
+        }
+        if (Schema::hasTable('blockchain_engine_stakes')) {
+            foreach (\App\Models\BlockchainEngineStake::query()
+                ->whereIn('user_id', $ids)
+                ->where('source_type', \App\Models\BlockchainEngineStake::SOURCE_WALLET_RACE)
+                ->where(function ($q) {
+                    $q->where('withdrawn', false)->orWhereNull('withdrawn');
+                })
+                ->where(function ($q) {
+                    $q->whereNull('status')
+                        ->orWhere('status', '!=', \App\Models\BlockchainEngineStake::STATUS_WITHDRAWN);
+                })
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(principal_usdt) as total')
+                ->pluck('total', 'user_id') as $id => $total) {
+                $ownVolume[(int) $id] += (float) $total;
+            }
+        }
+
+        $teamVolume = [];
+        $sumTeam = function (int $id) use (&$sumTeam, &$teamVolume, $childrenOf, $ownVolume): float {
+            if (isset($teamVolume[$id])) {
+                return $teamVolume[$id];
+            }
+            $sum = 0.0;
+            foreach ($childrenOf[$id] ?? [] as $childId) {
+                $sum += ($ownVolume[$childId] ?? 0) + $sumTeam($childId);
+            }
+
+            return $teamVolume[$id] = $sum;
+        };
+
+        $directs = [];
+        foreach ($childrenOf as $parent => $childIds) {
+            $n = 0;
+            foreach ($childIds as $childId) {
+                if (! empty($activated[$childId])) {
+                    $n++;
+                }
+            }
+            $directs[(int) $parent] = $n;
+        }
+
+        $rankRules = RewardPlan::communityLeadershipRanks();
+        $rows = [];
+        ksort($byLevel);
+        foreach ($byLevel as $level => $memberIds) {
+            $rankCounts = [];
+            for ($rank = 1; $rank <= 11; $rank++) {
+                $rankCounts[$rank] = 0;
+            }
+            $noRank = 0;
+            foreach ($memberIds as $id) {
+                $self = number_format((float) ($selfHold[$id] ?? 0), 2, '.', '');
+                $team = number_format($sumTeam($id), 2, '.', '');
+                $direct = (int) ($directs[$id] ?? 0);
+                $achieved = 0;
+                if ($direct >= RewardPlan::communityLeadershipMinDirects()) {
+                    foreach ($rankRules as $rule) {
+                        $needSelf = number_format((float) ($rule['self_hold_usd'] ?? 0), 2, '.', '');
+                        $needTeam = number_format((float) ($rule['team_volume_usd'] ?? 0), 2, '.', '');
+                        $needDirect = (int) ($rule['direct_required'] ?? 0);
+                        if (bccomp($self, $needSelf, 2) >= 0 && bccomp($team, $needTeam, 2) >= 0 && $direct >= $needDirect) {
+                            $achieved = (int) ($rule['level'] ?? 0);
+                        }
+                    }
+                }
+                if ($achieved >= 1 && $achieved <= 11) {
+                    $rankCounts[$achieved]++;
+                } else {
+                    $noRank++;
+                }
+            }
+            $rows[] = [
+                'level' => (int) $level,
+                'users' => count($memberIds),
+                'no_rank' => $noRank,
+                'ranks' => $rankCounts,
+            ];
+        }
+
+        return $rows;
     }
 
     public function currentPeriodKey(): string
