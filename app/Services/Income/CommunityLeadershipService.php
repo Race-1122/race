@@ -575,7 +575,7 @@ class CommunityLeadershipService
 
         return [
             'program_name' => 'Community Leadership',
-            'team_rank_levels' => $this->teamRankLevelsFor((int) $user->id),
+            'team_ranked_members' => $this->teamRankLevelsFor((int) $user->id),
             'live_self_hold_usd' => $self,
             'team_volume_usd' => $team,
             'team_daily_roi_usd' => $teamDailyRoi,
@@ -593,16 +593,16 @@ class CommunityLeadershipService
     }
 
     /**
-     * How many downline members at each team level hold each leadership rank.
-     * A member is counted once, at their highest rank.
+     * Downline members who hold a leadership rank, once each at their highest rank.
      *
-     * @return list<array{level: int, users: int, no_rank: int, ranks: array<int, int>}>
+     * @return list<array{member_number: string, level: int, rank: int}>
      */
     public function teamRankLevelsFor(int $userId): array
     {
         $byLevel = [];
         $depthOf = [];
         $activated = [];
+        $memberNumber = [];
         $childrenOf = [];
         $parentIds = [$userId];
 
@@ -613,7 +613,7 @@ class CommunityLeadershipService
 
             $children = User::query()
                 ->whereIn('referred_by', $parentIds)
-                ->get(['id', 'referred_by', 'participation_activated_at']);
+                ->get(['id', 'member_number', 'referred_by', 'participation_activated_at']);
 
             if ($children->isEmpty()) {
                 break;
@@ -626,6 +626,7 @@ class CommunityLeadershipService
                     continue;
                 }
                 $depthOf[$id] = $depth;
+                $memberNumber[$id] = (string) ($child->member_number ?: $id);
                 $activated[$id] = $child->participation_activated_at !== null;
                 $parent = (int) $child->referred_by;
                 $childrenOf[$parent][] = $id;
@@ -712,11 +713,6 @@ class CommunityLeadershipService
         $rows = [];
         ksort($byLevel);
         foreach ($byLevel as $level => $memberIds) {
-            $rankCounts = [];
-            for ($rank = 1; $rank <= 11; $rank++) {
-                $rankCounts[$rank] = 0;
-            }
-            $noRank = 0;
             foreach ($memberIds as $id) {
                 $self = number_format((float) ($selfHold[$id] ?? 0), 2, '.', '');
                 $team = number_format($sumTeam($id), 2, '.', '');
@@ -733,18 +729,18 @@ class CommunityLeadershipService
                     }
                 }
                 if ($achieved >= 1 && $achieved <= 11) {
-                    $rankCounts[$achieved]++;
-                } else {
-                    $noRank++;
+                    $rows[] = [
+                        'member_number' => $memberNumber[$id] ?? (string) $id,
+                        'level' => (int) $level,
+                        'rank' => $achieved,
+                    ];
                 }
             }
-            $rows[] = [
-                'level' => (int) $level,
-                'users' => count($memberIds),
-                'no_rank' => $noRank,
-                'ranks' => $rankCounts,
-            ];
         }
+
+        usort($rows, function (array $a, array $b): int {
+            return [$b['rank'], $a['level'], $a['member_number']] <=> [$a['rank'], $b['level'], $b['member_number']];
+        });
 
         return $rows;
     }

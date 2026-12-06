@@ -31,8 +31,7 @@ export default function LeadershipLiveData(props) {
     const rows = live.rows ?? live.ladder ?? [];
     const closing = live.closing ?? {};
     const selfHold = live.live_self_hold_usd ?? live.self_hold_usd;
-    const teamRankLevels = live.team_rank_levels ?? [];
-    const rankHeaders = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    const rankedMembers = live.team_ranked_members ?? [];
 
     return (
         <AuthenticatedLayout
@@ -94,53 +93,29 @@ export default function LeadershipLiveData(props) {
 
                 <div className="overflow-hidden rounded-xl border border-slate-200/90 shadow-sm">
                     <div className="px-4 py-3 sm:px-5" style={{ backgroundColor: NAVY }}>
-                        <h2 className="font-poppins text-sm font-bold text-white sm:text-base">Team ranks by level</h2>
-                        <p className="text-[11px] text-sky-200/85">
-                            How many members on each team level hold each leadership rank
-                        </p>
+                        <h2 className="font-poppins text-sm font-bold text-white sm:text-base">Ranked team members</h2>
+                        <p className="text-[11px] text-sky-200/85">Only members who have achieved a leadership rank</p>
                     </div>
-                    <MemberTableScroll>
-                        <table className="w-full min-w-[720px] text-left text-xs lg:text-sm">
-                            <thead>
-                                <tr className="border-b border-slate-200 bg-slate-100/90 text-fintech-muted">
-                                    <th className="px-3 py-2.5 font-semibold">Level</th>
-                                    <th className="px-3 py-2.5 font-semibold">Members</th>
-                                    <th className="px-3 py-2.5 font-semibold">No rank</th>
-                                    {rankHeaders.map((rank) => (
-                                        <th key={rank} className="px-3 py-2.5 font-semibold">
-                                            Rank {rank}
-                                        </th>
-                                    ))}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {teamRankLevels.length === 0 ? (
-                                    <tr>
-                                        <td colSpan={14} className="px-3 py-8 text-center text-sm text-fintech-muted">
-                                            No team members yet.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    teamRankLevels.map((row, i) => (
-                                        <tr
-                                            key={row.level}
-                                            style={{ backgroundColor: i % 2 === 0 ? ROW_A : ROW_B }}
-                                            className="border-b border-slate-100/80"
-                                        >
-                                            <td className="px-3 py-2.5 font-bold text-fintech-ink">Level {row.level}</td>
-                                            <td className="px-3 py-2.5 font-semibold text-fintech-ink">{row.users}</td>
-                                            <td className="px-3 py-2.5 text-fintech-muted">{row.no_rank}</td>
-                                            {rankHeaders.map((rank) => (
-                                                <td key={rank} className="px-3 py-2.5 font-semibold text-fintech-ink">
-                                                    {row.ranks?.[rank] ?? 0}
-                                                </td>
-                                            ))}
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                    </MemberTableScroll>
+                    {rankedMembers.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-fintech-muted">No ranked team members yet.</p>
+                    ) : (
+                        <ul className="divide-y divide-slate-100">
+                            {rankedMembers.map((row) => (
+                                <li
+                                    key={`${row.member_number}-${row.level}`}
+                                    className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                                >
+                                    <div>
+                                        <p className="text-sm font-bold text-fintech-ink">{row.member_number}</p>
+                                        <p className="text-[11px] text-fintech-muted">Level {row.level}</p>
+                                    </div>
+                                    <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-900">
+                                        Rank {row.rank}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
                 </div>
 
                 <div className="overflow-hidden rounded-xl border border-slate-200/90 shadow-sm">
