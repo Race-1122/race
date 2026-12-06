@@ -119,6 +119,26 @@ class CommunityLeadershipService
         return $out;
     }
 
+    /**
+     * Share of downline daily ROI that falls inside this rank's fixed team-business limit.
+     * L1 cap $2,000 with $2,500 team volume counts 2,000/2,500 of the staking ROI.
+     *
+     * @param  array<string, mixed>  $rank
+     */
+    private function fixedTeamVolumeRatio(int $leaderId, array $rank): string
+    {
+        $cap = number_format((float) ($rank['team_volume_usd'] ?? 0), 2, '.', '');
+        $actual = $this->downlineTeamVolumeUsd($leaderId);
+        if (bccomp($cap, '0', 2) <= 0 || bccomp($actual, '0', 2) <= 0) {
+            return '0.00000000';
+        }
+        if (bccomp($actual, $cap, 2) <= 0) {
+            return '1.00000000';
+        }
+
+        return bcdiv($cap, $actual, 8);
+    }
+
     public function estimatedDailyPayUsd(string $teamDailyRoiUsd, ?array $rankRow): string
     {
         if ($rankRow === null) {
@@ -159,6 +179,7 @@ class CommunityLeadershipService
         }
 
         $leaderLevel = (int) ($rank['level'] ?? 0);
+        $volumeRatio = $this->fixedTeamVolumeRatio($leaderId, $rank);
         $rank11 = RewardPlan::communityLeadershipRank11RequiredRank();
 
         // Rank 11 + direct Rank 11 → daily Rank 11 income stops; Royalty Achievement path.
@@ -180,7 +201,7 @@ class CommunityLeadershipService
         $legs = [];
 
         foreach ($context['children'][$leaderId] ?? [] as $legRootId) {
-            $legRoi = $context['subtree_daily_roi'][$legRootId] ?? '0.00';
+            $legRoi = bcmul((string) ($context['subtree_daily_roi'][$legRootId] ?? '0.00'), $volumeRatio, 2);
             if (bccomp($legRoi, '0', 2) <= 0) {
                 continue;
             }
@@ -479,7 +500,7 @@ class CommunityLeadershipService
                 'at' => $last->created_at?->toIso8601String(),
                 'period' => is_array($last->meta) ? ($last->meta['period'] ?? null) : null,
             ] : null,
-            'payout_note' => 'Leadership = team daily ROI × rank % (ROI of ROI). '
+            'payout_note' => 'Leadership = staking ROI inside the rank’s fixed team business × rank %. '
                 .'Min '.RewardPlan::communityLeadershipMinDirects().' qualified directs. '
                 .'24-hour distribution cycle (income:pay-community-leadership). '
                 .'Generation gap when downline ranks are lower. '

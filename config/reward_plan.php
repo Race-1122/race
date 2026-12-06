@@ -105,8 +105,9 @@ return [
     | Community Leadership — PDF ranks; pay = team daily ROI × reward_percent
     |--------------------------------------------------------------------------
     | Qualify: self_hold + team_volume + directs. Payout (ROI of ROI):
-    |   sum(downline active stake daily ROI) × rank reward_percent / 100
-    | Team volume / generation depth: unlimited (no fixed L1–L10 cap).
+    |   daily ROI inside the rank's fixed team_volume_usd × rank reward_percent / 100
+    | Team above that fixed amount does not pay until the next rank qualifies.
+    | L1 is $2,000: a $2,500 team still pays 10% of the ROI on $2,000 only.
     | Community referral income remains L1–L10 only.
     |--------------------------------------------------------------------------
     */
