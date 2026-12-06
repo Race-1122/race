@@ -13,6 +13,7 @@ use App\Models\IncomeWalletTransaction;
 use App\Models\Withdrawal;
 use Illuminate\Support\Facades\Schema;
 use App\Services\Income\CompoundTransactionRows;
+use App\Services\Income\StakeMintClaimService;
 use App\Services\Income\RaceCoinService;
 use App\Services\Income\ReferralTree;
 use App\Services\Income\WalletBalanceService;
@@ -379,21 +380,20 @@ class DashboardController extends Controller
                         ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
                 });
 
-            $enginePrincipal = (float) (clone $openEngineStakes)->sum('principal_usdt');
             $engineCount = (int) (clone $openEngineStakes)->count();
-
+            $package = app(StakeMintClaimService::class)->activePackage($user);
             // Overlay compounds stay off-chain until withdraw — fold into Active package USDT.
             $compoundExtra = (float) $compoundSvc->totalExtraPrincipalUsd($user);
-            $enginePrincipalWithCompound = $enginePrincipal + $compoundExtra;
+            $packagePrincipal = (float) $package['principal'] + $compoundExtra;
 
-            if ($enginePrincipalWithCompound > (float) $activePrincipalInvested) {
-                $activePrincipalInvested = number_format($enginePrincipalWithCompound, 2, '.', '');
-            }
-            if ($enginePrincipalWithCompound > (float) $principalInvested) {
-                $principalInvested = number_format($enginePrincipalWithCompound, 2, '.', '');
-            }
-            if ($engineCount > $activeInvestments) {
+            if ($package['count'] > 0 && $packagePrincipal > 0) {
+                $activePrincipalInvested = number_format($packagePrincipal, 2, '.', '');
+                $activeInvestments = $package['count'];
+            } elseif ($engineCount > $activeInvestments) {
                 $activeInvestments = $engineCount;
+            }
+            if ($packagePrincipal > (float) $principalInvested) {
+                $principalInvested = number_format($packagePrincipal, 2, '.', '');
             }
         }
 

@@ -219,6 +219,34 @@ class StakeMintClaimService
         return $targets;
     }
 
+    /**
+     * Active package = one principal per daily-ROI target.
+     * Wallet RACE stays its own row. Engine/ICO uses the synced participation when that is larger.
+     *
+     * @return array{principal: string, count: int}
+     */
+    public function activePackage(User $user): array
+    {
+        $principal = '0';
+        $count = 0;
+        foreach ($this->cronStakeTargetsFromDb($user) as $target) {
+            $participationId = (int) ($target['participation_id'] ?? 0);
+            $stake = $participationId > 0
+                ? $this->readParticipationStake($user, $participationId)
+                : $this->readIndexedStake($user, (int) $target['stake_index'], (int) $target['row_id']);
+            if ($stake === null || bccomp((string) ($stake['principal_usdt'] ?? '0'), '0', 8) <= 0) {
+                continue;
+            }
+            $principal = bcadd($principal, number_format((float) $stake['principal_usdt'], 2, '.', ''), 2);
+            $count++;
+        }
+
+        return [
+            'principal' => $principal,
+            'count' => $count,
+        ];
+    }
+
     protected function openStakeRows(User $user)
     {
         return BlockchainEngineStake::query()
