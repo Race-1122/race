@@ -3,6 +3,7 @@
 namespace App\Services\Income;
 
 use App\Models\BlockchainEngineStake;
+use App\Models\BlockchainParticipation;
 use App\Models\IncomeWalletTransaction;
 use App\Models\StakeMintAdvance;
 use App\Models\StakeMintClaim;
@@ -167,13 +168,55 @@ class StakeMintClaimService
             return [];
         }
 
-        return $this->openStakeRows($user)
+        $targets = $this->openStakeRows($user)
             ->map(fn (BlockchainEngineStake $row) => [
                 'stake_index' => (int) $row->stake_index,
                 'row_id' => (int) $row->id,
             ])
             ->values()
             ->all();
+
+        if (! Schema::hasTable('blockchain_participations')) {
+            return $targets;
+        }
+
+        $covered = BlockchainEngineStake::query()
+            ->where('user_id', $user->id)
+            ->where('withdrawn', false)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->where('principal_usdt', '>', 0)
+            ->where('daily_rate_bps', '>', 0)
+            ->where(function ($q) {
+                $q->whereNull('source_type')
+                    ->orWhere('source_type', '!=', BlockchainEngineStake::SOURCE_WALLET_RACE);
+            })
+            ->pluck('stake_index')
+            ->map(fn ($index) => (int) $index)
+            ->all();
+
+        $seen = [];
+        $parts = BlockchainParticipation::query()
+            ->where('user_id', $user->id)
+            ->orderBy('stake_index')
+            ->orderByDesc('principal_usdt')
+            ->get();
+        foreach ($parts as $part) {
+            $index = (int) $part->stake_index;
+            if (isset($seen[$index]) || in_array($index, $covered, true)) {
+                continue;
+            }
+            $seen[$index] = true;
+            $targets[] = [
+                'stake_index' => $index,
+                'row_id' => 0,
+                'participation_id' => (int) $part->id,
+            ];
+        }
+
+        return $targets;
     }
 
     protected function openStakeRows(User $user)
@@ -251,7 +294,7 @@ class StakeMintClaimService
             $lastRewardAt = $started > 0 ? $started : max(0, $this->now() - self::SECONDS_PER_DAY);
         }
 
-        return [
+        $built = [
             'principal_usdt' => (string) $row->principal_usdt,
             'staked_race' => (string) ($row->staked_race ?? '0'),
             'lock_seconds' => (int) ($row->lock_seconds ?? 0),
@@ -263,6 +306,103 @@ class StakeMintClaimService
             'source_type' => (string) ($row->source_type ?? ''),
             'from_indexed_db' => true,
             'stake_row_id' => (int) $row->id,
+        ];
+
+        return $this->applySyncedParticipationPrincipal($user, $row, $built);
+    }
+
+    /**
+     * Engine/ICO rows often store a small principal. The synced participation is the real stake.
+     * Apply it once, on the oldest non-wallet row for that stake index.
+     *
+     * @param  array<string, mixed>  $stake
+     * @return array<string, mixed>
+     */
+    protected function applySyncedParticipationPrincipal(User $user, BlockchainEngineStake $row, array $stake): array
+    {
+        $source = strtolower((string) ($row->source_type ?? ''));
+        if ($source === BlockchainEngineStake::SOURCE_WALLET_RACE || ! Schema::hasTable('blockchain_participations')) {
+            return $stake;
+        }
+
+        $oldestId = (int) BlockchainEngineStake::query()
+            ->where('user_id', $user->id)
+            ->where('stake_index', (int) $row->stake_index)
+            ->where('withdrawn', false)
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->where('principal_usdt', '>', 0)
+            ->where('daily_rate_bps', '>', 0)
+            ->where(function ($q) {
+                $q->whereNull('source_type')
+                    ->orWhere('source_type', '!=', BlockchainEngineStake::SOURCE_WALLET_RACE);
+            })
+            ->orderBy('id')
+            ->value('id');
+        if ($oldestId !== (int) $row->id) {
+            return $stake;
+        }
+
+        $part = BlockchainParticipation::query()
+            ->where('user_id', $user->id)
+            ->where('stake_index', (int) $row->stake_index)
+            ->orderByDesc('principal_usdt')
+            ->first();
+        if ($part === null || bccomp((string) $part->principal_usdt, (string) $stake['principal_usdt'], 8) <= 0) {
+            return $stake;
+        }
+
+        $stake['principal_usdt'] = (string) $part->principal_usdt;
+        if ((int) $part->daily_rate_bps > 0) {
+            $stake['daily_rate_bps'] = (int) $part->daily_rate_bps;
+        }
+        if ((int) $part->lock_seconds > 0) {
+            $stake['lock_seconds'] = (int) $part->lock_seconds;
+        }
+        $stake['principal_source'] = 'blockchain_participations';
+
+        return $stake;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    protected function readParticipationStake(User $user, int $participationId): ?array
+    {
+        $part = BlockchainParticipation::query()
+            ->where('user_id', $user->id)
+            ->whereKey($participationId)
+            ->first();
+        if ($part === null || bccomp((string) $part->principal_usdt, '0', 8) <= 0 || (int) $part->daily_rate_bps <= 0) {
+            return null;
+        }
+
+        $stakeIndex = (int) $part->stake_index;
+        $adv = (int) (StakeMintAdvance::query()
+            ->where('user_id', $user->id)
+            ->where('stake_index', $stakeIndex)
+            ->value('last_onchain_reward_at') ?? 0);
+        $lastRewardAt = $adv;
+        if ($lastRewardAt <= 0) {
+            $lastRewardAt = max(0, $this->now() - self::SECONDS_PER_DAY);
+        }
+
+        return [
+            'principal_usdt' => (string) $part->principal_usdt,
+            'staked_race' => '0',
+            'lock_seconds' => (int) ($part->lock_seconds ?? 0),
+            'started_at' => 0,
+            'unlock_at' => 0,
+            'last_reward_at' => $lastRewardAt,
+            'daily_rate_bps' => (int) $part->daily_rate_bps,
+            'withdrawn' => false,
+            'source_type' => 'participation',
+            'from_indexed_db' => true,
+            'stake_row_id' => 0,
+            'participation_id' => (int) $part->id,
+            'principal_source' => 'blockchain_participations',
         ];
     }
 
@@ -623,8 +763,14 @@ class StakeMintClaimService
             }
 
             $rowId = (int) ($options['stake_row_id'] ?? 0);
+            $participationId = (int) ($options['participation_id'] ?? 0);
             // Daily cron: prefer blockchain_engine_stakes (already invested). Chain is fallback only.
-            $stake = $fromCron ? $this->readIndexedStake($user, $stakeIndex, $rowId) : null;
+            $stake = null;
+            if ($fromCron && $participationId > 0) {
+                $stake = $this->readParticipationStake($user, $participationId);
+            } elseif ($fromCron) {
+                $stake = $this->readIndexedStake($user, $stakeIndex, $rowId);
+            }
             if ($stake === null) {
                 $stake = $this->readStake($wallet, $stakeIndex);
             }
@@ -955,6 +1101,7 @@ class StakeMintClaimService
                     'skip_onchain_gate' => true,
                     'force' => (bool) ($options['force'] ?? false),
                     'stake_row_id' => (int) $target['row_id'],
+                    'participation_id' => (int) ($target['participation_id'] ?? 0),
                 ]);
                 $out['claims']++;
                 $out['usdt'] = bcadd($out['usdt'], number_format((float) $claim->usdt_amount, 4, '.', ''), 4);
