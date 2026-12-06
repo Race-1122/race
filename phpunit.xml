@@ -37,5 +37,6 @@
         <env name="INCOME_DEDUCT_INVESTMENT" value="false"/>
         <env name="REWARDS_ENGINE" value="hybrid"/>
         <env name="PARTICIPATION_ON_CHAIN" value="false"/>
+        <env name="ALLOW_INTERNAL_STAKE" value="true"/>
     </php>
 </phpunit>

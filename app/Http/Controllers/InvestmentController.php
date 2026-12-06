@@ -12,6 +12,7 @@ use App\Services\Income\InvestmentRecorder;
 use App\Services\Income\RaceCoinService;
 use App\Services\Income\R10LeadershipService;
 use App\Services\Income\StakeUnlockService;
+use App\Services\Income\VirtualIncomeStakeCompoundService;
 use App\Services\Income\WalletBalanceService;
 use App\Services\Member\MemberActivationService;
 use App\Support\OnChainReferrer;
@@ -55,7 +56,17 @@ class InvestmentController extends Controller
 
     public function store(Request $request, InvestmentRecorder $recorder): RedirectResponse
     {
-        if (config('participation_contract.on_chain.enabled') || \App\Support\BlockchainMode::blockchainOnly()) {
+        // Product rule: new stakes only on-chain; compound is off-chain. Never trust client amount.
+        if (! \App\Support\BlockchainMode::allowInternalStakeCreate()) {
+            return back()->withErrors([
+                'amount_usd' => __('Staking is on-chain only. Connect your wallet and purchase via the smart contract.'),
+            ]);
+        }
+        if (
+            config('participation_contract.on_chain.enabled')
+            || \App\Support\BlockchainMode::blockchainOnly()
+            || \App\Support\BlockchainMode::onChainEnabled()
+        ) {
             return back()->withErrors([
                 'amount_usd' => __('Staking is on-chain only. Connect your wallet and purchase via the smart contract.'),
             ]);
@@ -244,6 +255,10 @@ class InvestmentController extends Controller
         );
 
         $incomePolicy = $accrualSvc->summaryForUser($user, app(WalletBalanceService::class));
+        $virtualCompoundSvc = app(VirtualIncomeStakeCompoundService::class);
+        $communityEngineStakes = $user->wallet_address
+            ? $virtualCompoundSvc->withExtraPrincipal($user, $stakeRead->stakesForUser($user))
+            : [];
 
         $investments = $investmentRows
             ->map(static function (Investment $inv) use ($unlockSvc, $unlockRules, $compoundingEnabled, $compoundableMap, $accruedMap) {
@@ -315,11 +330,20 @@ class InvestmentController extends Controller
                     ->where('user_id', $user->id)
                     ->latest('id')
                     ->limit(10)
-                    ->get(['tx_hash', 'stake_index', 'principal_usdt', 'lock_seconds', 'synced_at'])
+                    ->get(['tx_hash', 'stake_index', 'principal_usdt', 'lock_seconds', 'synced_at', 'created_at'])
+                    ->map(static fn ($row) => [
+                        'tx_hash' => $row->tx_hash,
+                        'stake_index' => $row->stake_index,
+                        'principal_usdt' => $row->principal_usdt,
+                        'lock_seconds' => $row->lock_seconds,
+                        'synced_at' => $row->synced_at?->toIso8601String(),
+                        'created_at' => $row->created_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all()
                 : [],
-            'communityEngineStakes' => $user->wallet_address
-                ? $stakeRead->stakesForUser($user)
-                : [],
+            'communityEngineStakes' => $communityEngineStakes,
+            'stakeCompounds' => $virtualCompoundSvc->stakingTableRows($user),
             'builtForGrowth' => [
                 'min_amount_usd' => number_format((float) ($growth['min_amount_usd'] ?? 1), 2, '.', ''),
                 'qualifying_amount_usd' => number_format((float) ($growth['qualifying_amount_usd'] ?? 50), 2, '.', ''),

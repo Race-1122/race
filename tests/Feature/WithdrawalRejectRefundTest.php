@@ -61,4 +61,29 @@ class WithdrawalRejectRefundTest extends TestCase
         app(WithdrawalService::class)->reject($w->fresh());
         $this->assertSame($bal, app(VirtualIncomeWalletService::class)->availableBalance($user));
     }
+
+    public function test_approve_does_not_require_balance_already_reserved_at_request(): void
+    {
+        $user = User::factory()->create([
+            'participation_activated_at' => now(),
+            'id_activated_at' => now(),
+            'wallet_address' => '0x1234567890123456789012345678901234567890',
+        ]);
+
+        app(VirtualIncomeWalletService::class)->credit(
+            $user,
+            IncomeWalletTransaction::TYPE_ADJUSTMENT,
+            '40.00',
+            'test',
+            'seed-approve:'.$user->id,
+        );
+
+        $w = app(WithdrawalService::class)->request($user, '40.00', $user->wallet_address);
+        $this->assertSame('0.0000', app(VirtualIncomeWalletService::class)->availableBalance($user->fresh()));
+
+        $done = app(WithdrawalService::class)->approve($w->fresh());
+
+        $this->assertSame(Withdrawal::STATUS_COMPLETED, $done->status);
+        $this->assertSame('0.0000', app(VirtualIncomeWalletService::class)->availableBalance($user->fresh()));
+    }
 }

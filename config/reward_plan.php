@@ -76,8 +76,9 @@ return [
     |--------------------------------------------------------------------------
     | ROI Sharing Framework — Level 1 (direct) only
     |--------------------------------------------------------------------------
-    | When a direct earns daily staking ROI, their sponsor gets up to 10% of that ROI.
-    | Unlimited directs (no cap on how many directs). Paid by income:pay-roi cron.
+    | Direct's flagged staking ROI → sponsor gets up to 10% (L1 only).
+    | Unlimited directs. Paid daily at 05:00 IST (income:pay-roi-sharing) and also on claim.
+    | Not by the income:pay-roi accrual cron. Each flagged unit is shared at most once.
     | Not L2–L10. Separate from Community Leadership ranks.
     */
     'roi_sharing' => [
@@ -104,8 +105,9 @@ return [
     | Community Leadership — PDF ranks; pay = team daily ROI × reward_percent
     |--------------------------------------------------------------------------
     | Qualify: self_hold + team_volume + directs. Payout (ROI of ROI):
-    |   sum(downline active stake daily ROI) × rank reward_percent / 100
-    | Team volume / generation depth: unlimited (no fixed L1–L10 cap).
+    |   daily ROI inside the rank's fixed team_volume_usd × rank reward_percent / 100
+    | Team above that fixed amount does not pay until the next rank qualifies.
+    | L1 is $2,000: a $2,500 team still pays 10% of the ROI on $2,000 only.
     | Community referral income remains L1–L10 only.
     |--------------------------------------------------------------------------
     */
@@ -162,8 +164,10 @@ return [
     | Official path: Laravel WithdrawalService (earned income ledger → BEP20 USDT).
     | TWO SEPARATE deductions from gross:
     |   A) Team Reward = 10% of gross → L1–L10 (unqualified → admin ledger remainder)
-    |   B) Admin Fee  = $1 flat if gross < 100; else 1% of gross → Admin/Treasury
-    | Net = gross − team_reward − admin_fee.
+    |   B) Admin Fee  = $1 flat if gross < 100; else 2% of gross → Admin/Treasury
+    | Fee-first (RACE mint on withdraw): Admin Fee paid as USDT on-chain; income net =
+    |   gross − team_reward only (admin not subtracted again from income).
+    | Legacy pending path (no mint): Net = gross − team_reward − admin_fee.
     | NOT applied to: fixed maturity RaceTreasury fee, on-chain EMI claim, Flexible Engine exit,
     | ROI claim, compound, ICO. Flexible on-chain exit still uses Engine RACE team rewards.
     */
@@ -178,7 +182,7 @@ return [
                 'flat_usd' => 1.0,
                 /** Gross below this threshold uses flat_usd; at/above uses percent. */
                 'percent_from_usd' => 100.0,
-                'percent' => 1.0,
+                'percent' => 2.0,
             ],
         ],
         'withdrawal_fee_percent' => 10.0,

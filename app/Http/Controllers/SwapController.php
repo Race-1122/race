@@ -4,6 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\RaceCoinSwap;
 use App\Models\SiteSetting;
+use App\Models\SwapTransaction;
+use App\Services\Blockchain\SwapBuyMakeWholeService;
+use App\Services\Blockchain\SwapTradeAuthService;
+use App\Services\Blockchain\SwapTransactionRecorder;
 use App\Services\Blockchain\UsdtTransferVerifier;
 use App\Services\Income\RaceCoinService;
 use Illuminate\Http\JsonResponse;
@@ -47,20 +51,59 @@ class SwapController extends Controller
                     : 'USDT → Race Coin',
             ]);
 
+        $internalSwapTxs = SwapTransaction::query()
+            ->where('user_id', $user->id)
+            ->latest('id')
+            ->limit(50)
+            ->get([
+                'id',
+                'side',
+                'amount_in',
+                'amount_out',
+                'fee_usdt',
+                'token_in',
+                'token_out',
+                'tx_hash',
+                'status',
+                'created_at',
+            ])
+            ->map(static fn (SwapTransaction $row) => [
+                'id' => $row->id,
+                'side' => $row->side,
+                'amount_in' => $row->amount_in,
+                'amount_out' => $row->amount_out,
+                'fee_usdt' => $row->fee_usdt,
+                'token_in' => $row->token_in,
+                'token_out' => $row->token_out,
+                'tx_hash' => $row->tx_hash,
+                'status' => $row->status,
+                'created_at' => $row->created_at?->toIso8601String(),
+            ]);
+
         $token = \App\Services\Blockchain\BlockchainContractPayload::tokenPagePayload();
 
         return Inertia::render('Swap', [
             'depositAddress' => SiteSetting::depositAddressPayload(),
+            'can_internal_swap' => $user->member_number !== null
+                && ($user->id_activated_at !== null || $user->participation_activated_at !== null)
+                && ! $user->is_blocked,
             'pancake' => [
                 'chain_id' => (int) ($token['chain_id'] ?? 56),
                 'rpc_url' => (string) ($token['rpc_url'] ?? config('blockchain.rpc_url', '')),
-                'race_token' => (string) ($token['race_token'] ?? ''),
-                'usdt_contract' => (string) ($token['usdt_contract'] ?? ''),
-                'pancake_router' => (string) ($token['pancake_router'] ?? config('blockchain.contracts.pancake_router', '')),
+                'race_token' => (string) ($token['race_token'] ?? config('blockchain.contracts.race_token', '')),
+                'usdt_contract' => (string) ($token['usdt_contract'] ?? config('blockchain.contracts.usdt', '')),
+                // Pancake route removed from member Swap UI — Internal vault only.
+                'pancake_router' => '',
+                'swap_controller' => (string) config('blockchain.contracts.swap_controller', ''),
+                'internal_swap' => (string) config('blockchain.contracts.internal_swap', ''),
+                'income_module' => (string) config('blockchain.contracts.income_module', ''),
                 'block_explorer' => (string) ($token['block_explorer'] ?? 'https://bscscan.com'),
-                'slippage_bps' => (int) ($token['default_slippage_bps'] ?? 100),
+                'slippage_bps' => (int) ($token['default_slippage_bps'] ?? 0),
                 'deadline_seconds' => (int) ($token['swap_deadline_seconds'] ?? 1200),
             ],
+            'trading_mode_state' => app(SwapTradeAuthService::class)->readTradingModeState(
+                strtolower(trim((string) ($token['race_token'] ?? '')))
+            ),
             'raceCoin' => [
                 'price_usd' => $raceCoin->formattedPriceUsd(4),
                 'min_swap_usd' => number_format((float) config('race_coin.min_swap_usd', 1), 2, '.', ''),
@@ -70,6 +113,7 @@ class SwapController extends Controller
                 'id_active' => $user->id_activated_at !== null,
             ],
             'swap_entries' => $swapEntries,
+            'internal_swap_transactions' => $internalSwapTxs,
         ]);
     }
 
@@ -130,6 +174,94 @@ class SwapController extends Controller
             'amount_usd' => number_format($verifiedAmount, 2, '.', ''),
             'coins_credited' => $coinsCredited,
             'message' => "Swap complete — {$coinsCredited} Race Coin credited.",
+        ]);
+    }
+
+    public function authorizeTrade(Request $request, SwapTradeAuthService $auth): JsonResponse
+    {
+        $validated = $request->validate([
+            // Member panel: Internal route only (1). Pancake (2) disabled.
+            'route' => ['required', 'integer', 'in:1'],
+            'side' => ['required', 'integer', 'in:1,2'],
+            'amount_wei' => ['required', 'regex:/^[0-9]+$/'],
+            'min_out_wei' => ['required', 'regex:/^[0-9]+$/'],
+        ]);
+
+        try {
+            $payload = $auth->authorize(
+                $request->user(),
+                (int) $validated['route'],
+                (int) $validated['side'],
+                (string) $validated['amount_wei'],
+                (string) $validated['min_out_wei'],
+                (int) config('blockchain.swap_auth_ttl_seconds', 300),
+            );
+        } catch (\Throwable $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['success' => true, 'auth' => $payload]);
+    }
+
+    /**
+     * Persist Internal Swap tx after on-chain confirmation (member must be system ID).
+     */
+    public function recordTransaction(Request $request, SwapTransactionRecorder $recorder): JsonResponse
+    {
+        $validated = $request->validate([
+            'side' => ['required', 'string', 'in:buy,sell'],
+            'amount_in' => ['required', 'numeric', 'min:0'],
+            'amount_out' => ['nullable', 'numeric', 'min:0'],
+            'fee_usdt' => ['nullable', 'numeric', 'min:0'],
+            'price_usdt_per_race' => ['nullable', 'numeric', 'min:0'],
+            'tx_hash' => ['required', 'string', 'regex:/^0x[a-fA-F0-9]{64}$/'],
+            'block_number' => ['nullable', 'integer', 'min:0'],
+        ]);
+
+        $user = $request->user();
+        if ($user->member_number === null
+            || ($user->id_activated_at === null && $user->participation_activated_at === null)
+            || $user->is_blocked) {
+            return response()->json(['error' => 'Only activated system members can record Internal Swap.'], 403);
+        }
+
+        try {
+            $row = $recorder->recordForUser($user, [
+                'side' => $validated['side'],
+                'amount_in' => $validated['amount_in'],
+                'amount_out' => $validated['amount_out'] ?? null,
+                'fee_usdt' => $validated['fee_usdt'] ?? null,
+                'price_usdt_per_race' => $validated['price_usdt_per_race'] ?? null,
+                'tx_hash' => strtolower($validated['tx_hash']),
+                'block_number' => $validated['block_number'] ?? null,
+                'status' => SwapTransaction::STATUS_CONFIRMED,
+                'source' => 'client',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'id' => $row->id,
+            'tx_hash' => $row->tx_hash,
+        ]);
+    }
+
+    public function makeWholeBuy(Request $request, SwapBuyMakeWholeService $makeWhole): JsonResponse
+    {
+        $validated = $request->validate([
+            'tx_hash' => ['required', 'string', 'regex:/^0x[a-fA-F0-9]{64}$/'],
+        ]);
+
+        $result = $makeWhole->makeWhole($request->user(), $validated['tx_hash']);
+
+        return response()->json([
+            'success' => true,
+            'rebated' => $result['rebated'],
+            'already_done' => $result['already_done'],
+            'race_amount' => $result['race_amount'],
+            'mint_tx_hash' => $result['mint_tx_hash'],
         ]);
     }
 

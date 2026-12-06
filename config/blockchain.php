@@ -37,6 +37,16 @@ return [
             env('RACE_COMMUNITY_ENGINE_ADDRESS', env('RACE_COMMUNITY_ENGINE', '')),
         ),
         'wallet_race_stake' => env('RACE_WALLET_STAKE_CONTRACT', ''),
+        /**
+         * BEP-20 pulled by the ACTIVE RaceWalletRaceStake.raceToken().
+         * New-token WRS uses RACE_TOKEN_CONTRACT (0xd1ae…). Legacy WRS 0xbcb767… stays on 0xa296… untouched.
+         */
+        'wallet_race_token' => env('RACE_WALLET_STAKE_TOKEN', env('RACE_TOKEN_CONTRACT', '')),
+        'wallet_race_stake_legacy' => env(
+            'RACE_WALLET_STAKE_LEGACY_CONTRACT',
+            '0xbcb76726D87e0c794Ae34BBf692c2D204eF9B29c',
+        ),
+        'wallet_race_stake_reward_vault' => env('RACE_WALLET_STAKE_REWARD_VAULT', ''),
         'participation' => env('RACE_PARTICIPATION_CONTRACT', ''),
         'reward_vault' => env('RACE_REWARD_VAULT_CONTRACT', ''),
         'reward_price_oracle' => env('RACE_REWARD_PRICE_ORACLE_CONTRACT', ''),
@@ -57,9 +67,29 @@ return [
         'ico_admin_wallet' => env('ICO_ADMIN_WALLET', ''),
         'income_vault' => env('RACE_INCOME_VAULT_CONTRACT', ''),
         'income_hold' => env('RACE_INCOME_HOLD_CONTRACT', ''),
+        'income_module' => env('RACE_INCOME_MODULE', env('RACE_INCOME_MODULE_CONTRACT', '')),
         // Testnet must override — never leave mainnet defaults when BSC_CHAIN_ID=97
         'pancake_router' => env('PANCAKE_ROUTER', '0x10ED43C718714eb63d5aA57B78B54704E256024E'),
+        'pancake_factory' => env('PANCAKE_FACTORY', '0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73'),
+        'pancake_race_usdt_pair' => env('PANCAKE_RACE_USDT_PAIR', ''),
         'usdt' => env('USDT_CONTRACT_BEP20', '0x55d398326f99059ff775485246999027b3197955'),
+        'swap_controller' => env('RACE_SWAP_CONTROLLER', ''),
+        'internal_swap' => env('RACE_INTERNAL_SWAP', ''),
+    ],
+
+    /** Hot wallet that matches RaceSwapController.authSigner (EIP-712). Never commit the key. */
+    'swap_auth_private_key' => env('RACE_SWAP_AUTH_PRIVATE_KEY', ''),
+    'swap_auth_ttl_seconds' => max(60, (int) env('RACE_SWAP_AUTH_TTL', 300)),
+
+    /**
+     * Live RaceCoin still taxes every non-exempt transfer 4%. Cannot change without a new token.
+     * Wallet→wallet: mint the exact FeeCollected amount to the recipient (not buy, not sell).
+     */
+    'wallet_transfer_make_whole' => [
+        'enabled' => filter_var(env('RACE_W2W_MAKE_WHOLE', true), FILTER_VALIDATE_BOOL),
+        'index_cursor' => '0xfee0000000000000000000000000000000000001',
+        'extra_skip' => [],
+        'skip_live_fee_wallets' => false,
     ],
 
     /** Mirror CommunityReferralPaid into income_wallet_transactions (RACE asset, read-model only). */

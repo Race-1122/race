@@ -167,7 +167,7 @@ describe('RaceCommunityEngine', function () {
 
     it('only vault engine may pay rewards', async function () {
         const { vault, user } = await deployFixture();
-        await expect(vault.pay(user.address, 1)).to.be.revertedWith('RaceRewardVault: not engine');
+        await expect(vault.pay(user.address, 1)).to.be.revertedWith('RaceRewardVault: not payer');
     });
 
     it('pays leadership as roi of roi (team daily roi x rank %)', async function () {

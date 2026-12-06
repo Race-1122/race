@@ -33,8 +33,10 @@ const defaultProps = {
     program_name: 'Affiliate Network of ROI',
     direct_active_count: 0,
     lifetime_earned_usd: '0.00',
+    source_count: 0,
     trigger_note: '',
     levels: [],
+    sources: [],
     recent_payouts: [],
 };
 
@@ -169,8 +171,33 @@ export default function NetworkRoi(props) {
                     </div>
                 </div>
 
+                {p.sources?.length > 0 ? (
+                    <PanelCard title="ROI sharing by source member" icon="team" className="border-fintech-line !p-4">
+                        <p className="mt-1 text-[11px] text-fintech-muted">
+                            Every member whose staking ROI contributed to your share ({p.source_count || p.sources.length}{' '}
+                            source{p.source_count === 1 ? '' : 's'}).
+                        </p>
+                        <ul className="mt-3 space-y-2">
+                            {p.sources.map((row) => (
+                                <li
+                                    key={row.from_user_id ?? row.from_member_code}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-100 bg-amber-50/70 px-3 py-2 text-xs"
+                                >
+                                    <span className="font-semibold text-amber-900">
+                                        {row.from_member_code ? `From ${row.from_member_code}` : 'From member'}
+                                        <span className="mt-0.5 block text-[10px] font-normal text-amber-800/80">
+                                            {row.payment_count} payment{row.payment_count === 1 ? '' : 's'}
+                                        </span>
+                                    </span>
+                                    <span className="font-semibold text-emerald-700">{formatUsd2(row.earned_usd)}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </PanelCard>
+                ) : null}
+
                 {p.recent_payouts?.length > 0 ? (
-                    <PanelCard title="Recent network ROI credits" icon="affiliate_network_roi" className="border-fintech-line !p-4">
+                    <PanelCard title="Recent ROI sharing credits" icon="affiliate_network_roi" className="border-fintech-line !p-4">
                         <ul className="mt-2 space-y-2">
                             {p.recent_payouts.map((row, i) => (
                                 <li
@@ -178,19 +205,23 @@ export default function NetworkRoi(props) {
                                     className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/80 px-3 py-2 text-xs"
                                 >
                                     <span className="text-fintech-muted">
-                                        Level {row.level ?? '�'}
-                                        {row.percent != null ? ` � ${formatPct(row.percent)} of ROI` : ''}
-                                        {row.from_member_code ? ` � from ${row.from_member_code}` : ''}
+                                        Level {row.level ?? '—'}
+                                        {row.percent != null ? ` · ${formatPct(row.percent)} of ROI` : ''}
+                                        {row.from_member_code ? (
+                                            <span className="ml-1 inline-flex rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                                From: {row.from_member_code}
+                                            </span>
+                                        ) : null}
                                     </span>
                                     <span className="font-semibold text-emerald-700">{formatUsd2(row.amount_usd)}</span>
                                 </li>
                             ))}
                         </ul>
                         <Link
-                            href={route('transactions', { income: 'affiliate_network_roi' })}
+                            href={route('transactions', { income: 'affiliate_network_roi', date: 'all' })}
                             className="mt-3 inline-block text-sm font-semibold text-[#2563EB] hover:underline"
                         >
-                            View all in ledger ?
+                            View all in ledger →
                         </Link>
                     </PanelCard>
                 ) : null}

@@ -23,8 +23,20 @@ class MemberWithdrawalDisabledTest extends TestCase
             ->post(route('withdrawals.store'), [
                 'amount_usd' => '50',
                 'destination_address' => '0x1234567890123456789012345678901234567890',
+                'income_bucket' => 'other',
             ])
-            ->assertSessionHasErrors('amount_usd');
+            ->assertSessionHasErrors();
+
+        $this->actingAs($member)
+            ->get(route('withdrawal'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('Withdrawal')
+                ->where('withdrawals_disabled', true)
+                ->where(
+                    'withdrawal_lock_message',
+                    'Withdrawals are temporarily disabled for your account. Please contact support / admin will check.',
+                ));
     }
 
     public function test_member_can_submit_withdrawal_when_enabled(): void
@@ -39,6 +51,7 @@ class MemberWithdrawalDisabledTest extends TestCase
             ->post(route('withdrawals.store'), [
                 'amount_usd' => '50',
                 'destination_address' => '0x1234567890123456789012345678901234567890',
+                'income_bucket' => 'other',
             ])
             ->assertRedirect();
     }

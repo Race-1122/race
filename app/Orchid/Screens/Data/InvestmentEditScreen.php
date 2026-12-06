@@ -126,9 +126,17 @@ class InvestmentEditScreen extends Screen
     public function save(Request $request): RedirectResponse
     {
         $routeModel = $this->routeOrNew('investment', Investment::class);
-        $investment = $routeModel->exists
-            ? Investment::query()->findOrFail($routeModel->id)
-            : new Investment;
+        $isNew = ! $routeModel->exists;
+
+        if ($isNew && ! \App\Support\BlockchainMode::allowInternalStakeCreate()) {
+            Toast::error(__('New stakes are on-chain only. Admin cannot create investment packages.'));
+
+            return redirect()->route('platform.data.investments');
+        }
+
+        $investment = $isNew
+            ? new Investment
+            : Investment::query()->findOrFail($routeModel->id);
 
         $data = $request->validate([
             'investment.user_id' => ['required', 'integer', 'exists:users,id'],
@@ -155,6 +163,14 @@ class InvestmentEditScreen extends Screen
         ])['investment'];
 
         $investment->fill($data);
+        if (
+            $investment->status === Investment::STATUS_ACTIVE
+            && $investment->next_roi_at === null
+            && $investment->roi_percent_daily !== null
+            && bccomp((string) $investment->roi_percent_daily, '0', 4) > 0
+        ) {
+            $investment->next_roi_at = now();
+        }
         $investment->save();
 
         Toast::info(__('Saved'));
