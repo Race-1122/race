@@ -148,7 +148,7 @@ export default function LeadershipLiveData(props) {
                                     <th className="px-3 py-2.5 font-semibold">Req. directs</th>
                                     <th className="px-3 py-2.5 font-semibold">Live directs</th>
                                     <th className="px-3 py-2.5 font-semibold">Reward %</th>
-                                    <th className="px-3 py-2.5 font-semibold">Est. daily</th>
+                                    <th className="px-3 py-2.5 font-semibold">Daily pay</th>
                                     <th className="px-3 py-2.5 font-semibold">Status</th>
                                 </tr>
                             </thead>
@@ -220,8 +220,8 @@ export default function LeadershipLiveData(props) {
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-fintech-muted">
-                    Team volume is full downline participation. Daily pay = team daily ROI × rank reward % when you
-                    qualify (self hold + team volume + directs).
+                    Team volume is full downline participation. Daily pay is the amount credited on the leadership
+                    run for your current rank.
                 </p>
             </MemberPageShell>
         </AuthenticatedLayout>

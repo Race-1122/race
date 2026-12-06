@@ -126,11 +126,10 @@ export default function Leadership(props) {
                                     </span>
                                 </div>
                                 <p className="mt-4 text-xs leading-relaxed text-fintech-ink sm:text-sm">
-                                    Est. daily pay{' '}
+                                    Daily pay{' '}
                                     <span className="font-semibold">{formatUsd2(p.estimated_daily_pay_usd)}</span>
                                     <span className="block text-[10px] text-fintech-muted">
-                                        {formatPct(lead.reward_percent)} of team daily ROI (
-                                        {formatUsd2(p.team_daily_roi_usd)})
+                                        Amount credited on the leadership run
                                     </span>
                                 </p>
                             </>
@@ -201,7 +200,7 @@ export default function Leadership(props) {
                                     <th className="px-3 py-2.5 font-semibold sm:px-4">Self hold</th>
                                     <th className="px-3 py-2.5 font-semibold sm:px-4">Team volume</th>
                                     <th className="px-3 py-2.5 font-semibold sm:px-4">Directs</th>
-                                    <th className="px-3 py-2.5 font-semibold sm:px-4">Reward % / est. daily</th>
+                                    <th className="px-3 py-2.5 font-semibold sm:px-4">Reward % / daily pay</th>
                                 </tr>
                             </thead>
                             <tbody>

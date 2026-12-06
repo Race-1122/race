@@ -405,17 +405,9 @@ class CommunityLeadershipService
         $hasTeamRank11 = false;
         $dailyBlockedByTeamRank11 = false;
 
-        $simpleEstimate = '0.00';
-        if ($current !== null) {
-            $pct = (float) ($current['reward_percent'] ?? 0);
-            if ($pct > 0) {
-                $simpleEstimate = bcmul(
-                    number_format((float) $teamDailyRoi, 8, '.', ''),
-                    number_format($pct / 100, 8, '.', ''),
-                    2,
-                );
-            }
-        }
+        $simpleEstimate = $current !== null
+            ? $this->dailyPayoutUsdForLeader((int) $user->id)
+            : '0.00';
 
         $ladder = [];
         foreach ($ranks as $row) {
@@ -547,11 +539,7 @@ class CommunityLeadershipService
 
             $estimated = '0.00';
             if ($qualified && $isCurrent && $rewardPct > 0) {
-                $estimated = bcmul(
-                    number_format((float) $teamDailyRoi, 8, '.', ''),
-                    number_format($rewardPct / 100, 8, '.', ''),
-                    2,
-                );
+                $estimated = $this->dailyPayoutUsdForLeader((int) $user->id);
             }
 
             $rows[] = [
@@ -743,6 +731,228 @@ class CommunityLeadershipService
         });
 
         return $rows;
+    }
+
+    /**
+     * Same amount income:pay-community-leadership credits for this leader.
+     * Walks only this leader's downline, so the member page does not scan the whole network.
+     */
+    public function dailyPayoutUsdForLeader(int $leaderId): string
+    {
+        if (! $this->leadershipActivated($leaderId)) {
+            return '0.00';
+        }
+
+        return $this->calculateLeaderDailyPayout($leaderId, $this->scopedPayoutContext($leaderId))['total'];
+    }
+
+    /**
+     * @return array{
+     *     qual_rank: array<int, array<string, mixed>|null>,
+     *     children: array<int, list<int>>,
+     *     subtree_daily_roi: array<int, string>,
+     *     highest_qualified_in_subtree: array<int, array<string, mixed>|null>
+     * }
+     */
+    private function scopedPayoutContext(int $leaderId): array
+    {
+        $volumeChildren = [];
+        $payoutChildren = [];
+        $activatedDirects = [];
+        $ids = [];
+        $onPayout = [$leaderId => true];
+        $parentIds = [$leaderId];
+        $seen = [$leaderId => true];
+
+        for ($depth = 1; $depth <= 100 && count($seen) < ReferralTree::UNLIMITED_DEPTH_SAFETY_CAP; $depth++) {
+            if ($parentIds === []) {
+                break;
+            }
+
+            $batch = User::query()
+                ->whereIn('referred_by', $parentIds)
+                ->get(['id', 'referred_by', 'is_blocked', 'participation_activated_at']);
+
+            $parentIds = [];
+            foreach ($batch as $child) {
+                $id = (int) $child->id;
+                if ($id === $leaderId || isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+                $parent = (int) $child->referred_by;
+                if ($child->participation_activated_at !== null) {
+                    $activatedDirects[$parent] = ($activatedDirects[$parent] ?? 0) + 1;
+                }
+                $volumeChildren[$parent][] = $id;
+                $ids[] = $id;
+                $parentIds[] = $id;
+                if (! $child->is_blocked && ! empty($onPayout[$parent])) {
+                    $onPayout[$id] = true;
+                    $payoutChildren[$parent][] = $id;
+                }
+            }
+        }
+
+        $min = number_format(RewardPlan::participationQualifyingMinUsd(), 2, '.', '');
+        $selfHold = [];
+        $ownVolume = [];
+        $ownRoi = [];
+        foreach ($ids as $id) {
+            $selfHold[$id] = '0.00';
+            $ownVolume[$id] = '0.00';
+            $ownRoi[$id] = '0.00000000';
+        }
+
+        if ($ids !== []) {
+            foreach (Investment::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', Investment::STATUS_ACTIVE)
+                ->where('amount_usd', '>=', $min)
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(amount_usd) as total')
+                ->pluck('total', 'user_id') as $id => $total) {
+                $selfHold[(int) $id] = number_format((float) $total, 2, '.', '');
+            }
+
+            foreach (Investment::query()
+                ->whereIn('user_id', $ids)
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(amount_usd) as total')
+                ->pluck('total', 'user_id') as $id => $total) {
+                $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
+            }
+
+            if (Schema::hasTable('blockchain_participations')) {
+                foreach (\App\Models\BlockchainParticipation::query()
+                    ->whereIn('user_id', $ids)
+                    ->whereNull('investment_id')
+                    ->groupBy('user_id')
+                    ->selectRaw('user_id, SUM(principal_usdt) as total')
+                    ->pluck('total', 'user_id') as $id => $total) {
+                    $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
+                }
+            }
+
+            if (Schema::hasTable('blockchain_engine_stakes')) {
+                foreach (\App\Models\BlockchainEngineStake::query()
+                    ->whereIn('user_id', $ids)
+                    ->where('source_type', \App\Models\BlockchainEngineStake::SOURCE_WALLET_RACE)
+                    ->where(function ($q) {
+                        $q->where('withdrawn', false)->orWhereNull('withdrawn');
+                    })
+                    ->where(function ($q) {
+                        $q->whereNull('status')
+                            ->orWhere('status', '!=', \App\Models\BlockchainEngineStake::STATUS_WITHDRAWN);
+                    })
+                    ->groupBy('user_id')
+                    ->selectRaw('user_id, SUM(principal_usdt) as total')
+                    ->pluck('total', 'user_id') as $id => $total) {
+                    $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
+                }
+            }
+
+            foreach (Investment::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', Investment::STATUS_ACTIVE)
+                ->get(['user_id', 'amount_usd', 'roi_percent_daily']) as $investment) {
+                $dailyPct = (string) ($investment->roi_percent_daily ?? '0');
+                if (bccomp($dailyPct, '0', 4) <= 0) {
+                    continue;
+                }
+                $uid = (int) $investment->user_id;
+                $ownRoi[$uid] = bcadd(
+                    $ownRoi[$uid] ?? '0.00000000',
+                    bcmul((string) $investment->amount_usd, bcdiv($dailyPct, '100', 8), 8),
+                    8,
+                );
+            }
+        }
+
+        $teamVolume = [];
+        $sumTeam = function (int $id) use (&$sumTeam, &$teamVolume, $volumeChildren, $ownVolume): string {
+            if (isset($teamVolume[$id])) {
+                return $teamVolume[$id];
+            }
+            $sum = '0.00';
+            foreach ($volumeChildren[$id] ?? [] as $childId) {
+                $sum = bcadd($sum, $ownVolume[$childId] ?? '0.00', 2);
+                $sum = bcadd($sum, $sumTeam($childId), 2);
+            }
+
+            return $teamVolume[$id] = $sum;
+        };
+
+        $rankRules = RewardPlan::communityLeadershipRanks();
+        $minDirects = RewardPlan::communityLeadershipMinDirects();
+        $qualRank = [];
+        $assign = function (int $id) use ($selfHold, $sumTeam, $activatedDirects, $rankRules, $minDirects): ?array {
+            $directs = (int) ($activatedDirects[$id] ?? 0);
+            if ($directs < $minDirects) {
+                return null;
+            }
+            $self = $id === 0 ? '0.00' : ($selfHold[$id] ?? $this->selfActiveHoldUsd($id));
+            $team = $sumTeam($id);
+            $current = null;
+            foreach ($rankRules as $row) {
+                $needSelf = number_format((float) ($row['self_hold_usd'] ?? 0), 2, '.', '');
+                $needTeam = number_format((float) ($row['team_volume_usd'] ?? 0), 2, '.', '');
+                $needDirect = (int) ($row['direct_required'] ?? 0);
+                if (bccomp($self, $needSelf, 2) >= 0 && bccomp($team, $needTeam, 2) >= 0 && $directs >= $needDirect) {
+                    $current = $row;
+                }
+            }
+
+            return $current;
+        };
+
+        $leaderSelf = $this->selfActiveHoldUsd($leaderId);
+        $leaderTeam = $sumTeam($leaderId);
+        $leaderDirects = (int) ($activatedDirects[$leaderId] ?? 0);
+        $leaderRank = null;
+        if ($leaderDirects >= $minDirects) {
+            foreach ($rankRules as $row) {
+                $needSelf = number_format((float) ($row['self_hold_usd'] ?? 0), 2, '.', '');
+                $needTeam = number_format((float) ($row['team_volume_usd'] ?? 0), 2, '.', '');
+                $needDirect = (int) ($row['direct_required'] ?? 0);
+                if (bccomp($leaderSelf, $needSelf, 2) >= 0 && bccomp($leaderTeam, $needTeam, 2) >= 0 && $leaderDirects >= $needDirect) {
+                    $leaderRank = $row;
+                }
+            }
+        }
+        $qualRank[$leaderId] = $leaderRank;
+
+        foreach ($ids as $id) {
+            $qualRank[$id] = ! empty($onPayout[$id]) ? $assign($id) : null;
+        }
+
+        $subtreeDailyRoi = [];
+        $highestQualified = [];
+        $compute = function (int $id) use (&$compute, &$subtreeDailyRoi, &$highestQualified, $payoutChildren, $ownRoi, $qualRank): void {
+            if (isset($subtreeDailyRoi[$id])) {
+                return;
+            }
+            $sum = $ownRoi[$id] ?? '0.00000000';
+            $best = $this->rankWithUserId($id, $qualRank[$id] ?? null);
+            foreach ($payoutChildren[$id] ?? [] as $childId) {
+                $compute($childId);
+                $sum = bcadd($sum, $subtreeDailyRoi[$childId] ?? '0.00', 8);
+                $childBest = $highestQualified[$childId] ?? null;
+                if ($childBest !== null && ($best === null || (float) $childBest['reward_percent'] > (float) $best['reward_percent'])) {
+                    $best = $childBest;
+                }
+            }
+            $subtreeDailyRoi[$id] = number_format((float) $sum, 2, '.', '');
+            $highestQualified[$id] = $best;
+        };
+        $compute($leaderId);
+
+        return [
+            'qual_rank' => $qualRank,
+            'children' => $payoutChildren,
+            'subtree_daily_roi' => $subtreeDailyRoi,
+            'highest_qualified_in_subtree' => $highestQualified,
+        ];
     }
 
     public function currentPeriodKey(): string
