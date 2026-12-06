@@ -403,7 +403,7 @@ export default function Swap({
                         livePriceUsd > 0 &&
                         Math.abs(poolRatioUsd - livePriceUsd) / livePriceUsd > 0.02 ? (
                             <p className="mt-1 text-xs font-medium text-amber-700">
-                                Pool ratio alag hai — Multisig se Set swap price (LP ratio) sync karo.
+                                Pool ratio does not match. Sync the swap price (LP ratio) from the Multisig.
                             </p>
                         ) : null}
                     </div>
@@ -427,8 +427,8 @@ export default function Swap({
                             </p>
                         ) : !memberSwapAllowed ? (
                             <p className="text-sm text-amber-700">
-                                Internal Swap sirf activated system Member ID walon ke liye hai. Pehle stake /
-                                ID activate karo.
+                                Internal Swap is only for activated system Member IDs. Stake or activate
+                                your ID first.
                             </p>
                         ) : modeUnavailable ? (
                             <p className="text-sm text-amber-600">
