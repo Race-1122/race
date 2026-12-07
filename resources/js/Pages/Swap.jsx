@@ -69,6 +69,7 @@ export default function Swap({
         id_active: false,
     },
     can_internal_swap = false,
+    can_internal_sell = false,
     internal_swap_transactions = [],
 }) {
     const { auth, blockchain } = usePage().props;
@@ -196,11 +197,13 @@ export default function Swap({
     const minOut = useMemo(() => applySlippage(quoteOut, slippageBps), [quoteOut, slippageBps]);
 
     const memberSwapAllowed = Boolean(can_internal_swap);
+    const sellAllowed = Boolean(can_internal_sell);
 
     const canSwap = !wallet
         ? !connecting && !networkSwitching
         : configured &&
           memberSwapAllowed &&
+          (direction !== 'sell' || sellAllowed) &&
           !modeUnavailable &&
           !fullyPaused &&
           Number(amountIn) > 0 &&
@@ -255,6 +258,9 @@ export default function Swap({
     };
 
     const flipDirection = () => {
+        if (!sellAllowed && direction === 'buy') {
+            return;
+        }
         setDirection((d) => (d === 'buy' ? 'sell' : 'buy'));
         setAmountIn('');
         setQuoteOut(0n);
@@ -285,7 +291,11 @@ export default function Swap({
             return;
         }
         if (!memberSwapAllowed) {
-            setSwapError('Internal Swap is only for activated system members (Member ID required).');
+            setSwapError('Internal Swap is only for system members.');
+            return;
+        }
+        if (direction === 'sell' && !sellAllowed) {
+            setSwapError('Sell is available after your Member ID is activated. You can buy RACE now.');
             return;
         }
         if (Number(amountIn) <= 0) {
@@ -427,8 +437,7 @@ export default function Swap({
                             </p>
                         ) : !memberSwapAllowed ? (
                             <p className="text-sm text-amber-700">
-                                Internal Swap is only for activated system Member IDs. Stake or activate
-                                your ID first.
+                                Internal Swap is only for system members.
                             </p>
                         ) : modeUnavailable ? (
                             <p className="text-sm text-amber-600">
@@ -455,16 +464,22 @@ export default function Swap({
                                     </button>
                                     <button
                                         type="button"
-                                        onClick={() => setDirection('sell')}
+                                        onClick={() => sellAllowed && setDirection('sell')}
+                                        disabled={!sellAllowed}
                                         className={`flex-1 rounded-xl px-3 py-2 text-sm font-bold ${
                                             direction === 'sell'
                                                 ? 'bg-violet-600 text-white'
                                                 : 'bg-white/5 text-slate-300'
-                                        }`}
+                                        } disabled:cursor-not-allowed disabled:opacity-40`}
                                     >
                                         Sell RACE
                                     </button>
                                 </div>
+                                {!sellAllowed ? (
+                                    <p className="mb-2 text-xs text-amber-300">
+                                        Sell unlocks after your Member ID is activated. You can buy RACE now.
+                                    </p>
+                                ) : null}
 
                                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                                     <div className="flex items-center justify-between">

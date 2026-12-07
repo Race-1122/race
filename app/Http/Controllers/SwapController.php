@@ -82,11 +82,13 @@ class SwapController extends Controller
 
         $token = \App\Services\Blockchain\BlockchainContractPayload::tokenPagePayload();
 
+        $isMember = $user->member_number !== null && ! $user->is_blocked;
+        $idActivated = $user->id_activated_at !== null || $user->participation_activated_at !== null;
+
         return Inertia::render('Swap', [
             'depositAddress' => SiteSetting::depositAddressPayload(),
-            'can_internal_swap' => $user->member_number !== null
-                && ($user->id_activated_at !== null || $user->participation_activated_at !== null)
-                && ! $user->is_blocked,
+            'can_internal_swap' => $isMember,
+            'can_internal_sell' => $isMember && $idActivated,
             'pancake' => [
                 'chain_id' => (int) ($token['chain_id'] ?? 56),
                 'rpc_url' => (string) ($token['rpc_url'] ?? config('blockchain.rpc_url', '')),
@@ -219,10 +221,12 @@ class SwapController extends Controller
         ]);
 
         $user = $request->user();
-        if ($user->member_number === null
-            || ($user->id_activated_at === null && $user->participation_activated_at === null)
-            || $user->is_blocked) {
-            return response()->json(['error' => 'Only activated system members can record Internal Swap.'], 403);
+        $idActivated = $user->id_activated_at !== null || $user->participation_activated_at !== null;
+        if ($user->member_number === null || $user->is_blocked) {
+            return response()->json(['error' => 'Only system members can record Internal Swap.'], 403);
+        }
+        if ($validated['side'] === 'sell' && ! $idActivated) {
+            return response()->json(['error' => 'Sell is available after your Member ID is activated.'], 403);
         }
 
         try {
