@@ -151,20 +151,11 @@ class ReferralTree
     }
 
     /**
-     * Team investment volume = leader + downline (L1–L10 by default).
+     * Downline investment volume only. The leader's own stake is not included.
      */
     public function teamInvestmentVolumeUsd(int $leaderId, bool $unlimitedDepth = false): string
     {
-        $ids = $unlimitedDepth
-            ? $this->allReferralDescendantIds($leaderId)
-            : $this->referralDescendantIds($leaderId);
-        $ids[] = $leaderId;
-
-        $sum = Investment::query()
-            ->whereIn('user_id', $ids)
-            ->sum('amount_usd');
-
-        return number_format((float) $sum, 2, '.', '');
+        return $this->downlineInvestmentVolumeUsd($leaderId, $unlimitedDepth);
     }
 
     /**
@@ -239,8 +230,10 @@ class ReferralTree
     }
 
     /**
-     * One business total per user. A Wallet RACE row is skipped when the same
-     * stake index already has a participation with the same principal.
+     * One open-stake total per user. The same stake index is counted once.
+     * A second investment/participation row for that index is skipped.
+     * A Wallet RACE row is skipped when that index already has the same principal.
+     * Completed stakes are not included.
      *
      * @param  list<int>  $userIds
      * @return array<int, string>
@@ -256,16 +249,19 @@ class ReferralTree
             return [];
         }
 
-        foreach (Investment::query()
+        $open = Investment::query()
             ->whereIn('user_id', $userIds)
-            ->groupBy('user_id')
-            ->selectRaw('user_id, SUM(amount_usd) as total')
-            ->pluck('total', 'user_id') as $id => $total) {
-            $uid = (int) $id;
-            $out[$uid] = bcadd($out[$uid] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
+            ->whereIn('status', [Investment::STATUS_ACTIVE, Investment::STATUS_UNLOCKING])
+            ->get(['id', 'user_id', 'amount_usd']);
+        $openById = [];
+        foreach ($open as $inv) {
+            $openById[(int) $inv->id] = $inv;
         }
 
         $matched = [];
+        $linkedIds = [];
+        $indexAmount = [];
+        $parts = collect();
         if (Schema::hasTable('blockchain_participations')) {
             $parts = BlockchainParticipation::query()
                 ->whereIn('user_id', $userIds)
@@ -273,12 +269,47 @@ class ReferralTree
             foreach ($parts as $part) {
                 $principal = number_format((float) $part->principal_usdt, 2, '.', '');
                 $matched[(int) $part->user_id.':'.(int) $part->stake_index.':'.$principal] = true;
-                if ($part->investment_id !== null) {
+                if ($part->investment_id === null || ! isset($openById[(int) $part->investment_id])) {
                     continue;
                 }
-                $uid = (int) $part->user_id;
-                $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+                $linkedIds[(int) $part->investment_id] = true;
+                $key = (int) $part->user_id.':'.(int) $part->stake_index;
+                if (! isset($indexAmount[$key]) || bccomp($principal, $indexAmount[$key], 2) > 0) {
+                    $indexAmount[$key] = $principal;
+                }
             }
+        }
+
+        foreach ($indexAmount as $key => $principal) {
+            $uid = (int) explode(':', (string) $key, 2)[0];
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+        }
+
+        $loose = [];
+        foreach ($open as $inv) {
+            if (isset($linkedIds[(int) $inv->id])) {
+                continue;
+            }
+            $uid = (int) $inv->user_id;
+            $principal = number_format((float) $inv->amount_usd, 2, '.', '');
+            $loose[$uid][] = $principal;
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+        }
+
+        foreach ($parts as $part) {
+            if ($part->investment_id !== null && isset($openById[(int) $part->investment_id])) {
+                continue;
+            }
+            $uid = (int) $part->user_id;
+            $principal = number_format((float) $part->principal_usdt, 2, '.', '');
+            $bag = $loose[$uid] ?? [];
+            $at = array_search($principal, $bag, true);
+            if ($at !== false) {
+                unset($bag[$at]);
+                $loose[$uid] = array_values($bag);
+                continue;
+            }
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
         }
 
         if (Schema::hasTable('blockchain_engine_stakes')) {
