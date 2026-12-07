@@ -197,6 +197,11 @@ class StakeMintClaimService
             ->map(fn ($index) => (int) $index)
             ->all();
 
+        $enginePrincipals = [];
+        foreach ($this->openStakeRows($user) as $row) {
+            $enginePrincipals[(int) $row->stake_index][] = number_format((float) $row->principal_usdt, 2, '.', '');
+        }
+
         $seen = [];
         $parts = BlockchainParticipation::query()
             ->where('user_id', $user->id)
@@ -206,6 +211,10 @@ class StakeMintClaimService
         foreach ($parts as $part) {
             $index = (int) $part->stake_index;
             if (isset($seen[$index]) || in_array($index, $covered, true)) {
+                continue;
+            }
+            $partPrincipal = number_format((float) $part->principal_usdt, 2, '.', '');
+            if (in_array($partPrincipal, $enginePrincipals[$index] ?? [], true)) {
                 continue;
             }
             $seen[$index] = true;
@@ -220,8 +229,8 @@ class StakeMintClaimService
     }
 
     /**
-     * Active package = one principal per daily-ROI target.
-     * Wallet RACE stays its own row. Engine/ICO uses the synced participation when that is larger.
+     * Active package = one principal per real stake.
+     * A participation is not added again when an open engine row already has that same principal.
      *
      * @return array{principal: string, count: int}
      */
