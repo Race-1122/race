@@ -663,35 +663,8 @@ class CommunityLeadershipService
         foreach ($ids as $id) {
             $ownVolume[$id] = 0.0;
         }
-        foreach (Investment::query()->whereIn('user_id', $ids)->groupBy('user_id')->selectRaw('user_id, SUM(amount_usd) as total')->pluck('total', 'user_id') as $id => $total) {
-            $ownVolume[(int) $id] += (float) $total;
-        }
-        if (Schema::hasTable('blockchain_participations')) {
-            foreach (\App\Models\BlockchainParticipation::query()
-                ->whereIn('user_id', $ids)
-                ->whereNull('investment_id')
-                ->groupBy('user_id')
-                ->selectRaw('user_id, SUM(principal_usdt) as total')
-                ->pluck('total', 'user_id') as $id => $total) {
-                $ownVolume[(int) $id] += (float) $total;
-            }
-        }
-        if (Schema::hasTable('blockchain_engine_stakes')) {
-            foreach (\App\Models\BlockchainEngineStake::query()
-                ->whereIn('user_id', $ids)
-                ->where('source_type', \App\Models\BlockchainEngineStake::SOURCE_WALLET_RACE)
-                ->where(function ($q) {
-                    $q->where('withdrawn', false)->orWhereNull('withdrawn');
-                })
-                ->where(function ($q) {
-                    $q->whereNull('status')
-                        ->orWhere('status', '!=', \App\Models\BlockchainEngineStake::STATUS_WITHDRAWN);
-                })
-                ->groupBy('user_id')
-                ->selectRaw('user_id, SUM(principal_usdt) as total')
-                ->pluck('total', 'user_id') as $id => $total) {
-                $ownVolume[(int) $id] += (float) $total;
-            }
+        foreach ($this->tree->stakeVolumeByUserId($ids) as $id => $total) {
+            $ownVolume[(int) $id] = (float) $total;
         }
 
         $teamVolume = [];
@@ -836,41 +809,8 @@ class CommunityLeadershipService
                 $selfHold[(int) $id] = number_format((float) $total, 2, '.', '');
             }
 
-            foreach (Investment::query()
-                ->whereIn('user_id', $ids)
-                ->groupBy('user_id')
-                ->selectRaw('user_id, SUM(amount_usd) as total')
-                ->pluck('total', 'user_id') as $id => $total) {
-                $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
-            }
-
-            if (Schema::hasTable('blockchain_participations')) {
-                foreach (\App\Models\BlockchainParticipation::query()
-                    ->whereIn('user_id', $ids)
-                    ->whereNull('investment_id')
-                    ->groupBy('user_id')
-                    ->selectRaw('user_id, SUM(principal_usdt) as total')
-                    ->pluck('total', 'user_id') as $id => $total) {
-                    $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
-                }
-            }
-
-            if (Schema::hasTable('blockchain_engine_stakes')) {
-                foreach (\App\Models\BlockchainEngineStake::query()
-                    ->whereIn('user_id', $ids)
-                    ->where('source_type', \App\Models\BlockchainEngineStake::SOURCE_WALLET_RACE)
-                    ->where(function ($q) {
-                        $q->where('withdrawn', false)->orWhereNull('withdrawn');
-                    })
-                    ->where(function ($q) {
-                        $q->whereNull('status')
-                            ->orWhere('status', '!=', \App\Models\BlockchainEngineStake::STATUS_WITHDRAWN);
-                    })
-                    ->groupBy('user_id')
-                    ->selectRaw('user_id, SUM(principal_usdt) as total')
-                    ->pluck('total', 'user_id') as $id => $total) {
-                    $ownVolume[(int) $id] = bcadd($ownVolume[(int) $id] ?? '0.00', number_format((float) $total, 2, '.', ''), 2);
-                }
+            foreach ($this->tree->stakeVolumeByUserId($ids) as $id => $total) {
+                $ownVolume[(int) $id] = $total;
             }
 
             foreach (Investment::query()
