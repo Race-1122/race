@@ -20,12 +20,17 @@ class SwapTransactionListLayout extends AdminVipTable
         return [
             TD::make('id', __('ID'))->sort()->width('72px')
                 ->render(fn (SwapTransaction $r) => AdminTable::id($r->id)),
-            TD::make('user_id', __('Member'))->sort()
-                ->render(fn (SwapTransaction $r) => AdminTable::member(
-                    $r->user?->name,
-                    $r->user?->email,
-                    $r->member_number ?? $r->user?->member_number,
-                )),
+            TD::make('user_id', __('Member ID'))->sort()
+                ->render(function (SwapTransaction $r) {
+                    $raw = $r->member_number ?? $r->user?->member_number;
+                    $memberId = is_numeric($raw) ? (int) $raw : null;
+                    $cell = AdminTable::member($r->user?->name, $r->user?->email, $memberId);
+                    if ($cell !== '—' || $memberId === null) {
+                        return $cell;
+                    }
+
+                    return '<span class="rx-admin-code">'.e(\App\Support\MemberCode::format($memberId)).'</span>';
+                }),
             TD::make('side', __('Side'))->sort()
                 ->render(fn (SwapTransaction $r) => AdminTable::badge(
                     strtoupper((string) $r->side),
