@@ -19,41 +19,49 @@ class WithdrawalListLayout extends AdminVipTable
     public function columns(): array
     {
         return [
-            TD::make('id', __('ID'))->sort()->width('72px')
+            TD::make('id', __('ID'))->sort()->width('72px')->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => AdminTable::id($r->id)),
-            TD::make('user_id', __('Member'))->sort()
+            TD::make('user_id', __('Member ID'))->sort()->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => AdminTable::member(
                     $r->user?->name,
                     $r->user?->email,
                     $r->user?->member_number,
                 )),
-            TD::make('amount_usd', __('Gross'))->sort()->align(TD::ALIGN_RIGHT)
+            TD::make('amount_usd', __('Gross'))->sort()->align(TD::ALIGN_RIGHT)->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => AdminTable::money($r->amount_usd)),
-            TD::make('team_reward_usd', __('Team 10%'))->align(TD::ALIGN_RIGHT)
-                ->render(fn (Withdrawal $r) => AdminTable::money($r->teamRewardUsd())),
-            TD::make('admin_fee_usd', __('Admin Fee'))->align(TD::ALIGN_RIGHT)
-                ->render(fn (Withdrawal $r) => AdminTable::money($r->adminFeeUsd())),
-            TD::make('net_usd', __('Net'))->align(TD::ALIGN_RIGHT)
+            TD::make('net_usd', __('Net'))->align(TD::ALIGN_RIGHT)->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => AdminTable::money($r->net_usd)),
-            TD::make('race_amount', __('RACE'))->align(TD::ALIGN_RIGHT)
+            TD::make('race_amount', __('RACE'))->align(TD::ALIGN_RIGHT)->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => $r->race_amount !== null
                     ? AdminTable::text(number_format((float) $r->race_amount, 4, '.', ',').' RACE')
                     : AdminTable::text(null)),
-            TD::make('race_tx_hash', __('RACE tx'))
+            TD::make('race_tx_hash', __('Tx'))->class('text-nowrap')
                 ->render(function (Withdrawal $r) {
                     $hash = trim((string) ($r->race_tx_hash ?? ''));
                     if ($hash === '') {
                         return AdminTable::text(null);
                     }
                     $short = strlen($hash) > 14
-                        ? substr($hash, 0, 10).'…'.substr($hash, -6)
+                        ? substr($hash, 0, 8).'…'.substr($hash, -4)
                         : $hash;
-                    $url = 'https://bscscan.com/tx/'.$hash;
 
-                    return '<a class="rx-admin-code" href="'.e($url).'" target="_blank" rel="noreferrer" title="'.e($hash).'">'
+                    return '<a class="rx-admin-code" href="https://bscscan.com/tx/'.e($hash).'" target="_blank" rel="noreferrer" title="'.e($hash).'">'
                         .e($short).'</a>';
                 }),
-            TD::make('status', __('Status'))->sort()
+            TD::make('destination_address', __('Address'))->class('text-nowrap')
+                ->render(function (Withdrawal $r) {
+                    $addr = trim((string) ($r->destination_address ?? ''));
+                    if ($addr === '') {
+                        return AdminTable::text(null);
+                    }
+                    $short = strlen($addr) > 14
+                        ? substr($addr, 0, 6).'…'.substr($addr, -4)
+                        : $addr;
+
+                    return '<a class="rx-admin-code" href="https://bscscan.com/address/'.e($addr).'" target="_blank" rel="noreferrer" title="'.e($addr).'">'
+                        .e($short).'</a>';
+                }),
+            TD::make('status', __('Status'))->sort()->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => AdminTable::badge(
                     Withdrawal::statusLabels()[$r->status] ?? $r->status,
                     match ($r->status) {
@@ -62,24 +70,12 @@ class WithdrawalListLayout extends AdminVipTable
                         default => 'warning',
                     },
                 )),
-            TD::make('destination_address', __('Address'))
-                ->render(function (Withdrawal $r) {
-                    $addr = (string) ($r->destination_address ?? '');
-                    $safe = e($addr);
-                    $js = e("navigator.clipboard && navigator.clipboard.writeText('{$addr}')");
-
-                    return '<div class="d-flex align-items-center gap-2">'
-                        .'<span class="rx-admin-code">'.$safe.'</span>'
-                        .'<button type="button" class="btn btn-link px-0 py-0" onclick="'.$js.'">Copy</button>'
-                        .'</div>';
-                }),
-            TD::make(__('Actions'))
-                ->align(TD::ALIGN_RIGHT)
+            TD::make('created_at', __('Date'))->sort()->class('text-nowrap')
+                ->render(fn (Withdrawal $r) => AdminTable::dateTime($r->created_at)),
+            TD::make(__('Actions'))->align(TD::ALIGN_RIGHT)->class('text-nowrap')
                 ->render(fn (Withdrawal $r) => Link::make(__('Edit'))
                     ->route('platform.data.withdrawals.edit', $r)
                     ->icon('bs.pencil-square')),
-            TD::make('created_at', __('Date'))->sort()
-                ->render(fn (Withdrawal $r) => AdminTable::dateTime($r->created_at)),
         ];
     }
 }
