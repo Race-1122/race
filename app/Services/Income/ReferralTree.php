@@ -2,9 +2,12 @@
 
 namespace App\Services\Income;
 
+use App\Models\BlockchainEngineStake;
+use App\Models\BlockchainParticipation;
 use App\Models\Investment;
 use App\Models\User;
 use App\Support\MemberCode;
+use Illuminate\Support\Facades\Schema;
 
 class ReferralTree
 {
@@ -43,6 +46,10 @@ class ReferralTree
     public function qualifiesForParticipationLevelPayout(User $recipient, int $networkLevel): bool
     {
         if ($recipient->is_blocked || $networkLevel < 1 || $recipient->participation_activated_at === null) {
+            return false;
+        }
+
+        if (! app(\App\Services\Member\MemberActivationService::class)->canReceiveIncome($recipient)) {
             return false;
         }
 
@@ -144,25 +151,19 @@ class ReferralTree
     }
 
     /**
-     * Team investment volume = leader + downline (L1–L10 by default).
+     * Downline investment volume only. The leader's own stake is not included.
      */
     public function teamInvestmentVolumeUsd(int $leaderId, bool $unlimitedDepth = false): string
     {
-        $ids = $unlimitedDepth
-            ? $this->allReferralDescendantIds($leaderId)
-            : $this->referralDescendantIds($leaderId);
-        $ids[] = $leaderId;
-
-        $sum = Investment::query()
-            ->whereIn('user_id', $ids)
-            ->sum('amount_usd');
-
-        return number_format((float) $sum, 2, '.', '');
+        return $this->downlineInvestmentVolumeUsd($leaderId, $unlimitedDepth);
     }
 
     /**
      * Referral downline only (excludes the leader).
      * L1–L10 by default; set $unlimitedDepth for generation / leadership volume.
+     *
+     * Includes Laravel investments + on-chain Wallet USDT participations + wallet-RACE stakes
+     * (Engine.participate does not create investments rows).
      */
     public function downlineInvestmentVolumeUsd(int $leaderId, bool $unlimitedDepth = false): string
     {
@@ -173,11 +174,7 @@ class ReferralTree
             return '0.00';
         }
 
-        $sum = Investment::query()
-            ->whereIn('user_id', $ids)
-            ->sum('amount_usd');
-
-        return number_format((float) $sum, 2, '.', '');
+        return $this->sumStakeVolumeUsdForUserIds($ids);
     }
 
     /**
@@ -204,17 +201,141 @@ class ReferralTree
                     return '0.00';
                 }
 
-                $sum = Investment::query()
-                    ->whereIn('user_id', $memberIds)
-                    ->sum('amount_usd');
-
-                return number_format((float) $sum, 2, '.', '');
+                return $this->sumStakeVolumeUsdForUserIds($memberIds);
             }
 
             $parentIds = $memberIds;
         }
 
         return '0.00';
+    }
+
+    /**
+     * Team volume = legacy investments + indexed on-chain stakes (no double-count).
+     *
+     * @param  list<int>  $userIds
+     */
+    public function sumStakeVolumeUsdForUserIds(array $userIds): string
+    {
+        if ($userIds === []) {
+            return '0.00';
+        }
+
+        $total = '0.00';
+        foreach ($this->stakeVolumeByUserId($userIds) as $amount) {
+            $total = bcadd($total, $amount, 2);
+        }
+
+        return number_format((float) $total, 2, '.', '');
+    }
+
+    /**
+     * One open-stake total per user. The same stake index is counted once.
+     * A second investment/participation row for that index is skipped.
+     * A Wallet RACE row is skipped when that index already has the same principal.
+     * Completed stakes are not included.
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, string>
+     */
+    public function stakeVolumeByUserId(array $userIds): array
+    {
+        $userIds = array_values(array_unique(array_map(static fn ($id) => (int) $id, $userIds)));
+        $out = [];
+        foreach ($userIds as $id) {
+            $out[$id] = '0.00';
+        }
+        if ($userIds === []) {
+            return [];
+        }
+
+        $open = Investment::query()
+            ->whereIn('user_id', $userIds)
+            ->whereIn('status', [Investment::STATUS_ACTIVE, Investment::STATUS_UNLOCKING])
+            ->get(['id', 'user_id', 'amount_usd']);
+        $openById = [];
+        foreach ($open as $inv) {
+            $openById[(int) $inv->id] = $inv;
+        }
+
+        $matched = [];
+        $linkedIds = [];
+        $indexAmount = [];
+        $parts = collect();
+        if (Schema::hasTable('blockchain_participations')) {
+            $parts = BlockchainParticipation::query()
+                ->whereIn('user_id', $userIds)
+                ->get(['user_id', 'stake_index', 'principal_usdt', 'investment_id']);
+            foreach ($parts as $part) {
+                $principal = number_format((float) $part->principal_usdt, 2, '.', '');
+                $matched[(int) $part->user_id.':'.(int) $part->stake_index.':'.$principal] = true;
+                if ($part->investment_id === null || ! isset($openById[(int) $part->investment_id])) {
+                    continue;
+                }
+                $linkedIds[(int) $part->investment_id] = true;
+                $key = (int) $part->user_id.':'.(int) $part->stake_index;
+                if (! isset($indexAmount[$key]) || bccomp($principal, $indexAmount[$key], 2) > 0) {
+                    $indexAmount[$key] = $principal;
+                }
+            }
+        }
+
+        foreach ($indexAmount as $key => $principal) {
+            $uid = (int) explode(':', (string) $key, 2)[0];
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+        }
+
+        $loose = [];
+        foreach ($open as $inv) {
+            if (isset($linkedIds[(int) $inv->id])) {
+                continue;
+            }
+            $uid = (int) $inv->user_id;
+            $principal = number_format((float) $inv->amount_usd, 2, '.', '');
+            $loose[$uid][] = $principal;
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+        }
+
+        foreach ($parts as $part) {
+            if ($part->investment_id !== null && isset($openById[(int) $part->investment_id])) {
+                continue;
+            }
+            $uid = (int) $part->user_id;
+            $principal = number_format((float) $part->principal_usdt, 2, '.', '');
+            $bag = $loose[$uid] ?? [];
+            $at = array_search($principal, $bag, true);
+            if ($at !== false) {
+                unset($bag[$at]);
+                $loose[$uid] = array_values($bag);
+                continue;
+            }
+            $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+        }
+
+        if (Schema::hasTable('blockchain_engine_stakes')) {
+            $stakes = BlockchainEngineStake::query()
+                ->whereIn('user_id', $userIds)
+                ->where('source_type', BlockchainEngineStake::SOURCE_WALLET_RACE)
+                ->where(function ($q) {
+                    $q->where('withdrawn', false)->orWhereNull('withdrawn');
+                })
+                ->where(function ($q) {
+                    $q->whereNull('status')
+                        ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+                })
+                ->get(['user_id', 'stake_index', 'principal_usdt']);
+            foreach ($stakes as $stake) {
+                $principal = number_format((float) $stake->principal_usdt, 2, '.', '');
+                $key = (int) $stake->user_id.':'.(int) $stake->stake_index.':'.$principal;
+                if (isset($matched[$key])) {
+                    continue;
+                }
+                $uid = (int) $stake->user_id;
+                $out[$uid] = bcadd($out[$uid] ?? '0.00', $principal, 2);
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -271,7 +392,6 @@ class ReferralTree
 
             $rows = User::query()
                 ->whereIn('referred_by', $parentIds)
-                ->withSum('investments as invested_usd', 'amount_usd')
                 ->orderByDesc('id')
                 ->get([
                     'id',
@@ -283,7 +403,8 @@ class ReferralTree
                     'created_at',
                 ]);
 
-            $members = $rows->map(static function (User $member) use ($depth) {
+            $volumes = $this->stakeVolumeByUserId($rows->pluck('id')->map(static fn ($id) => (int) $id)->all());
+            $members = $rows->map(static function (User $member) use ($depth, $volumes) {
                 return [
                     'id' => $member->id,
                     'network_level' => $depth,
@@ -294,7 +415,7 @@ class ReferralTree
                     'is_blocked' => (bool) $member->is_blocked,
                     'id_active' => $member->id_activated_at !== null,
                     'joined_at' => $member->created_at?->toIso8601String(),
-                    'invested_usd' => number_format((float) ($member->invested_usd ?? 0), 2, '.', ''),
+                    'invested_usd' => $volumes[(int) $member->id] ?? '0.00',
                 ];
             })->values()->all();
 

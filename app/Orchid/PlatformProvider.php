@@ -30,7 +30,17 @@ class PlatformProvider extends OrchidServiceProvider
      */
     public function menu(): array
     {
+        // Orchid Menu::canSee() requires bool (not Closure).
+        $dataOrWatch = $this->userHasAnyAccess(['platform.data', 'platform.watch']);
+        $dataOnly = $this->userHasAnyAccess(['platform.data']);
+
         return [
+            Menu::make(__('Watch Panel'))
+                ->icon('bs.eye')
+                ->route('platform.data.watch-home')
+                ->permission('platform.watch')
+                ->title(__('Watch')),
+
             Menu::make(__('Dashboard'))
                 ->icon('bs.speedometer2')
                 ->route(config('platform.index'))
@@ -39,25 +49,87 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make(__('All contracts & reports'))
                 ->icon('bs.graph-up')
                 ->route('platform.data.blockchain-overview')
-                ->permission('platform.data')
+                ->canSee($dataOrWatch)
                 ->title(__('Blockchain')),
 
             Menu::make(__('On-chain stakes'))
                 ->icon('bs.stack')
                 ->route('platform.data.blockchain-stakes')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Contracts detail'))
                 ->icon('bs.eye')
                 ->route('platform.data.contracts-watch')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('ICO deposit / start'))
                 ->icon('bs.cash-coin')
                 ->route('platform.data.ico-contract')
                 ->permission('platform.data'),
 
-            Menu::make(__('Multisig funds'))
+            Menu::make(__('RACE fee wallets'))
+                ->icon('bs.wallet2')
+                ->route('platform.data.race-fee-wallets')
+                ->permission('platform.data'),
+
+            // —— Multisig V3 (organized ops) ——
+            Menu::make(__('Multisig Control Center'))
+                ->icon('bs.shield-lock')
+                ->route('platform.data.multisig-hub')
+                ->permission('platform.data')
+                ->title(__('Multisig V3')),
+
+            Menu::make(__('Pause / Unpause'))
+                ->icon('bs.pause-circle')
+                ->route('platform.data.multisig-pause')
+                ->permission('platform.data'),
+
+            Menu::make(__('Withdraw funds'))
+                ->icon('bs.box-arrow-up-right')
+                ->route('platform.data.multisig-withdraw-funds')
+                ->permission('platform.data'),
+
+            Menu::make(__('Add liquidity'))
+                ->icon('bs.plus-circle')
+                ->route('platform.data.add-liquidity')
+                ->permission('platform.data'),
+
+            Menu::make(__('Set swap price'))
+                ->icon('bs.currency-dollar')
+                ->route('platform.data.multisig-set-price')
+                ->permission('platform.data'),
+
+            Menu::make(__('Liquidity withdraw'))
+                ->icon('bs.droplet')
+                ->route('platform.data.multisig-liquidity')
+                ->permission('platform.data'),
+
+            Menu::make(__('Token settings'))
+                ->icon('bs.coin')
+                ->route('platform.data.multisig-token-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('Swap settings'))
+                ->icon('bs.arrow-left-right')
+                ->route('platform.data.multisig-swap-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('BUY 55/45 wallets'))
+                ->icon('bs.pie-chart')
+                ->route('platform.data.multisig-buy-distribution')
+                ->permission('platform.data'),
+
+            Menu::make(__('Income / Poster'))
+                ->icon('bs.cash-stack')
+                ->route('platform.data.multisig-income-ops')
+                ->permission('platform.data'),
+
+            Menu::make(__('V3 Go-Live wiring'))
+                ->icon('bs.lightning-charge')
+                ->route('platform.data.v3-golive-multisig')
+                ->permission('platform.data'),
+
+            Menu::make(__('Fund addresses (read-only)'))
                 ->icon('bs.safe2')
                 ->route('platform.data.multisig-funds')
                 ->permission('platform.data'),
@@ -65,79 +137,104 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make(__('Team structure'))
                 ->icon('bs.diagram-3')
                 ->route('platform.data.team')
-                ->permission('platform.data')
+                ->canSee($dataOrWatch)
                 ->title(__('Members')),
 
-            Menu::make(__('User Full Data'))
+            Menu::make(__('Change team structure'))
+                ->icon('bs.arrow-left-right')
+                ->route('platform.data.change-sponsor')
+                ->canSee($dataOnly),
+
+            Menu::make(__('User janamkundli'))
                 ->icon('bs.person-lines-fill')
                 ->route('platform.data.user-full-data')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('User wallets'))
                 ->icon('bs.wallet2')
                 ->route('platform.data.user-wallets')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Admin deposit'))
                 ->icon('bs.plus-circle')
                 ->route('platform.data.admin-deposit')
-                ->permission('platform.data'),
+                ->canSee($dataOnly),
 
-            Menu::make(__('Member withdrawals'))
+            Menu::make(__('Global withdrawals'))
                 ->icon('bs.slash-circle')
                 ->route('platform.data.member-withdrawals')
-                ->permission('platform.data'),
+                ->canSee($dataOnly),
 
-            Menu::make(__('Withdrawals'))
-                ->icon('bs.cash-coin')
-                ->route('platform.data.withdrawals')
-                ->permission('platform.data'),
+            Menu::make(__('Settle income as RACE'))
+                ->icon('bs.currency-exchange')
+                ->route('platform.data.income-race-settle')
+                ->canSee($dataOnly),
+
+            Menu::make(__('Income minter (Multisig)'))
+                ->icon('bs.shield-lock')
+                ->route('platform.data.income-minter-multisig')
+                ->canSee($dataOnly),
+
+            Menu::make(__('Stake 4% fee exempt (Multisig)'))
+                ->icon('bs.shield-check')
+                ->route('platform.data.stake-fee-exempt-multisig')
+                ->canSee($dataOnly),
 
             Menu::make(__('Support & complaints'))
                 ->icon('bs.headset')
                 ->route('platform.data.support-tickets')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
+
+            Menu::make(__('Withdrawals'))
+                ->icon('bs.cash-coin')
+                ->route('platform.data.withdrawals')
+                ->canSee($dataOrWatch)
+                ->title(__('Money')),
 
             Menu::make(__('Treasury address'))
                 ->icon('bs.box-arrow-in-down')
                 ->route('platform.data.treasury')
-                ->permission('platform.data')
-                ->title(__('Finance & income')),
+                ->canSee($dataOnly),
 
             Menu::make(__('Income plan (read-only)'))
                 ->icon('bs.percent')
                 ->route('platform.data.income')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Income release (manual)'))
                 ->icon('bs.play-circle')
                 ->route('platform.data.income-jobs')
-                ->permission('platform.data'),
+                ->canSee($dataOnly),
 
             Menu::make(__('Investments'))
                 ->icon('bs.cash-stack')
                 ->route('platform.data.investments')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Ledger'))
                 ->icon('bs.journal-text')
                 ->route('platform.data.ledger-entries')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Milestones'))
                 ->icon('bs.flag')
                 ->route('platform.data.milestone-payouts')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Race Coin swaps'))
                 ->icon('bs.arrow-left-right')
                 ->route('platform.data.race-coin-swaps')
-                ->permission('platform.data'),
+                ->canSee($dataOrWatch),
+
+            Menu::make(__('Swap transactions'))
+                ->icon('bs.arrow-repeat')
+                ->route('platform.data.swap-transactions')
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Member popup'))
                 ->icon('bs.chat-square-text')
                 ->route('platform.data.member-popup')
-                ->permission('platform.data'),
+                ->canSee($dataOnly),
 
             Menu::make(__('Users'))
                 ->icon('bs.people')
@@ -158,6 +255,25 @@ class PlatformProvider extends OrchidServiceProvider
     }
 
     /**
+     * @param  list<string>  $permissions
+     */
+    private function userHasAnyAccess(array $permissions): bool
+    {
+        $user = auth()->user();
+        if ($user === null || ! method_exists($user, 'hasAccess')) {
+            return false;
+        }
+
+        foreach ($permissions as $permission) {
+            if ($user->hasAccess($permission)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Register permissions for the application.
      *
      * @return ItemPermission[]
@@ -170,7 +286,8 @@ class PlatformProvider extends OrchidServiceProvider
                 ->addPermission('platform.systems.users', __('Users')),
 
             ItemPermission::group(__('Application data'))
-                ->addPermission('platform.data', __('Treasury, income, investments, ledger, wallets')),
+                ->addPermission('platform.data', __('Treasury, income, investments, ledger, wallets (admin edit)'))
+                ->addPermission('platform.watch', __('Watch panel — view all data, no edits')),
 
             ItemPermission::group(__('Lending'))
                 ->addPermission('lending.user.block', __('Block Lending ID'))

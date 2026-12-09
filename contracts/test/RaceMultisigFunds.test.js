@@ -16,7 +16,7 @@ describe('Multisig fund separation (Company + Dev + Marketing + Ops)', function 
             s4.address,
         ]);
 
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(s0.address, s0.address, s0.address, s0.address, s0.address);
 
         const MockERC20 = await ethers.getContractFactory('MockERC20');

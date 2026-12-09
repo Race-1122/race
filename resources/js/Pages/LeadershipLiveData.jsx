@@ -31,6 +31,7 @@ export default function LeadershipLiveData(props) {
     const rows = live.rows ?? live.ladder ?? [];
     const closing = live.closing ?? {};
     const selfHold = live.live_self_hold_usd ?? live.self_hold_usd;
+    const rankedMembers = live.team_ranked_members ?? [];
 
     return (
         <AuthenticatedLayout
@@ -91,6 +92,33 @@ export default function LeadershipLiveData(props) {
                 )}
 
                 <div className="overflow-hidden rounded-xl border border-slate-200/90 shadow-sm">
+                    <div className="px-4 py-3 sm:px-5" style={{ backgroundColor: NAVY }}>
+                        <h2 className="font-poppins text-sm font-bold text-white sm:text-base">Ranked team members</h2>
+                        <p className="text-[11px] text-sky-200/85">Only members who have achieved a leadership rank</p>
+                    </div>
+                    {rankedMembers.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-fintech-muted">No ranked team members yet.</p>
+                    ) : (
+                        <ul className="divide-y divide-slate-100">
+                            {rankedMembers.map((row) => (
+                                <li
+                                    key={`${row.member_number}-${row.level}`}
+                                    className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                                >
+                                    <div>
+                                        <p className="text-sm font-bold text-fintech-ink">{row.member_number}</p>
+                                        <p className="text-[11px] text-fintech-muted">Level {row.level}</p>
+                                    </div>
+                                    <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-900">
+                                        Rank {row.rank}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-slate-200/90 shadow-sm">
                     <div
                         className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5"
                         style={{ backgroundColor: NAVY }}
@@ -120,7 +148,7 @@ export default function LeadershipLiveData(props) {
                                     <th className="px-3 py-2.5 font-semibold">Req. directs</th>
                                     <th className="px-3 py-2.5 font-semibold">Live directs</th>
                                     <th className="px-3 py-2.5 font-semibold">Reward %</th>
-                                    <th className="px-3 py-2.5 font-semibold">Est. daily</th>
+                                    <th className="px-3 py-2.5 font-semibold">Daily pay</th>
                                     <th className="px-3 py-2.5 font-semibold">Status</th>
                                 </tr>
                             </thead>
@@ -192,8 +220,8 @@ export default function LeadershipLiveData(props) {
                 </div>
 
                 <p className="text-[11px] leading-relaxed text-fintech-muted">
-                    Team volume is full downline participation. Daily pay = team daily ROI × rank reward % when you
-                    qualify (self hold + team volume + directs).
+                    Team volume is full downline participation. Daily pay is the amount credited on the leadership
+                    run for your current rank.
                 </p>
             </MemberPageShell>
         </AuthenticatedLayout>

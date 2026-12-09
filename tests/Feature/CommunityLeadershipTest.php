@@ -190,10 +190,10 @@ class CommunityLeadershipTest extends TestCase
 
         $payout = $svc->calculateLeaderDailyPayout($b->id);
 
-        $this->assertSame('10.00', $payout['compression_usd']);
+        $this->assertSame('1.66', $payout['compression_usd']);
         $this->assertSame('0.00', $payout['generation_gap_usd']);
         $this->assertSame('0.00', $payout['same_rank_usd']);
-        $this->assertSame('10.00', $payout['total']);
+        $this->assertSame('1.66', $payout['total']);
     }
 
     public function test_generation_gap_pays_rank_difference_on_qualified_downline_leg(): void
@@ -216,9 +216,9 @@ class CommunityLeadershipTest extends TestCase
 
         $payout = $svc->calculateLeaderDailyPayout($b->id);
 
-        $this->assertSame('10.00', $payout['generation_gap_usd']);
+        $this->assertSame('3.30', $payout['generation_gap_usd']);
         $this->assertSame('0.00', $payout['compression_usd']);
-        $this->assertSame('10.00', $payout['total']);
+        $this->assertSame('3.30', $payout['total']);
     }
 
     public function test_same_rank_rule_pays_five_percent_when_downline_leader_matches_rank(): void
@@ -241,8 +241,8 @@ class CommunityLeadershipTest extends TestCase
 
         $this->assertSame('0.00', $payout['compression_usd']);
         $this->assertSame('0.00', $payout['generation_gap_usd']);
-        $this->assertSame('5.00', $payout['same_rank_usd']);
-        $this->assertSame('5.00', $payout['total']);
+        $this->assertSame('0.82', $payout['same_rank_usd']);
+        $this->assertSame('0.82', $payout['total']);
     }
 
     public function test_rank_two_same_rank_leg_pays_zero_until_upgrade(): void
@@ -303,18 +303,18 @@ class CommunityLeadershipTest extends TestCase
         $this->assertNotNull(LedgerEntry::query()
             ->where('user_id', $b->id)
             ->where('entry_type', LedgerEntry::TYPE_COMMUNITY_LEADERSHIP_SKIP)
-            ->where('amount_usd', '5.0000')
+            ->where('amount_usd', '0.8200')
             ->first());
 
         $cPayout = $svc->calculateLeaderDailyPayout($c->id);
-        $this->assertSame('10.00', $cPayout['total']);
+        $this->assertSame('1.98', $cPayout['total']);
 
         Artisan::call('income:pay-community-leadership', ['--period' => '2026-07-16']);
 
         $this->assertNotNull(LedgerEntry::query()
             ->where('user_id', $c->id)
             ->where('entry_type', LedgerEntry::TYPE_COMMUNITY_LEADERSHIP)
-            ->where('amount_usd', '10.0000')
+            ->where('amount_usd', '1.9800')
             ->first());
     }
 
@@ -330,6 +330,8 @@ class CommunityLeadershipTest extends TestCase
         $this->assertSame('L1', $props['rows'][0]['rank_code']);
         $this->assertSame('L11', $props['rows'][10]['rank_code']);
         $this->assertArrayHasKey('live_self_hold_usd', $props);
+        $this->assertArrayHasKey('team_ranked_members', $props);
+        $this->assertSame([], $props['team_ranked_members']);
         $this->assertArrayNotHasKey('live', $props);
 
         $this->actingAs($user)
@@ -340,6 +342,27 @@ class CommunityLeadershipTest extends TestCase
                 ->has('rows', 11)
                 ->has('live_self_hold_usd')
                 ->missing('live'));
+    }
+
+    public function test_l1_pays_roi_only_on_the_fixed_2000_when_team_is_2500(): void
+    {
+        $svc = app(\App\Services\Income\CommunityLeadershipService::class);
+
+        $leader = $this->makeParticipatingUser();
+        $a = $this->makeParticipatingUser(['referred_by' => $leader->id]);
+        $b = $this->makeParticipatingUser(['referred_by' => $leader->id]);
+
+        $this->makeActiveInvestment($leader->id, '50.00', '0.0000');
+        $this->makeActiveInvestment($a->id, '2500.00', '1.0000');
+        $this->makeActiveInvestment($b->id, '0.00', '0.0000');
+
+        $rank = $svc->qualifyingRankRow($leader->id);
+        $this->assertSame(1, (int) ($rank['level'] ?? 0));
+
+        $payout = $svc->calculateLeaderDailyPayout($leader->id);
+
+        // $2,500 stake ROI is $25.00. L1 counts $2,000/$2,500, then 10% = $2.00.
+        $this->assertSame('2.00', $payout['total']);
     }
 
     protected function makeParticipatingUser(array $overrides = []): User

@@ -6,7 +6,7 @@ describe('Security: RaceICO allocation caps', function () {
         const [owner, buyer] = await ethers.getSigners();
         const MockERC20 = await ethers.getContractFactory('MockERC20');
         const usdt = await MockERC20.deploy('USDT', 'USDT', 18);
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,

@@ -12,7 +12,7 @@ describe('Race Coin ecosystem', function () {
         const RaceMultiSig = await ethers.getContractFactory('RaceMultiSig');
         const multiSig = await RaceMultiSig.deploy(multisigSigners);
 
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             owner.address,
             owner.address,

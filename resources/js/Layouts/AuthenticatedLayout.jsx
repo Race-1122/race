@@ -79,19 +79,19 @@ const memberNav = [
         routeKey: 'transactions',
         label: 'Staking Reward',
         iconKey: 'investment',
-        query: { income: 'participation_rewards' },
+        query: { income: 'participation_rewards', date: 'all' },
     },
     {
         routeKey: 'transactions',
         label: 'Community Referrals',
         iconKey: 'community_referrals',
-        query: { income: 'community_referrals' },
+        query: { income: 'community_referrals', date: 'all' },
     },
     {
         routeKey: 'transactions',
         label: 'ROI Sharing',
         iconKey: 'network-roi',
-        query: { income: 'affiliate_network_roi' },
+        query: { income: 'affiliate_network_roi', date: 'all' },
     },
     { routeKey: 'leadership', label: 'Community Leadership', iconKey: 'leadership' },
     { routeKey: 'rewards', label: 'Community Team Rewards', iconKey: 'rewards' },
@@ -99,12 +99,12 @@ const memberNav = [
         routeKey: 'transactions',
         label: 'Royalty',
         iconKey: 'bonza',
-        query: { income: 'community_leadership' },
+        query: { income: 'community_leadership', date: 'all' },
     },
     { routeKey: 'direct-team', label: 'Direct Team', iconKey: 'direct-team' },
     { routeKey: 'team', label: 'Total Team', iconKey: 'team' },
     { routeKey: 'transactions', label: 'Total Earnings', iconKey: 'transactions' },
-    { routeKey: 'withdrawal', label: 'Income wallet', iconKey: 'withdrawal' },
+    { routeKey: 'withdrawal', label: 'Withdrawal', iconKey: 'withdrawal' },
     { routeKey: 'wallet', label: 'Wallet', iconKey: 'wallet' },
     { routeKey: 'about', label: 'Support', iconKey: 'about' },
 ];
@@ -366,7 +366,7 @@ const ROUTE_TITLES = {
     'direct-team': 'Direct Team',
     team: 'Total Team',
     transactions: 'Total Earnings',
-    withdrawal: 'Income wallet',
+    withdrawal: 'Withdrawal',
     wallet: 'Wallet',
     about: 'Support',
     'self-hold': 'Self Hold',
@@ -396,7 +396,7 @@ export default function AuthenticatedLayout({
     /** Floating “Share referral link” FAB — only Dashboard should enable this. */
     showReferralFab = false,
 }) {
-    const { auth, incomeHub } = usePage().props;
+    const { auth, incomeHub, adminViewOnly } = usePage().props;
     const user = auth.user;
     const [open, setOpen] = useState(false);
     const [isDesktop, setIsDesktop] = useState(
@@ -559,6 +559,16 @@ export default function AuthenticatedLayout({
 
     const topBarRight = (
         <div className="flex shrink-0 items-center gap-1 sm:gap-2.5">
+            {adminViewOnly ? (
+                <Link
+                    href={routeHref('admin.view_as.exit')}
+                    method="post"
+                    as="button"
+                    className="rounded-md bg-slate-950 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-sky-200 ring-1 ring-sky-400/40 hover:bg-slate-800 sm:px-4 sm:text-xs"
+                >
+                    Back to admin
+                </Link>
+            ) : null}
             <Link
                 href={routeHref('profile.edit')}
                 aria-label="Settings"
@@ -612,7 +622,7 @@ export default function AuthenticatedLayout({
 
     return (
         <>
-            <MemberPopupModal />
+            {!adminViewOnly ? <MemberPopupModal /> : null}
             <GlobalFlashModal />
 
             {open ? (
@@ -654,6 +664,8 @@ export default function AuthenticatedLayout({
                     initials={initials}
                     profileHref={routeHref('profile.edit')}
                     logoutHref={routeHref('logout')}
+                    adminViewOnly={adminViewOnly}
+                    backToAdminHref={routeHref('admin.view_as.exit')}
                 />
             ) : null}
 
@@ -786,7 +798,7 @@ export default function AuthenticatedLayout({
 
             {showMobileFintechNav ? <MobileFintechBottomNav /> : null}
 
-            {showReferralFab ? (
+            {showReferralFab && !adminViewOnly ? (
                 <div id="referral-fab" className="fixed">
                     <button
                         type="button"
