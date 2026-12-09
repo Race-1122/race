@@ -144,6 +144,7 @@ class LedgerWriter
             LedgerEntry::TYPE_WITHDRAWAL_ADMIN_FEE,
             LedgerEntry::TYPE_WALLET_WITHDRAWAL,
             LedgerEntry::TYPE_WALLET_DEPOSIT,
+            LedgerEntry::TYPE_INTERNAL_SWAP_COMPANY,
         ];
 
         return in_array($entryType, $allowed, true);

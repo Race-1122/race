@@ -6,10 +6,13 @@ use App\Models\BlockchainEngineStake;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
 use App\Models\RaceCoinSwap;
+use App\Models\SwapTransaction;
 use App\Models\User;
 use App\Models\UserWallet;
 use App\Models\Withdrawal;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
+use App\Services\Blockchain\SwapTransactionRecorder;
+use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,7 +25,10 @@ class AdminDashboardStats
      */
     public function summarize(): array
     {
-        $today = now()->startOfDay();
+        $today = Carbon::now((string) config('income.claim.timezone', 'Asia/Kolkata'))->startOfDay()->utc();
+        if (Schema::hasTable('swap_transactions')) {
+            app(SwapTransactionRecorder::class)->syncMissingCompanyFunds();
+        }
         $liquidity = app(RaceInternalSwapPriceService::class)->reservesSnapshot();
 
         return [
@@ -77,6 +83,10 @@ class AdminDashboardStats
             'race_coin_supply' => $this->whenTable(
                 (new UserWallet)->getTable(),
                 fn () => $this->raceCoinSupplyMetric(),
+            ),
+            'company_swap' => $this->whenTable(
+                (new SwapTransaction)->getTable(),
+                fn () => $this->companySwapMetric($today),
             ),
             'liquidity' => $liquidity,
             'live_price' => [
@@ -208,6 +218,33 @@ class AdminDashboardStats
     private function distinctUsers(Builder $query): int
     {
         return (int) ((clone $query)->selectRaw('COUNT(DISTINCT user_id) as aggregate')->value('aggregate') ?? 0);
+    }
+
+    /**
+     * Internal Swap with the company. Buy USDT comes in. Sell USDT goes out.
+     *
+     * @return array{today_count: int, today_amount: string, total_count: int, total_amount: string, is_count_only: bool, buy_today: string, sell_today: string, net_today: string, net_total: string}
+     */
+    private function companySwapMetric(CarbonInterface $today): array
+    {
+        $base = SwapTransaction::query()->where('status', '!=', SwapTransaction::STATUS_FAILED);
+        $todayQ = (clone $base)->where('created_at', '>=', $today);
+        $buyToday = (float) (clone $todayQ)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
+        $sellToday = (float) (clone $todayQ)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
+        $buyAll = (float) (clone $base)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
+        $sellAll = (float) (clone $base)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
+
+        return [
+            'today_count' => (int) (clone $todayQ)->count(),
+            'today_amount' => $this->formatMoney($buyToday - $sellToday),
+            'total_count' => (int) (clone $base)->count(),
+            'total_amount' => $this->formatMoney($buyAll - $sellAll),
+            'is_count_only' => false,
+            'buy_today' => $this->formatMoney($buyToday),
+            'sell_today' => $this->formatMoney($sellToday),
+            'net_today' => $this->formatMoney($buyToday - $sellToday),
+            'net_total' => $this->formatMoney($buyAll - $sellAll),
+        ];
     }
 
     private function formatMoney(float|string $value): string

@@ -180,21 +180,21 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.stake-fee-exempt-multisig')
                 ->canSee($dataOnly),
 
-            Menu::make(__('Withdrawals'))
-                ->icon('bs.cash-coin')
-                ->route('platform.data.withdrawals')
-                ->canSee($dataOrWatch),
-
             Menu::make(__('Support & complaints'))
                 ->icon('bs.headset')
                 ->route('platform.data.support-tickets')
                 ->canSee($dataOrWatch),
 
+            Menu::make(__('Withdrawals'))
+                ->icon('bs.cash-coin')
+                ->route('platform.data.withdrawals')
+                ->canSee($dataOrWatch)
+                ->title(__('Money')),
+
             Menu::make(__('Treasury address'))
                 ->icon('bs.box-arrow-in-down')
                 ->route('platform.data.treasury')
-                ->canSee($dataOnly)
-                ->title(__('Finance & income')),
+                ->canSee($dataOnly),
 
             Menu::make(__('Income plan (read-only)'))
                 ->icon('bs.percent')

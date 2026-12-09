@@ -9,8 +9,11 @@ use App\Orchid\Concerns\HasAdminListSearch;
 use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Layouts\Data\AdminListSearchLayout;
 use App\Orchid\Layouts\Data\SwapTransactionListLayout;
+use App\Services\Blockchain\SwapTransactionRecorder;
+use Carbon\Carbon;
 use Orchid\Screen\Action;
 use Orchid\Screen\Screen;
+use Orchid\Support\Facades\Layout;
 
 class SwapTransactionListScreen extends Screen
 {
@@ -20,6 +23,15 @@ class SwapTransactionListScreen extends Screen
     public function query(): iterable
     {
         $this->loadSearchFromRequest();
+
+        app(SwapTransactionRecorder::class)->syncMissingCompanyFunds();
+        $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
+        $start = Carbon::now($tz)->startOfDay()->utc();
+        $today = SwapTransaction::query()
+            ->where('status', '!=', SwapTransaction::STATUS_FAILED)
+            ->where('created_at', '>=', $start);
+        $buy = (float) (clone $today)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
+        $sell = (float) (clone $today)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
 
         $q = SwapTransaction::query()->with('user:id,name,email,member_number');
         $this->applyAdminSearch($q, $this->search, [
@@ -33,6 +45,10 @@ class SwapTransactionListScreen extends Screen
 
         return [
             'search' => $this->search,
+            'swap_company_buy' => number_format($buy, 2, '.', ''),
+            'swap_company_sell' => number_format($sell, 2, '.', ''),
+            'swap_company_net' => number_format($buy - $sell, 2, '.', ''),
+            'swap_today_label' => Carbon::now($tz)->toDateString(),
             'swap_transactions' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
         ];
     }
@@ -58,6 +74,7 @@ class SwapTransactionListScreen extends Screen
     public function layout(): iterable
     {
         return [
+            Layout::view('orchid.swap-company-today'),
             AdminListSearchLayout::class,
             SwapTransactionListLayout::class,
         ];

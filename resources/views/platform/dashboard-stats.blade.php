@@ -32,7 +32,33 @@
             'sub' => number_format($withdrawals['total_count'] ?? 0).' '.__('txns'),
             'tone' => 'out',
         ],
+        [
+            'label' => __('Today swap USDT in'),
+            'value' => '$'.($companySwap['buy_today'] ?? '0.00'),
+            'sub' => __('Member buy — enters company'),
+            'tone' => 'in',
+        ],
+        [
+            'label' => __('Today swap USDT out'),
+            'value' => '$'.($companySwap['sell_today'] ?? '0.00'),
+            'sub' => __('Member sell — leaves company'),
+            'tone' => 'out',
+        ],
+        [
+            'label' => __('Today company net'),
+            'value' => '$'.($companySwap['net_today'] ?? '0.00'),
+            'sub' => number_format($companySwap['today_count'] ?? 0).' '.__('swaps'),
+            'tone' => 'in',
+        ],
+        [
+            'label' => __('Company swap net'),
+            'value' => '$'.($companySwap['net_total'] ?? '0.00'),
+            'sub' => number_format($companySwap['total_count'] ?? 0).' '.__('swaps'),
+            'tone' => 'in',
+        ],
     ];
+
+    $companySwap = $dashboard['company_swap'] ?? [];
 
     $cards = [
         'users' => [
@@ -89,7 +115,7 @@
                 <p class="rx-dash-hero__eyebrow">{{ config('app.name') }} · {{ __('Admin') }}</p>
                 <h2 class="rx-dash-hero__title">{{ __('Platform overview') }}</h2>
                 <p class="rx-dash-hero__meta">
-                    {{ __('Cash flow · Swap liquidity · Live price') }} · {{ now()->format('l, M j, Y') }}
+                    {{ __('Cash flow · Swap liquidity · Live price') }} · {{ now()->timezone(config('income.claim.timezone', 'Asia/Kolkata'))->format('l, M j, Y') }}
                 </p>
             </div>
         </div>
@@ -102,7 +128,7 @@
             <span class="rx-dash-chip rx-dash-chip--live">
                 <span class="rx-dash-chip__dot"></span>{{ __('Live data') }}
             </span>
-            <span class="rx-dash-chip">{{ __('Updated') }} {{ now()->format('H:i') }}</span>
+            <span class="rx-dash-chip">{{ __('Updated') }} {{ now()->timezone(config('income.claim.timezone', 'Asia/Kolkata'))->format('H:i') }} IST</span>
         </div>
     </header>
 

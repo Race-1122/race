@@ -2,8 +2,11 @@
 
 namespace App\Services\Blockchain;
 
+use App\Models\LedgerEntry;
 use App\Models\SwapTransaction;
 use App\Models\User;
+use App\Services\Income\CompanyReserveLedger;
+use App\Services\Income\LedgerWriter;
 use Illuminate\Support\Facades\Log;
 
 final class SwapTransactionRecorder
@@ -41,7 +44,7 @@ final class SwapTransactionRecorder
 
         $wallet = strtolower(trim((string) ($user->wallet_address ?? '')));
 
-        return SwapTransaction::query()->create([
+        $row = SwapTransaction::query()->create([
             'user_id' => $user->id,
             'member_number' => $user->member_number !== null ? (string) $user->member_number : null,
             'wallet_address' => $wallet,
@@ -65,6 +68,9 @@ final class SwapTransactionRecorder
             'source' => (string) ($data['source'] ?? 'client'),
             'meta' => $data['meta'] ?? null,
         ]);
+        $this->creditCompanyFund($row);
+
+        return $row;
     }
 
     /**
@@ -95,7 +101,7 @@ final class SwapTransactionRecorder
 
             $side = strtolower((string) ($data['side'] ?? ''));
 
-            return SwapTransaction::query()->create([
+            $row = SwapTransaction::query()->create([
                 'user_id' => null,
                 'member_number' => null,
                 'wallet_address' => $wallet,
@@ -119,10 +125,83 @@ final class SwapTransactionRecorder
                 'source' => 'indexer',
                 'meta' => array_merge($data['meta'] ?? [], ['unlinked_wallet' => true]),
             ]);
+            $this->creditCompanyFund($row);
+
+            return $row;
         } catch (\Throwable $e) {
             Log::warning('SwapTransactionRecorder failed', ['error' => $e->getMessage()]);
 
             return null;
         }
+    }
+
+    /**
+     * Buy: member USDT enters the company. Sell: company USDT leaves to the member.
+     * Safe to call again; one ledger row per swap.
+     */
+    public function creditCompanyFund(SwapTransaction $row): void
+    {
+        if ($row->status === SwapTransaction::STATUS_FAILED) {
+            return;
+        }
+
+        $exists = LedgerEntry::query()
+            ->where('entry_type', LedgerEntry::TYPE_INTERNAL_SWAP_COMPANY)
+            ->where('reference_type', 'swap_transaction')
+            ->where('reference_id', $row->id)
+            ->exists();
+        if ($exists) {
+            return;
+        }
+
+        $buy = $row->side === SwapTransaction::SIDE_BUY;
+        $raw = $buy ? (string) $row->amount_in : (string) ($row->amount_out ?? '0');
+        $amount = number_format((float) $raw, 2, '.', '');
+        if (bccomp($amount, '0', 2) <= 0) {
+            return;
+        }
+        if (! $buy) {
+            $amount = '-'.$amount;
+        }
+
+        app(LedgerWriter::class)->record(
+            app(CompanyReserveLedger::class)->user(),
+            LedgerEntry::TYPE_INTERNAL_SWAP_COMPANY,
+            $amount,
+            'swap_transaction',
+            (int) $row->id,
+            [
+                'side' => $row->side,
+                'tx_hash' => $row->tx_hash,
+                'user_id' => $row->user_id,
+                'member_number' => $row->member_number,
+                'note' => $buy
+                    ? 'Internal Swap buy — USDT received by the company'
+                    : 'Internal Swap sell — USDT paid out by the company',
+            ],
+        );
+    }
+
+    public function syncMissingCompanyFunds(int $limit = 500): int
+    {
+        $doneIds = LedgerEntry::query()
+            ->where('entry_type', LedgerEntry::TYPE_INTERNAL_SWAP_COMPANY)
+            ->where('reference_type', 'swap_transaction')
+            ->pluck('reference_id');
+
+        $rows = SwapTransaction::query()
+            ->where('status', '!=', SwapTransaction::STATUS_FAILED)
+            ->when($doneIds->isNotEmpty(), fn ($q) => $q->whereNotIn('id', $doneIds->all()))
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        $n = 0;
+        foreach ($rows as $row) {
+            $this->creditCompanyFund($row);
+            $n++;
+        }
+
+        return $n;
     }
 }

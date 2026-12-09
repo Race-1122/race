@@ -78,6 +78,9 @@ class LedgerEntry extends Model
     /** Wallet withdraw fee credited to company / admin USDT BEP20 treasury */
     public const TYPE_WITHDRAWAL_ADMIN_FEE = 'withdrawal_admin_fee';
 
+    /** Internal Swap with the company: buy credits USDT in, sell debits USDT out. */
+    public const TYPE_INTERNAL_SWAP_COMPANY = 'internal_swap_company';
+
     /** Stake unlock: 10% principal fee to admin */
     public const TYPE_STAKE_UNLOCK_ADMIN_FEE = 'stake_unlock_admin_fee';
 
