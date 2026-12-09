@@ -10,6 +10,7 @@ use App\Models\SwapTransaction;
 use App\Models\User;
 use App\Models\UserWallet;
 use App\Models\Withdrawal;
+use App\Services\Blockchain\BuyDistributionBalanceReader;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
 use App\Services\Blockchain\SwapTransactionRecorder;
 use Carbon\Carbon;
@@ -89,6 +90,7 @@ class AdminDashboardStats
                 fn () => $this->companySwapMetric($today),
             ),
             'liquidity' => $liquidity,
+            'buy_split' => app(BuyDistributionBalanceReader::class)->read(),
             'live_price' => [
                 'price_usd' => $liquidity['price_usd'] ?? null,
                 'source' => 'InternalSwap',

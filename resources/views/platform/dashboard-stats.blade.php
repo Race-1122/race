@@ -59,6 +59,7 @@
     ];
 
     $companySwap = $dashboard['company_swap'] ?? [];
+    $buySplit = $dashboard['buy_split'] ?? ['ok' => false, 'error' => null, 'rows' => []];
 
     $cards = [
         'users' => [
@@ -204,6 +205,46 @@
                     </a>
                 @endif
             </div>
+        </div>
+    </div>
+
+    <div class="rx-dash-section">
+        <div class="rx-dash-section__head">
+            <h3 class="rx-dash-section__title">{{ __('BUY split wallets') }}</h3>
+            <p class="rx-dash-section__desc">{{ __('Live USDT sitting in the 55% liquidity pool and the four BUY wallets. Read from the chain when this page opens.') }}</p>
+        </div>
+        @if (! empty($buySplit['error']))
+            <p class="text-muted">{{ $buySplit['error'] }}</p>
+        @endif
+        <div class="table-responsive rx-admin-table-wrap">
+            <table class="table rx-admin-table table-sm mb-0">
+                <thead>
+                    <tr>
+                        <th>{{ __('Wallet') }}</th>
+                        <th>{{ __('Share') }}</th>
+                        <th>{{ __('Address') }}</th>
+                        <th class="text-end">{{ __('USDT now') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($buySplit['rows'] ?? [] as $row)
+                        <tr>
+                            <td>{{ $row['label'] }}</td>
+                            <td>{{ $row['share'] }}</td>
+                            <td class="text-nowrap">
+                                @if (! empty($row['address']) && $row['address'] !== '0x0000000000000000000000000000000000000000')
+                                    <a href="https://bscscan.com/address/{{ $row['address'] }}" target="_blank" rel="noreferrer">{{ substr($row['address'], 0, 6) }}…{{ substr($row['address'], -4) }}</a>
+                                @else
+                                    —
+                                @endif
+                            </td>
+                            <td class="text-end">{{ $row['usdt'] }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="4">{{ __('Balances are not available yet.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
     </div>
 
