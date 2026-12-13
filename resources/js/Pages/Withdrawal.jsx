@@ -171,6 +171,7 @@ export default function Withdrawal({
         chain_id: 56,
     },
     withdrawals_disabled = false,
+    member_withdrawal_suspended = false,
     withdrawal_lock_message = null,
     withdrawals_locked_until = null,
     rate_limit = {
@@ -508,6 +509,12 @@ export default function Withdrawal({
                         ) : null}
                     </div>
 
+                    {member_withdrawal_suspended ? (
+                        <MemberAlert variant="warning" className="mb-3">
+                            {withdrawal_lock_message
+                                || 'Your withdrawal is temporarily off. Please contact support — admin will review your account.'}
+                        </MemberAlert>
+                    ) : (
                     <PanelCard
                         title={raceMintOnWithdraw ? 'Withdraw as RACE' : 'Request USDT payout'}
                         icon="payout"
@@ -658,6 +665,7 @@ export default function Withdrawal({
                             </PrimaryButton>
                         </form>
                     </PanelCard>
+                    )}
 
                 </div>
                 </>

@@ -30,7 +30,7 @@ return [
     |--------------------------------------------------------------------------
     | Withdrawal test override (personal locks only)
     |--------------------------------------------------------------------------
-    | When true, per-user withdrawals_disabled and the 24h stake lock are ignored.
+    | When true, the 24h post-stake withdrawal lock is ignored (not admin temporary OFF).
     | Admin GLOBAL OFF / GLOBAL timed lock (Global withdrawals screen) still blocks everyone,
     | so turning withdrawals off from the admin panel works as usual.
     | Default false — set WITHDRAWAL_IGNORE_PERSONAL_LOCKS=true only while testing.

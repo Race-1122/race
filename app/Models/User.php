@@ -204,20 +204,20 @@ class User extends OrchidUser
             return false;
         }
 
-        // Testing override: ignore personal OFF + 24h stake lock (global admin OFF still wins above).
-        if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
-            return app(\App\Services\Member\MemberActivationService::class)->isIdActive($this);
-        }
-
         if ((bool) $this->withdrawals_disabled) {
             return false;
         }
 
-        if ($this->withdrawals_locked_until !== null && $this->withdrawals_locked_until->isFuture()) {
+        if (! app(\App\Services\Member\MemberActivationService::class)->isIdActive($this)) {
             return false;
         }
 
-        if (! app(\App\Services\Member\MemberActivationService::class)->isIdActive($this)) {
+        // Testing override: ignore 24h stake lock only — admin temporary OFF always blocks.
+        if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
+            return true;
+        }
+
+        if ($this->withdrawals_locked_until !== null && $this->withdrawals_locked_until->isFuture()) {
             return false;
         }
 
@@ -246,12 +246,12 @@ class User extends OrchidUser
             return 'Your Member ID is inactive. Activate with staking before you can withdraw.';
         }
 
-        if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
-            return null;
+        if ((bool) $this->withdrawals_disabled) {
+            return 'Your withdrawal is temporarily off. Please contact support — admin will review your account.';
         }
 
-        if ((bool) $this->withdrawals_disabled) {
-            return 'Withdrawals are temporarily disabled for your account. Please contact support / admin will check.';
+        if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
+            return null;
         }
 
         if ($this->withdrawals_locked_until !== null && $this->withdrawals_locked_until->isFuture()) {

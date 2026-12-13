@@ -116,7 +116,7 @@ class WithdrawalService
     ): Withdrawal {
         if ((bool) $user->withdrawals_disabled) {
             throw ValidationException::withMessages([
-                'amount_usd' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
+                'amount_usd' => __('Your withdrawal is temporarily off. Please contact support — admin will review your account.'),
             ]);
         }
 

@@ -747,11 +747,6 @@ class StakeMintClaimService
     public function claim(User $user, int $stakeIndex, array $options = []): StakeMintClaim
     {
         $force = (bool) ($options['force'] ?? false);
-        if ((bool) $user->withdrawals_disabled) {
-            throw ValidationException::withMessages([
-                'claim' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
-            ]);
-        }
         if (! $this->enabled() && ! $force) {
             throw ValidationException::withMessages(['claim' => __('Claim for remaining stakes is not enabled yet.')]);
         }
@@ -1107,11 +1102,6 @@ class StakeMintClaimService
     public function autoClaimUser(User $user, array $options = []): array
     {
         $out = ['claims' => 0, 'usdt' => '0.0000', 'skipped' => 0, 'errors' => []];
-        if ((bool) $user->withdrawals_disabled) {
-            $out['skipped']++;
-
-            return $out;
-        }
         if (! $this->enabled() && ! (bool) ($options['force'] ?? false)) {
             $out['errors'][] = 'disabled';
 

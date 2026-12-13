@@ -178,12 +178,6 @@ class VirtualIncomeStakeCompoundService
      */
     public function compoundAll(User $user, ?string $amountUsd = null): array
     {
-        if ((bool) $user->withdrawals_disabled) {
-            throw ValidationException::withMessages([
-                'compound' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
-            ]);
-        }
-
         $available = $this->availableUsd($user);
         if (bccomp($available, '0.01', 4) < 0) {
             throw ValidationException::withMessages([

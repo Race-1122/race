@@ -81,6 +81,7 @@ class WithdrawalController extends Controller
                 'min_confirmations' => max(1, (int) config('wallet.deposit_min_confirmations', 12)),
                 'chain_id' => (int) config('blockchain.chain_id', 56),
             ],
+            'member_withdrawal_suspended' => (bool) $user->withdrawals_disabled,
             'withdrawals_disabled' => ! $user->canRequestWithdrawal(),
             'withdrawal_lock_message' => $user->withdrawalLockMessage(),
             'withdrawals_locked_until' => $user->withdrawals_locked_until?->toIso8601String(),

@@ -51,7 +51,7 @@ class AdminMemberWithdrawalScreen extends Screen
         }
 
         if ((bool) config('income.withdrawal_ignore_personal_locks', false)) {
-            $status .= ' · '.__('TEST MODE: personal OFF / 24h stake locks are ignored (WITHDRAWAL_IGNORE_PERSONAL_LOCKS=true)');
+            $status .= ' · '.__('TEST MODE: 24h stake lock ignored (admin per-member OFF still applies; WITHDRAWAL_IGNORE_PERSONAL_LOCKS=true)');
         } elseif ($personalLocked > 0) {
             $status .= ' · '.__(':count members still have personal OFF/timed stake lock', [
                 'count' => $personalLocked,

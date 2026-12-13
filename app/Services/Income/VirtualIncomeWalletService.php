@@ -299,10 +299,6 @@ class VirtualIncomeWalletService
             return null;
         }
 
-        $entry->loadMissing('user');
-        if ($entry->user && (bool) $entry->user->withdrawals_disabled && bccomp((string) $entry->amount_usd, '0', 4) > 0) {
-            return null;
-        }
 
         $amount = number_format(abs((float) $entry->amount_usd), 4, '.', '');
         if (bccomp($amount, '0', 4) <= 0) {
@@ -356,12 +352,7 @@ class VirtualIncomeWalletService
                 IncomeVaultFinancialAuthority::assertVirtualWalletMutationAllowed();
             }
 
-            $lockedUser = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
-            if ($direction === IncomeWalletTransaction::DIRECTION_CREDIT && (bool) $lockedUser->withdrawals_disabled) {
-                throw ValidationException::withMessages([
-                    'amount' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
-                ]);
-            }
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
             UserWallet::query()->firstOrCreate(
                 ['user_id' => $user->id],
                 [

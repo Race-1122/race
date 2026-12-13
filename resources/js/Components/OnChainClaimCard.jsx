@@ -133,12 +133,7 @@ export default function OnChainClaimCard() {
         }
     };
 
-    const withdrawalOff = Boolean(auth?.user?.withdrawals_disabled);
-
     const claim = async (stake) => {
-        if (withdrawalOff) {
-            return;
-        }
         setError('');
         setBusyIndex(stake.index);
         try {
@@ -208,11 +203,6 @@ export default function OnChainClaimCard() {
                 </p>
             ) : null}
 
-            {withdrawalOff ? (
-                <MemberAlert variant="warning">
-                    Withdrawals are temporarily disabled for your account. Please contact support / admin will check.
-                </MemberAlert>
-            ) : null}
             {error ? <MemberAlert variant="error">{error}</MemberAlert> : null}
             {networkError ? <MemberAlert variant="warning">{networkError}</MemberAlert> : null}
 
@@ -256,7 +246,7 @@ export default function OnChainClaimCard() {
                             </div>
                             <PrimaryButton
                                 type="button"
-                                disabled={withdrawalOff || !globalAllowed || busyIndex !== null}
+                                disabled={!globalAllowed || busyIndex !== null}
                                 onClick={() => claim(stake)}
                             >
                                 {busyIndex === stake.index ? 'Claiming…' : 'Claim'}
