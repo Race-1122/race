@@ -114,6 +114,12 @@ class WithdrawalService
         string $incomeBucket = VirtualIncomeWalletService::BUCKET_OTHER,
         ?string $adminFeeTxHash = null,
     ): Withdrawal {
+        if ((bool) $user->withdrawals_disabled) {
+            throw ValidationException::withMessages([
+                'amount_usd' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
+            ]);
+        }
+
         if (\App\Support\IncomeVaultFinancialAuthority::isAuthoritative()
             && ! config('income_vault.legacy_withdrawal_enabled', true)) {
             throw ValidationException::withMessages([

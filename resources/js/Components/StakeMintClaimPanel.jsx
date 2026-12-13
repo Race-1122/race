@@ -2,7 +2,7 @@ import MemberAlert from '@/Components/Member/MemberAlert';
 import PrimaryButton from '@/Components/PrimaryButton';
 import { notifyError, notifySuccess } from '@/lib/appNotify';
 import { csrfHeaders } from '@/lib/csrf';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useCallback, useEffect, useState } from 'react';
 
 function fmt(value, digits = 6) {
@@ -34,6 +34,7 @@ async function request(url, options = {}) {
  * ROI is credited to Virtual Income. Wallet RACE mint + Admin Fee + 10% team fee happen on withdraw.
  */
 export default function StakeMintClaimPanel({ refreshKey = 0, onClaimed }) {
+    const withdrawalOff = Boolean(usePage().props?.auth?.user?.withdrawals_disabled);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState(null);
@@ -63,6 +64,7 @@ export default function StakeMintClaimPanel({ refreshKey = 0, onClaimed }) {
     };
 
     const claim = async (index) => {
+        if (withdrawalOff) return;
         setError('');
         setBusy(index);
         try {
@@ -84,6 +86,7 @@ export default function StakeMintClaimPanel({ refreshKey = 0, onClaimed }) {
     };
 
     const claimAll = async () => {
+        if (withdrawalOff) return;
         setError('');
         setBusy('all');
         let credited = 0;
@@ -118,7 +121,7 @@ export default function StakeMintClaimPanel({ refreshKey = 0, onClaimed }) {
     }
 
     const total = claimable.reduce((sum, s) => sum + Number(s.reward_race || 0), 0);
-    const allowed = data.can_claim && busy === null;
+    const allowed = data.can_claim && busy === null && !withdrawalOff;
 
     let hint = null;
     if (!data.window_open) {
@@ -129,6 +132,11 @@ export default function StakeMintClaimPanel({ refreshKey = 0, onClaimed }) {
 
     return (
         <div className="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 px-3 py-3">
+            {withdrawalOff ? (
+                <MemberAlert variant="warning">
+                    Withdrawals are temporarily disabled for your account. Please contact support / admin will check.
+                </MemberAlert>
+            ) : null}
             <div className="flex items-start justify-between gap-2">
                 <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-fintech-primary">

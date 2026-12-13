@@ -606,7 +606,9 @@ class DashboardController extends Controller
             ],
             'virtual_compound' => [
                 'available_usd' => $compoundUsd,
-                'can_compound' => bccomp($compoundUsd, '0.01', 4) >= 0 && $compoundStake !== null,
+                'can_compound' => ! (bool) $user->withdrawals_disabled
+                    && bccomp($compoundUsd, '0.01', 4) >= 0
+                    && $compoundStake !== null,
                 'stake_index' => $compoundStake['index'] ?? null,
                 'last_stake' => $compoundStake === null ? null : [
                     'index' => $compoundStake['index'],

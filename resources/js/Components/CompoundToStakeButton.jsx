@@ -1,6 +1,6 @@
 import { csrfHeaders } from '@/lib/csrf';
 import { notifyError, notifySuccess, showWalletPending, forceHideWalletPending } from '@/lib/appNotify';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 
 function formatUsdt(value) {
@@ -34,6 +34,7 @@ async function postJson(url, body = {}) {
 }
 
 export default function CompoundToStakeButton({ availableUsd, lastStake = null, className = '' }) {
+    const withdrawalOff = Boolean(usePage().props?.auth?.user?.withdrawals_disabled);
     const [busy, setBusy] = useState(false);
     const [amount, setAmount] = useState(() => String(availableUsd ?? ''));
 
@@ -43,7 +44,7 @@ export default function CompoundToStakeButton({ availableUsd, lastStake = null, 
 
     const max = Number(availableUsd);
     const chosen = Number(amount);
-    const canSubmit = !busy && Number.isFinite(chosen) && chosen >= 0.01 && chosen <= max + 1e-8;
+    const canSubmit = !withdrawalOff && !busy && Number.isFinite(chosen) && chosen >= 0.01 && chosen <= max + 1e-8;
 
     const run = async () => {
         if (!canSubmit) return;
@@ -71,6 +72,11 @@ export default function CompoundToStakeButton({ availableUsd, lastStake = null, 
 
     return (
         <div className="w-full min-w-[14rem] space-y-2">
+            {withdrawalOff ? (
+                <p className="text-[11px] font-semibold text-amber-800">
+                    Withdrawals are temporarily disabled for your account. Please contact support / admin will check.
+                </p>
+            ) : null}
             {lastStake ? (
                 <p className="text-[11px] leading-snug text-violet-900">
                     Compounds into last stake{' '}
@@ -94,14 +100,14 @@ export default function CompoundToStakeButton({ availableUsd, lastStake = null, 
                     step="0.01"
                     max={Number.isFinite(max) ? max : undefined}
                     value={amount}
-                    disabled={busy}
+                    disabled={busy || withdrawalOff}
                     onChange={(e) => setAmount(e.target.value)}
                     className="w-full min-w-0 rounded-lg border border-violet-200 bg-white px-2 py-1.5 font-mono text-xs text-slate-800"
                     aria-label="Compound amount in USDT"
                 />
                 <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || withdrawalOff}
                     onClick={() => setAmount(String(availableUsd ?? ''))}
                     className="shrink-0 rounded-lg border border-violet-200 bg-white px-2 py-1.5 text-[10px] font-bold uppercase tracking-wide text-violet-700"
                 >

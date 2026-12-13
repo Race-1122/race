@@ -133,6 +133,12 @@ class IncomeClaimService
         return DB::transaction(function () use ($user, $fromCron, $ignoreCooldown) {
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
+            if ((bool) $locked->withdrawals_disabled) {
+                throw ValidationException::withMessages([
+                    'claim' => __('Withdrawals are temporarily disabled for your account. Please contact support / admin will check.'),
+                ]);
+            }
+
             if ($locked->is_blocked) {
                 throw ValidationException::withMessages([
                     'claim' => __('Account is blocked.'),
