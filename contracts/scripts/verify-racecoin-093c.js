@@ -1,5 +1,5 @@
 /**
- * Verify RaceCoin 0x093C8ebE… on Sourcify + BscScan (if API key present).
+ * Verify RaceCoin V3 on Sourcify + BscScan (if API key present).
  *   npx hardhat run scripts/verify-racecoin-093c.js --network bsc
  */
 const hre = require('hardhat');
@@ -9,7 +9,7 @@ loadContractsEnv();
 
 const CHAIN_ID = 56;
 const SOURCIFY = 'https://sourcify.dev/server';
-const ADDRESS = '0x093C8ebEdd1248f96E3dfbC4941059c3dbBb495C';
+const ADDRESS = '0xd1ae6d32e57edc607dAE2C330952069c419bAe5E';
 const DEPLOYER = '0x3F82B1CaCC6Fa52eE9F28A8964a78786d9ed50D8';
 const ARGS = [DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER];
 
@@ -128,7 +128,7 @@ async function main() {
 
     const fqn = Number(hre.ethers.formatEther(supply)) >= 149_000_000
         ? 'src/RaceCoinBsc.sol:RaceCoinBsc'
-        : 'src/RaceCoin.sol:RaceCoin';
+        : 'src/racesoin.sol:RaceCoin';
     console.log('Verify as', fqn);
 
     if (process.env.SKIP_SOURCIFY !== '1') {

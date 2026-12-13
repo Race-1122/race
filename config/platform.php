@@ -50,7 +50,12 @@ return [
 
     'middleware' => [
         'public'  => ['web', 'cache.headers:private;must_revalidate;etag'],
-        'private' => ['web', 'platform', 'cache.headers:private;must_revalidate;etag'],
+        'private' => [
+            'web',
+            'platform',
+            \App\Http\Middleware\EnsureWatchPanelReadOnly::class,
+            'cache.headers:private;must_revalidate;etag',
+        ],
     ],
 
     /*

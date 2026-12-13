@@ -48,6 +48,18 @@ describe('RaceWalletRaceStake', function () {
         expect(s.dailyRateBps).to.equal(50n);
     });
 
+    it('compounds accrued reward into principal', async function () {
+        const { user, race, stake } = await deployFixture({ enableClaims: true });
+        await stake.connect(user).stakeRace(RACE_100, LOCK_180);
+        const before = await stake.stakeAt(user.address, 0);
+        await time.increase(ONE_DAY);
+        await expect(stake.connect(user).compoundReward(0)).to.emit(stake, 'RewardCompounded');
+        const after = await stake.stakeAt(user.address, 0);
+        expect(after.principalUsdt).to.be.gt(before.principalUsdt);
+        expect(after.stakedRace).to.be.gt(before.stakedRace);
+        expect(await race.balanceOf(await stake.getAddress())).to.equal(after.stakedRace);
+    });
+
     it('Multisig can set any daily ROI bps (no min/max)', async function () {
         const { owner, user, stranger, stake } = await deployFixture();
 

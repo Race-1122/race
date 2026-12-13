@@ -114,23 +114,37 @@ class LedgerWriter
     }
 
     /**
-     * Allow Laravel daily ROI + auto-claim while REWARDS_ENGINE=blockchain_only
-     * when income.auto_claim.enabled (platform stakes with next_roi_at only).
+     * Community Rewards Program incomes stay on Laravel even when REWARDS_ENGINE=blockchain_only
+     * (on-chain Engine pays stake ROI mint; Laravel pays catalog incomes + withdrawal fee split).
      *
      * @param  array<string, mixed>|null  $meta
      */
     private function allowsCronPayoutType(string $entryType, ?array $meta): bool
     {
-        if (! config('income.auto_claim.enabled', true)) {
+        if (! config('income.auto_claim.enabled', true) && ! config('income.community_payouts_in_blockchain_only', true)) {
             return false;
         }
 
         $allowed = [
+            // Staking / claim
             LedgerEntry::TYPE_ROI_DAILY,
             LedgerEntry::TYPE_ROI_MONTHLY,
             LedgerEntry::TYPE_ROI_ACCRUAL,
             LedgerEntry::TYPE_INCOME_CLAIM,
+            LedgerEntry::TYPE_STAKE_UNLOCK_EMI,
+            LedgerEntry::TYPE_COMPOUND_REINVEST,
+            // Catalog community incomes
             LedgerEntry::TYPE_AFFILIATE_NETWORK_ROI,
+            LedgerEntry::TYPE_COMMUNITY_REFERRAL,
+            LedgerEntry::TYPE_COMMUNITY_LEADERSHIP,
+            LedgerEntry::TYPE_COMMUNITY_LEADERSHIP_SKIP,
+            LedgerEntry::TYPE_COMMUNITY_LEADERSHIP_RANK11_MONTHLY,
+            LedgerEntry::TYPE_COMMUNITY_TEAM_REWARD,
+            // Withdrawal fee ledger (paired with team reward split)
+            LedgerEntry::TYPE_WITHDRAWAL_ADMIN_FEE,
+            LedgerEntry::TYPE_WALLET_WITHDRAWAL,
+            LedgerEntry::TYPE_WALLET_DEPOSIT,
+            LedgerEntry::TYPE_INTERNAL_SWAP_COMPANY,
         ];
 
         return in_array($entryType, $allowed, true);

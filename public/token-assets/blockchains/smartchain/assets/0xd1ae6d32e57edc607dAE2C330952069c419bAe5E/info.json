@@ -1,0 +1,11 @@
+{
+    "name": "Race Coin",
+    "website": "https://racenetwork.live",
+    "description": "RACE Network utility token on BNB Smart Chain (V3).",
+    "explorer": "https://bscscan.com/token/0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
+    "type": "BEP20",
+    "symbol": "RACE",
+    "decimals": 18,
+    "status": "active",
+    "id": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E"
+}

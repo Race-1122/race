@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Data;
 
+use App\Models\IncomeWalletTransaction;
 use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Support\AdminTable;
 use App\Services\Income\LedgerWriter;
+use App\Services\Income\VirtualIncomeWalletService;
 use App\Services\Income\WalletBalanceService;
 use App\Support\MemberCode;
 use Illuminate\Http\RedirectResponse;
@@ -47,7 +49,7 @@ class AdminDepositScreen extends Screen
 
     public function description(): ?string
     {
-        return __('Add deposit amount to member current balance (old balance + deposit = new balance). No upper limit.');
+        return __('Add deposit to the member income balance they can withdraw or compound. Use member number (1019) or user ID.');
     }
 
     /**
@@ -67,17 +69,16 @@ class AdminDepositScreen extends Screen
     {
         return [
             Layout::rows([
-                Input::make('user_id')
-                    ->title(__('Member user ID'))
-                    ->type('number')
+                Input::make('member')
+                    ->title(__('Member number or user ID'))
                     ->required()
-                    ->help(__('Find the numeric ID in Users or Team structure.')),
+                    ->help(__('Example: 1019 or RC1019. Internal user ID also works.')),
                 Input::make('amount_usd')
                     ->title(__('Add deposit amount (USD)'))
                     ->type('number')
                     ->step('0.01')
                     ->required()
-                    ->help(__('Added to current balance. Example: old $100 + deposit $50 = new $150.')),
+                    ->help(__('Credits income balance used for withdraw and compound.')),
                 TextArea::make('note')
                     ->title(__('Note (optional)'))
                     ->rows(2)
@@ -104,26 +105,32 @@ class AdminDepositScreen extends Screen
         ];
     }
 
-    public function deposit(Request $request, LedgerWriter $ledger, WalletBalanceService $wallets): RedirectResponse
+    public function deposit(Request $request, LedgerWriter $ledger, WalletBalanceService $wallets, VirtualIncomeWalletService $virtual): RedirectResponse
     {
         $validated = $request->validate([
-            'user_id' => ['required', 'integer', 'exists:users,id'],
+            'member' => ['required', 'string', 'max:32'],
             'amount_usd' => ['required', 'numeric', 'min:0.01'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $amount = number_format((float) $validated['amount_usd'], 2, '.', '');
-        $user = User::query()->findOrFail((int) $validated['user_id']);
-        $oldBalance = $wallets->currentBalance($user);
+        $user = $this->resolveMember($validated['member']);
+        if ($user === null) {
+            Toast::error(__('Member not found. Use member number like 1019.'));
+
+            return redirect()->route('platform.data.admin-deposit');
+        }
+
+        $amount = number_format((float) $validated['amount_usd'], 4, '.', '');
+        $oldBalance = $wallets->virtualIncomeBalance($user);
 
         try {
-            DB::transaction(function () use ($user, $amount, $validated, $ledger, $oldBalance): void {
-                $ledger->record(
+            DB::transaction(function () use ($user, $amount, $validated, $ledger, $virtual, $oldBalance): void {
+                $entry = $ledger->record(
                     $user,
                     LedgerEntry::TYPE_WALLET_DEPOSIT,
                     $amount,
                     'admin_deposit',
-                    auth()->id(),
+                    (int) auth()->id(),
                     array_filter([
                         'admin_deposit' => true,
                         'admin_user_id' => auth()->id(),
@@ -131,15 +138,29 @@ class AdminDepositScreen extends Screen
                         'note' => $validated['note'] ?? null,
                     ]),
                 );
+
+                $virtual->credit(
+                    $user,
+                    IncomeWalletTransaction::TYPE_ADJUSTMENT,
+                    $amount,
+                    'admin_deposit:'.$entry->id,
+                    'admin_deposit:'.$entry->id,
+                    [
+                        'income_bucket' => VirtualIncomeWalletService::BUCKET_OTHER,
+                        'admin_deposit' => true,
+                        'ledger_entry_id' => $entry->id,
+                        'note' => $validated['note'] ?? null,
+                    ],
+                );
             });
         } catch (\Throwable $e) {
             report($e);
-            Toast::error(__('Deposit failed. Please try again.'));
+            Toast::error(__('Deposit failed: :msg', ['msg' => $e->getMessage()]));
 
             return redirect()->route('platform.data.admin-deposit');
         }
 
-        $newBalance = $wallets->currentBalance($user->fresh());
+        $newBalance = $wallets->virtualIncomeBalance($user->fresh());
 
         Toast::info(__('Old balance $:old + deposit $:added = new balance $:new for :member (:email).', [
             'old' => $oldBalance,
@@ -150,5 +171,17 @@ class AdminDepositScreen extends Screen
         ]));
 
         return redirect()->route('platform.data.admin-deposit');
+    }
+
+    private function resolveMember(string $raw): ?User
+    {
+        $raw = trim($raw);
+        if (preg_match('/(\d+)/', $raw, $m) !== 1) {
+            return null;
+        }
+        $number = (int) $m[1];
+
+        return User::query()->where('member_number', $number)->first()
+            ?? User::query()->whereKey($number)->first();
     }
 }

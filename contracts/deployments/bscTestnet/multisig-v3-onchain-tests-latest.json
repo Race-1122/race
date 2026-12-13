@@ -1,0 +1,305 @@
+{
+  "chainId": 97,
+  "startedAt": "2026-12-03T04:22:48.352Z",
+  "RaceMultiSigV3": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e",
+  "deployTx": "0xedf60eabbb3f9219d67491119cbfc6b1540803b39fb491fe7739e8a566d1d158",
+  "tests": [
+    {
+      "name": "REQUIRED_3",
+      "ok": true,
+      "detail": "3",
+      "at": "2026-12-03T04:22:48.831Z"
+    },
+    {
+      "name": "TIMELOCK_0",
+      "ok": true,
+      "detail": "0",
+      "at": "2026-12-03T04:22:49.293Z"
+    },
+    {
+      "name": "V2_unchanged_address",
+      "ok": true,
+      "detail": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+      "TIMELOCK": "172800",
+      "operationCount": "22",
+      "at": "2026-12-03T04:22:49.752Z"
+    },
+    {
+      "name": "one_approval_fails",
+      "ok": true,
+      "detail": "execution reverted: RaceMultiSigV3: need 3: 0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000016526163654d756c746953696756333a206e656564203300000000000000000000",
+      "at": "2026-12-03T04:22:55.812Z"
+    },
+    {
+      "name": "two_approvals_fail",
+      "ok": true,
+      "detail": "execution reverted: RaceMultiSigV3: need 3: 0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000016526163654d756c746953696756333a206e656564203300000000000000000000",
+      "at": "2026-12-03T04:23:05.470Z"
+    },
+    {
+      "name": "unauthorized_execute_fails",
+      "ok": true,
+      "detail": "execution reverted: RaceMultiSigV3: not signer: 0x08c379a00000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000001a526163654d756c746953696756333a206e6f74207369676e6572000000000000",
+      "at": "2026-12-03T04:23:16.892Z"
+    },
+    {
+      "name": "three_approvals_immediate_exec",
+      "ok": true,
+      "detail": {
+        "id": "3",
+        "executeTx": "0xa3e518c3dbf50d77cbb33138c458b93bdcb266409276bf8e281d0fe7ac0fd23f",
+        "hits": "2"
+      },
+      "at": "2026-12-03T04:23:33.802Z"
+    },
+    {
+      "name": "replay_execute_fails",
+      "ok": true,
+      "detail": "execution reverted: RaceMultiSigV3: executed: 0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000018526163654d756c746953696756333a2065786563757465640000000000000000",
+      "id": "4",
+      "firstExec": "0x5f0fb4e54b6bb1189c4f4fb920bfba51ffcf3396bdc0def437c3cb0f706c09bb",
+      "at": "2026-12-03T04:23:48.189Z"
+    },
+    {
+      "name": "duplicate_confirm_fails",
+      "ok": true,
+      "detail": "execution reverted: RaceMultiSigV3: confirmed: 0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000019526163654d756c746953696756333a20636f6e6669726d656400000000000000",
+      "at": "2026-12-03T04:23:54.052Z"
+    },
+    {
+      "name": "fee_governance_via_V3",
+      "ok": true,
+      "detail": {
+        "feeBps": "100",
+        "feeTx": "0x5bba09ab427c592c3da8d2720dc0904d2b9fd31931ddd1f6f3aa946e2c30535a"
+      },
+      "at": "2026-12-03T04:24:09.489Z"
+    },
+    {
+      "name": "gateway_governance_via_V3",
+      "ok": true,
+      "detail": {
+        "gateway": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+        "gwTx": "0x1eeadad5f01c4e5d0eaee96b58d7387ecc18eece8a60b6b2d8868e115b1ed891"
+      },
+      "at": "2026-12-03T04:24:25.597Z"
+    },
+    {
+      "name": "vault_accept_via_V3",
+      "ok": true,
+      "detail": {
+        "vaultOwner": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e",
+        "vaultTx": "0xec0380ae47f3dfa8d6c891cd1b4bd33fa7c5a30684ac140c32e9e99229d657b1"
+      },
+      "at": "2026-12-03T04:24:40.185Z"
+    },
+    {
+      "name": "emergency_pause_immediate",
+      "ok": true,
+      "detail": {
+        "executeTx": "0xe1970951bf1eabebe57ca6cc1028ce657e4b06507bb9cd5015ec211839d68915"
+      },
+      "at": "2026-12-03T04:24:54.855Z"
+    },
+    {
+      "name": "live_token_still_V2_multisig",
+      "ok": true,
+      "detail": {
+        "tokenMultisig": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+        "v3": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e"
+      },
+      "at": "2026-12-03T04:24:55.103Z"
+    }
+  ],
+  "txs": [
+    {
+      "label": "one_approval_submit",
+      "hash": "0xe7aed7df449af222f36290168c6e23fcbeb17e2ff3b3e8caa4c8ea523bf41435",
+      "id": "0"
+    },
+    {
+      "label": "one_approval_confirm",
+      "hash": "0x34efc54705af2b92ff5fd2d73db701513ba6f03b4db4d88c6ab6a17926281b76"
+    },
+    {
+      "label": "two_approval_submit",
+      "hash": "0x1b44b0d7c37b6e4c2614ce58d3993f3e84a1397ff60402c47777135f3842c4bc",
+      "id": "1"
+    },
+    {
+      "label": "two_approval_confirm_1",
+      "hash": "0x8836d6cad7600ab848c3b21e6e89ca0295b564949bf50f5db73fce2aaf0ee934"
+    },
+    {
+      "label": "two_approval_confirm_2",
+      "hash": "0x6172c7ca0bf66d99131c44f6160bec14fc3890da3bc8b46bbfaece1008fb875d"
+    },
+    {
+      "label": "unauth_setup_submit",
+      "hash": "0x545d023cb2623e8ab8752fc265a3b4088ebfec2a7dd1b68249a6bd6e4c5d59b5",
+      "id": "2"
+    },
+    {
+      "label": "unauth_setup_execute_cleanup",
+      "hash": "0x87fd3a580f8deabeff570a06c30740a5df0cb617d973b830f397d0332ea9d8c6"
+    },
+    {
+      "label": "immediate_submit",
+      "hash": "0x86f64dc47297a40c58847a16a60bc266db633eb0d22091d6fbcab1befff874bd",
+      "id": "3"
+    },
+    {
+      "label": "immediate_confirm_1",
+      "hash": "0xedc53f179c53f35110dd4bbd824fdf1b72db893fe9fb6953a5591ba16c825fe7",
+      "id": "3"
+    },
+    {
+      "label": "immediate_confirm_2",
+      "hash": "0x5024fd05bdd520c5e3247a54c6f7098e3aaf12c6ed031c345eb623d536ccba5f",
+      "id": "3"
+    },
+    {
+      "label": "immediate_confirm_3",
+      "hash": "0xd7a983b4265e577b06dd2de928ce5900c543876d9251f3409909f8cddcb9fe86",
+      "id": "3"
+    },
+    {
+      "label": "immediate_execute",
+      "hash": "0xa3e518c3dbf50d77cbb33138c458b93bdcb266409276bf8e281d0fe7ac0fd23f",
+      "id": "3"
+    },
+    {
+      "label": "replay_setup_submit",
+      "hash": "0xaebfdffbfc0c0ae69307866da8f519c2a528028c39b5cda6cbd10675b863323b",
+      "id": "4"
+    },
+    {
+      "label": "replay_setup_confirm_1",
+      "hash": "0x742496dec9639b5183d4896d81c05c04d823f36fa90351357815d260da3067fd",
+      "id": "4"
+    },
+    {
+      "label": "replay_setup_confirm_2",
+      "hash": "0x624e7cf3c906ad6db2714e508ea7cae056befacb3407b9f2c8e75bf4ba221c5b",
+      "id": "4"
+    },
+    {
+      "label": "replay_setup_confirm_3",
+      "hash": "0x487ef249cfe11c6b85d428d94a7a3f923c849ede3448f96ad0ae7cf1ff25a6fa",
+      "id": "4"
+    },
+    {
+      "label": "replay_setup_execute",
+      "hash": "0x5f0fb4e54b6bb1189c4f4fb920bfba51ffcf3396bdc0def437c3cb0f706c09bb",
+      "id": "4"
+    },
+    {
+      "label": "dup_confirm_submit",
+      "hash": "0xc1b367fc34c87d23aebb6ea00176b263849d21a76e6dc02f0942cfec2f39209d",
+      "id": "5"
+    },
+    {
+      "label": "dup_confirm_first",
+      "hash": "0xd592485b1a2df4b6259c928311a50371e3997af1e0b4a6f8d84304ff4efcaeb7"
+    },
+    {
+      "label": "fee_submit",
+      "hash": "0xb6b589d2c9a8f220183efdc454b5e8b2c07fa220b1d050e1a3774b4a2ff71299",
+      "id": "6"
+    },
+    {
+      "label": "fee_confirm_1",
+      "hash": "0x319898b853777a200934b6085a99cfa8264c9e71f85124a5aa4a746c1c095c34",
+      "id": "6"
+    },
+    {
+      "label": "fee_confirm_2",
+      "hash": "0xab2263f13e521a3da3ca76469f1e29c65291b7cf8da8fcb653022e4120462675",
+      "id": "6"
+    },
+    {
+      "label": "fee_confirm_3",
+      "hash": "0x1c906d8436338b265aa7d50bfc1d86954609b746d04ebf4dfbefee707b8e1de8",
+      "id": "6"
+    },
+    {
+      "label": "fee_execute",
+      "hash": "0x5bba09ab427c592c3da8d2720dc0904d2b9fd31931ddd1f6f3aa946e2c30535a",
+      "id": "6"
+    },
+    {
+      "label": "gateway_submit",
+      "hash": "0x94f3b59f46925ad739cccab66fbcc1df9ac9a43cc2d29f86a743a15ff2db9c26",
+      "id": "7"
+    },
+    {
+      "label": "gateway_confirm_1",
+      "hash": "0x22e5dc1c31837ac96667daae5c33833927066c6a4518198d690f163f6f00e81b",
+      "id": "7"
+    },
+    {
+      "label": "gateway_confirm_2",
+      "hash": "0xff85584e3277c4dcc01fc3ec9ff5ee0d3d14afae73a68f0d689be5ec236509fc",
+      "id": "7"
+    },
+    {
+      "label": "gateway_confirm_3",
+      "hash": "0x6321d13d90c7d3a79ebcb2a7b215a3d802c5f908053a45fa449d621b5d30712e",
+      "id": "7"
+    },
+    {
+      "label": "gateway_execute",
+      "hash": "0x1eeadad5f01c4e5d0eaee96b58d7387ecc18eece8a60b6b2d8868e115b1ed891",
+      "id": "7"
+    },
+    {
+      "label": "vault_accept_submit",
+      "hash": "0x43dd1dfca6abfcd6b6f8337e455811d1378cc671eccf84240bf890ddbaee0a48",
+      "id": "8"
+    },
+    {
+      "label": "vault_accept_confirm_1",
+      "hash": "0x1b1f6d11c073bbc06bba25e0d1ede42a0eda5de5e9e7ac4bff5c09797a960a9e",
+      "id": "8"
+    },
+    {
+      "label": "vault_accept_confirm_2",
+      "hash": "0x932da676743540477e26c6996c9403166dc1aeaecdedf7a5fb146b4236e1cd1c",
+      "id": "8"
+    },
+    {
+      "label": "vault_accept_confirm_3",
+      "hash": "0xd770b01028d97e77263b2fdca6b02ca6f24d863d190f21ec8d8bec41011593c0",
+      "id": "8"
+    },
+    {
+      "label": "vault_accept_execute",
+      "hash": "0xec0380ae47f3dfa8d6c891cd1b4bd33fa7c5a30684ac140c32e9e99229d657b1",
+      "id": "8"
+    },
+    {
+      "label": "emergency_pause_submit",
+      "hash": "0xd419e57e1b829845955edbfd6f03e75e09913b21f09dde6de706f48540ec952f",
+      "id": "9"
+    },
+    {
+      "label": "emergency_pause_confirm_1",
+      "hash": "0xe63f77f1296569cfd569537e7b118638fff8d2a0b9c1fc6f2744603d7a9ea1ce"
+    },
+    {
+      "label": "emergency_pause_confirm_2",
+      "hash": "0xc5b79c186d7bcfc8a2ab41bb48291631256d9972d7d37b0336a92259f0e130ee"
+    },
+    {
+      "label": "emergency_pause_confirm_3",
+      "hash": "0x49017a77b981fc37033ed833556a20c291d5fe5324ca5b841f1241290f30273c"
+    },
+    {
+      "label": "emergency_pause_execute",
+      "hash": "0xe1970951bf1eabebe57ca6cc1028ce657e4b06507bb9cd5015ec211839d68915"
+    }
+  ],
+  "finishedAt": "2026-12-03T04:24:55.103Z",
+  "passCount": 14,
+  "failCount": 0
+}

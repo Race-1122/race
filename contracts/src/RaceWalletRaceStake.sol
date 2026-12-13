@@ -12,10 +12,16 @@ import {IRaceRewardVault} from "./interfaces/IRaceRewardVault.sol";
 import {IRaceIcoCompletion} from "./interfaces/IRaceIcoCompletion.sol";
 import {PancakePrice} from "./libraries/PancakePrice.sol";
 
+interface IRaceLivePriceUsdt {
+    /// @notice USDT (18 decimals) per 1 RACE — RaceInternalSwap.effectivePriceUsdtPerRace.
+    function effectivePriceUsdtPerRace() external view returns (uint256);
+}
+
 /**
  * @title RaceWalletRaceStake
  * @notice Non-proxy wallet BEP-20 RACE staking with timed locks and daily rewards.
  * @dev Daily claim pays via RaceRewardVault. Vault must authorize this contract as a payer.
+ *      Price: optional InternalSwap feed first, then Pancake RACE/USDT.
  */
 contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
     using SafeERC20 for IERC20;
@@ -30,6 +36,9 @@ contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
 
     address public maturityTreasury;
     bool public maturityTreasuryLocked;
+
+    /// @notice Optional live price feed (RaceInternalSwap). When set and non-zero, preferred over Pancake.
+    address public priceFeed;
 
     uint256 public constant EMI_BPS = 3000;
     uint256 public constant EMI_INTERVAL = 30 days;
@@ -163,6 +172,15 @@ contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
         uint256 dueAt
     );
     event AdminReleaseExecuted(address indexed user, uint256 indexed stakeIndex, address indexed caller);
+    event PriceFeedUpdated(address indexed feed);
+    event RewardCompounded(
+        address indexed user,
+        uint256 indexed stakeIndex,
+        uint256 rewardUsdt,
+        uint256 rewardRace,
+        uint256 newPrincipalUsdt,
+        uint256 newStakedRace
+    );
 
     constructor(
         address initialOwner,
@@ -205,6 +223,12 @@ contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
     function setEnforceTransferTax(bool enforced) external onlyOwner {
         enforceTransferTax = enforced;
         emit EnforceTransferTaxUpdated(enforced);
+    }
+
+    /// @notice Multisig/owner: point at RaceInternalSwap (or compatible) for new-token price when Pancake has no pair.
+    function setPriceFeed(address feed) external onlyOwner {
+        priceFeed = feed;
+        emit PriceFeedUpdated(feed);
     }
 
     function setMinParticipationUsdt(uint256 amount) external onlyOwner {
@@ -323,6 +347,44 @@ contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
 
     function claimReward(uint256 stakeIndex) external nonReentrant whenNotPaused {
         _claimReward(msg.sender, stakeIndex);
+    }
+
+    /**
+     * @notice Compound accrued reward into the same stake (Engine-compatible).
+     * @dev Mints/pays reward RACE into this contract via RewardVault, then locks it in principal.
+     *      Does not extend unlockAt on fixed plans. Uses claim gates (enabled + cooldown).
+     */
+    function compoundReward(uint256 stakeIndex) external nonReentrant whenNotPaused {
+        _requireClaimGates(msg.sender);
+        StakeInfo storage s = _stakes[msg.sender][stakeIndex];
+        require(!s.withdrawn, "wrs: withdrawn");
+        require(!_maturityEmis[msg.sender][stakeIndex].matured, "wrs: matured");
+        require(s.stakedRace > 0, "wrs: empty stake");
+        require(s.dailyRateBps > 0, "wrs: no reward rate");
+
+        uint256 daysOwed = _daysOwed(s);
+        require(daysOwed > 0, "wrs: nothing");
+
+        uint256 rewardUsdt = (s.principalUsdt * s.dailyRateBps * daysOwed) / 10_000;
+        require(rewardUsdt > 0, "wrs: zero reward");
+
+        uint256 price = s.rewardPriceUsdt;
+        require(price > 0, "wrs: no stake price");
+        uint256 rewardRace = (rewardUsdt * 1e18) / price;
+        require(rewardRace > 0, "wrs: zero race");
+
+        s.lastRewardAt += daysOwed * 1 days;
+        rewardVault.pay(address(this), rewardRace);
+
+        s.principalUsdt += rewardUsdt;
+        s.stakedRace += rewardRace;
+        totalLockedRace += rewardRace;
+
+        lastSuccessfulClaimAt[msg.sender] = block.timestamp;
+        emit ClaimCooldownRecorded(msg.sender, block.timestamp + claimCooldown);
+        emit RewardCompounded(
+            msg.sender, stakeIndex, rewardUsdt, rewardRace, s.principalUsdt, s.stakedRace
+        );
     }
 
     function withdrawStake(uint256 stakeIndex) external nonReentrant whenNotPaused {
@@ -653,6 +715,14 @@ contract RaceWalletRaceStake is Ownable, ReentrancyGuard, Pausable {
     }
 
     function _livePancakeRacePriceUsdt() internal view returns (uint256) {
+        address feed = priceFeed;
+        if (feed != address(0)) {
+            try IRaceLivePriceUsdt(feed).effectivePriceUsdtPerRace() returns (uint256 px) {
+                if (px > 0) {
+                    return px;
+                }
+            } catch {}
+        }
         return PancakePrice.raceToUsdt(pancakeRouter, address(raceToken), address(usdt), 1 ether);
     }
 

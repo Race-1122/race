@@ -1,0 +1,131 @@
+{
+  "chainId": 97,
+  "startedAt": "2026-12-03T04:02:38.850Z",
+  "addresses": {
+    "RaceMultiSigV2": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+    "RaceCoinNext": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+    "MockERC20_USDT": "0xdDFc43DA62959cBE13A9f9301188bD520cC06138",
+    "RaceInternalSwap": "0xeb6598e89F824cFF7fd71cf8F0F6A41bbf231f38",
+    "RaceSwapController": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+    "RaceIncomeVault": "0x39F1DDf9d1d3c390E3398CbDa98E3e32Ab1dDE13",
+    "incomeVaultOwner": "0x275790B84dF9027C57c08249ac3d677b9B3d361a"
+  },
+  "tests": [
+    {
+      "name": "A.max_supply_150M",
+      "ok": true,
+      "detail": "150000000000000000000000000",
+      "at": "2026-12-03T04:02:39.353Z"
+    },
+    {
+      "name": "A.initial_supply_1M",
+      "ok": true,
+      "detail": "1000000000000000000000000",
+      "at": "2026-12-03T04:02:39.354Z"
+    },
+    {
+      "name": "A.multisig_holds_initial",
+      "ok": true,
+      "detail": "1000000000000000000000000",
+      "at": "2026-12-03T04:02:39.811Z"
+    },
+    {
+      "name": "A.unauthorized_mint_reverts",
+      "ok": true,
+      "detail": "execution reverted: RACE: not income module: 0x08c379a000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000017524143453a206e6f7420696e636f6d65206d6f64756c65000000000000000000",
+      "at": "2026-12-03T04:02:40.304Z"
+    },
+    {
+      "name": "A.transfer_fee_default_0",
+      "ok": true,
+      "detail": "0",
+      "at": "2026-12-03T04:02:40.768Z"
+    },
+    {
+      "name": "C.tradeGateway_unset_at_deploy",
+      "ok": true,
+      "detail": "0x0000000000000000000000000000000000000000",
+      "at": "2026-12-03T04:02:41.232Z"
+    },
+    {
+      "name": "C.controller_is_not_gateway_yet",
+      "ok": true,
+      "detail": "pending Multisig setTradeGateway after 48h eta",
+      "at": "2026-12-03T04:02:41.232Z"
+    },
+    {
+      "name": "D.required_3",
+      "ok": true,
+      "detail": "3",
+      "at": "2026-12-03T04:02:41.682Z"
+    },
+    {
+      "name": "D.signer_count_5",
+      "ok": true,
+      "detail": "5",
+      "at": "2026-12-03T04:02:42.150Z"
+    },
+    {
+      "name": "D.timelock_48h",
+      "ok": true,
+      "detail": "172800",
+      "at": "2026-12-03T04:02:42.610Z"
+    },
+    {
+      "name": "G.depositLiquidity_pending",
+      "ok": true,
+      "detail": "100000000000000000000",
+      "at": "2026-12-03T04:02:51.887Z"
+    },
+    {
+      "name": "G.non_pool_deposit_reverts",
+      "ok": true,
+      "detail": "execution reverted: 0x882d714c",
+      "at": "2026-12-03T04:02:52.344Z"
+    },
+    {
+      "name": "G.vault_owner_deployer",
+      "ok": true,
+      "detail": "0x275790B84dF9027C57c08249ac3d677b9B3d361a",
+      "at": "2026-12-03T04:02:52.797Z"
+    },
+    {
+      "name": "B.buy_fee_bps_0",
+      "ok": true,
+      "detail": "0",
+      "at": "2026-12-03T04:02:53.031Z"
+    },
+    {
+      "name": "B.sell_fee_bps_200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-03T04:02:53.267Z"
+    },
+    {
+      "name": "B.controller_sell_fee_200",
+      "ok": true,
+      "detail": "200",
+      "at": "2026-12-03T04:02:53.502Z"
+    }
+  ],
+  "txs": [
+    {
+      "label": "usdt_mint_pool",
+      "hash": "0x4109c4f264f0b013745a101223ca5d8a41b01701a64d38fa4f183611abd1df66"
+    },
+    {
+      "label": "vault_approve",
+      "hash": "0xdae9b5cb2f70410db76d7aca27e2a0213acb9b26d21a41adcaa00143ab231efd"
+    },
+    {
+      "label": "depositLiquidity",
+      "hash": "0xed4537ae71db4b57a1826457460bd799d5b624c39266ade4b3c03df5c0836eee"
+    }
+  ],
+  "blockers": [
+    "BUY/SELL live swaps, Pair bypass, bot, EMERGENCY via Controller require Multisig 48h config execute — see multisig-queue-latest.json"
+  ],
+  "finishedAt": "2026-12-03T04:02:53.502Z",
+  "passCount": 16,
+  "failCount": 0
+}

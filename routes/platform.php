@@ -21,18 +21,36 @@ use App\Orchid\Screens\Data\BlockchainOverviewScreen;
 use App\Orchid\Screens\Data\BlockchainStakesListScreen;
 use App\Orchid\Screens\Data\ContractWatchScreen;
 use App\Orchid\Screens\Data\MultisigFundsScreen;
+use App\Orchid\Screens\Data\RaceFeeWalletsScreen;
 use App\Orchid\Screens\Data\MemberPopupSettingsScreen;
 use App\Orchid\Screens\Data\SupportTicketEditScreen;
 use App\Orchid\Screens\Data\SupportTicketListScreen;
 use App\Orchid\Screens\Data\WithdrawalEditScreen;
 use App\Orchid\Screens\Data\WithdrawalListScreen;
 use App\Orchid\Screens\Data\AdminDepositScreen;
+use App\Orchid\Screens\Data\AdminChangeSponsorScreen;
+use App\Orchid\Screens\Data\AdminIncomeRaceSettleScreen;
+use App\Orchid\Screens\Data\AdminRaceIncomeMinterScreen;
+use App\Orchid\Screens\Data\AdminV3GoLiveMultisigScreen;
+use App\Orchid\Screens\Data\AdminStakeFeeExemptScreen;
+use App\Orchid\Screens\Data\AdminMultisigHubScreen;
+use App\Orchid\Screens\Data\AdminMultisigPauseScreen;
+use App\Orchid\Screens\Data\AdminMultisigWithdrawFundsScreen;
+use App\Orchid\Screens\Data\AdminMultisigLiquidityScreen;
+use App\Orchid\Screens\Data\AdminAddLiquidityScreen;
+use App\Orchid\Screens\Data\AdminMultisigSetPriceScreen;
+use App\Orchid\Screens\Data\AdminMultisigTokenOpsScreen;
+use App\Orchid\Screens\Data\AdminMultisigSwapOpsScreen;
+use App\Orchid\Screens\Data\AdminMultisigBuyDistributionScreen;
+use App\Orchid\Screens\Data\AdminMultisigIncomeOpsScreen;
 use App\Orchid\Screens\Data\AdminMemberWithdrawalScreen;
 use App\Orchid\Screens\Data\RaceCoinSwapListScreen;
+use App\Orchid\Screens\Data\SwapTransactionListScreen;
 use App\Orchid\Screens\Data\UserWalletEditScreen;
 use App\Orchid\Screens\Data\UserWalletListScreen;
 use App\Orchid\Screens\Data\UserFullDataListScreen;
 use App\Orchid\Screens\Data\UserFullDataShowScreen;
+use App\Orchid\Screens\Data\WatchPanelHomeScreen;
 use App\Orchid\Screens\User\UserEditScreen;
 use App\Orchid\Screens\User\UserListScreen;
 use App\Orchid\Screens\User\UserProfileScreen;
@@ -105,6 +123,11 @@ Route::screen('roles', RoleListScreen::class)
 
 // Application data (tables) — register create/edit before list so "create" is not captured as {method?}.
 Route::screen('data/treasury', TreasurySettingsScreen::class)->name('platform.data.treasury');
+Route::screen('data/watch', WatchPanelHomeScreen::class)
+    ->name('platform.data.watch-home')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push(__('Watch Panel'), route('platform.data.watch-home')));
 Route::screen('data/blockchain', BlockchainOverviewScreen::class)
     ->name('platform.data.blockchain-overview')
     ->breadcrumbs(fn (Trail $trail) => $trail
@@ -118,14 +141,34 @@ Route::screen('data/blockchain-stakes', BlockchainStakesListScreen::class)
 Route::screen('data/ico-contract', IcoContractSettingsScreen::class)->name('platform.data.ico-contract');
 Route::screen('data/contracts-watch', ContractWatchScreen::class)->name('platform.data.contracts-watch');
 Route::screen('data/multisig-funds', MultisigFundsScreen::class)->name('platform.data.multisig-funds');
+Route::screen('data/race-fee-wallets', RaceFeeWalletsScreen::class)->name('platform.data.race-fee-wallets');
 
 Route::screen('data/admin-deposit', AdminDepositScreen::class)->name('platform.data.admin-deposit');
 
 Route::screen('data/member-withdrawals', AdminMemberWithdrawalScreen::class)->name('platform.data.member-withdrawals');
 
+Route::screen('data/income-race-settle', AdminIncomeRaceSettleScreen::class)->name('platform.data.income-race-settle');
+Route::screen('data/income-minter-multisig', AdminRaceIncomeMinterScreen::class)->name('platform.data.income-minter-multisig');
+Route::screen('data/v3-golive-multisig', AdminV3GoLiveMultisigScreen::class)->name('platform.data.v3-golive-multisig');
+Route::screen('data/stake-fee-exempt-multisig', AdminStakeFeeExemptScreen::class)->name('platform.data.stake-fee-exempt-multisig');
+Route::screen('data/multisig-hub', AdminMultisigHubScreen::class)->name('platform.data.multisig-hub');
+Route::screen('data/multisig-pause', AdminMultisigPauseScreen::class)->name('platform.data.multisig-pause');
+Route::screen('data/multisig-withdraw-funds', AdminMultisigWithdrawFundsScreen::class)->name('platform.data.multisig-withdraw-funds');
+Route::screen('data/multisig-liquidity', AdminMultisigLiquidityScreen::class)->name('platform.data.multisig-liquidity');
+Route::screen('data/add-liquidity', AdminAddLiquidityScreen::class)->name('platform.data.add-liquidity');
+Route::screen('data/multisig-set-price', AdminMultisigSetPriceScreen::class)->name('platform.data.multisig-set-price');
+Route::screen('data/multisig-token-ops', AdminMultisigTokenOpsScreen::class)->name('platform.data.multisig-token-ops');
+Route::screen('data/multisig-swap-ops', AdminMultisigSwapOpsScreen::class)->name('platform.data.multisig-swap-ops');
+Route::screen('data/multisig-buy-distribution', AdminMultisigBuyDistributionScreen::class)->name('platform.data.multisig-buy-distribution');
+Route::screen('data/multisig-income-ops', AdminMultisigIncomeOpsScreen::class)->name('platform.data.multisig-income-ops');
+
+Route::screen('data/change-sponsor', AdminChangeSponsorScreen::class)->name('platform.data.change-sponsor');
+
 Route::screen('data/team', TeamStructureListScreen::class)->name('platform.data.team');
 
-Route::screen('data/user-full-data/{user}', UserFullDataShowScreen::class)->name('platform.data.user-full-data.show');
+Route::screen('data/user-full-data/{user}', UserFullDataShowScreen::class)
+    ->name('platform.data.user-full-data.show')
+    ->where(['user' => '[0-9]+']);
 Route::screen('data/user-full-data', UserFullDataListScreen::class)->name('platform.data.user-full-data');
 
 Route::screen('data/income', IncomeSettingsScreen::class)->name('platform.data.income');
@@ -150,6 +193,7 @@ Route::screen('data/user-wallets/{user_wallet}/edit', UserWalletEditScreen::clas
 Route::screen('data/user-wallets', UserWalletListScreen::class)->name('platform.data.user-wallets');
 
 Route::screen('data/race-coin-swaps', RaceCoinSwapListScreen::class)->name('platform.data.race-coin-swaps');
+Route::screen('data/swap-transactions', SwapTransactionListScreen::class)->name('platform.data.swap-transactions');
 
 Route::screen('data/withdrawals', WithdrawalListScreen::class)->name('platform.data.withdrawals');
 Route::screen('data/withdrawals/{withdrawal}/edit', WithdrawalEditScreen::class)->name('platform.data.withdrawals.edit');

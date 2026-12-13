@@ -12,6 +12,8 @@ export default function MobilePremiumHeader({
     initials = 'YK',
     profileHref = '#',
     logoutHref = '#',
+    adminViewOnly = false,
+    backToAdminHref = '#',
 }) {
     const [profileOpen, setProfileOpen] = useState(false);
 
@@ -80,7 +82,17 @@ export default function MobilePremiumHeader({
                         </div>
                     </div>
 
-                    <div className="relative shrink-0">
+                    <div className="relative flex shrink-0 items-center gap-2">
+                        {adminViewOnly ? (
+                            <Link
+                                href={backToAdminHref}
+                                method="post"
+                                as="button"
+                                className="rounded-md bg-slate-950 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wide text-sky-200 ring-1 ring-sky-400/40 hover:bg-slate-800"
+                            >
+                                Back to admin
+                            </Link>
+                        ) : null}
                         <button
                             type="button"
                             aria-label="Account menu"

@@ -1,0 +1,25 @@
+{
+  "mode": "DRY_RUN",
+  "chainId": 97,
+  "existingV3": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e",
+  "preserveV2": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+  "preserveV2Ops": "0-21 do not cancel/execute",
+  "deployOrder": [
+    "RaceCoinNext(v3)",
+    "MockERC20 USDT (new testnet mock OR reuse policy TBD)",
+    "RaceInternalSwap(admin, v3, race, usdt, price)",
+    "RaceSwapController(v3, race, usdt, internal, router, feeRecipient, authSigner)",
+    "RaceIncomeVault(deployer, usdt, ...) then transferOwnership(v3)+accept via V3",
+    "createPair; V3 immediate config: quote, feeExempt, gateway, executor, pair, pancake",
+    "Seed InternalVault + separate Pancake LP (new liquidity only — do not move V2 LP)"
+  ],
+  "tokenomics": {
+    "MAX_SUPPLY": "150000000",
+    "INITIAL_MINT": "1000000",
+    "BUY_FEE_BPS": 0,
+    "SELL_FEE_BPS": 200,
+    "transferFeeDefault": 0,
+    "transferFeeCapBps": 400
+  },
+  "preparedAt": "2026-12-03T04:31:13.647Z"
+}

@@ -85,6 +85,10 @@ class WithdrawalEditScreen extends Screen
                 Input::make('withdrawal.admin_fee_usd')->title(__('Admin Fee ($1 / 1%)'))->readonly(),
                 Input::make('withdrawal.fee_usd')->title(__('Fee (Team Rewards legacy)'))->readonly(),
                 Input::make('withdrawal.net_usd')->title(__('Net'))->readonly(),
+                Input::make('withdrawal.race_amount')->title(__('RACE minted'))->readonly(),
+                Input::make('withdrawal.race_price_usd')->title(__('RACE price (USD)'))->readonly(),
+                Input::make('withdrawal.race_tx_hash')->title(__('RACE tx hash'))->readonly(),
+                Input::make('withdrawal.admin_fee_tx_hash')->title(__('Admin Fee tx hash'))->readonly(),
                 Input::make('withdrawal.destination_address')->title(__('Destination address'))->readonly(),
                 Select::make('withdrawal.status')
                     ->title(__('Status'))

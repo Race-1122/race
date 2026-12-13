@@ -1,0 +1,45 @@
+{
+  "network": "bsc",
+  "chainId": 56,
+  "deployedAt": "2026-12-03T09:58:20.187Z",
+  "deployer": "0x4b6E78fe59dfFbC08a2b91048D2532eCFeF74aF6",
+  "RaceMultiSigV3": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "usdt": "0x55d398326f99059fF775485246999027B3197955",
+  "pancakeRouter": "0x10ED43C718714eb63d5aA57B78B54704E256024E",
+  "feeRecipient": "0x568B11c83A104c81c70cde58cCdbF4aa9c97b225",
+  "authSigner": "0x568B11c83A104c81c70cde58cCdbF4aa9c97b225",
+  "internalPriceUsdtPerRace": "0.05",
+  "addresses": {
+    "RaceMultiSigV3": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+    "RaceCoin": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
+    "RaceInternalSwap": "0x56Abe9ba291DD2E433D5514032C935071B0dA818",
+    "RaceSwapController": "0x1cc4657c30D6ADCe1e0E9F73EC4C72e54578b57e",
+    "RaceIncomeModule": "0x0bF6b1710B44422BAa098618e8258Cf094Bf8e5e",
+    "RaceIncomeModulePrevious": "0x45bd5077bD372F22F2492BfB0a04CDFA4bef7c85"
+  },
+  "txs": {
+    "RaceCoin": "0x4b973e67006bb457c83aea1541bfeed32bbba1a7692d8ece7a8a7cf653290780",
+    "RaceInternalSwap": "0x823c85405aaf61008b83790278f58e6e169d4f8e29a895a6bc68be5e4c580e61",
+    "RaceSwapController": "0x06c5807001229f13527f29454e04be77f1b4405af29581ea13b9508aeede556f",
+    "RaceIncomeModule": "0x36a61e9352a1cda28eaf0137fb9420b5ac0cbee9aeacd1c6178b6027b5164461"
+  },
+  "notes": [
+    "RaceIncomeVault NOT deployed (member income = RaceIncomeModule / RACE only).",
+    "Multisig wiring NOT auto-executed — use calldata below with 3-of-5.",
+    "Initial 1M RACE minted to Multisig on RaceCoin deploy.",
+    "IncomeModule redeployed with settleTo (poster credit+mint). Update Multisig setIncomeModule + setPoster."
+  ],
+  "multisigWiringCalldata": {
+    "setIncomeModule": "0xa58a65150000000000000000000000000bf6b1710b44422baa098618e8258cf094bf8e5e",
+    "setTradeGateway": "0xe338e1c80000000000000000000000001cc4657c30d6adce1e0e9f73ec4c72e54578b57e",
+    "setTradingController": "0x72a00c230000000000000000000000001cc4657c30d6adce1e0e9f73ec4c72e54578b57e",
+    "setSellBurnMarket_internal": "0xf65fcdd300000000000000000000000056abe9ba291dd2e433d5514032c935071b0da8180000000000000000000000000000000000000000000000000000000000000001",
+    "setFeeExempt_controller": "0x8ebfc7960000000000000000000000001cc4657c30d6adce1e0e9f73ec4c72e54578b57e0000000000000000000000000000000000000000000000000000000000000001",
+    "setFeeExempt_internal": "0x8ebfc79600000000000000000000000056abe9ba291dd2e433d5514032c935071b0da8180000000000000000000000000000000000000000000000000000000000000001",
+    "setExecutor": "0x1c3c0ea80000000000000000000000001cc4657c30d6adce1e0e9f73ec4c72e54578b57e",
+    "setFeeRecipient_internal": "0xe74b981b000000000000000000000000568b11c83a104c81c70cde58ccdbf4aa9c97b225",
+    "setPoster_hint": "Multisig → IncomeModule.setPoster(backend, true) — set backend address manually",
+    "warning": "Never setTradeGateway to RaceSwapGatewayDirect / RaceUSDTGateway."
+  },
+  "redeployedIncomeModuleAt": "2026-12-03T10:04:09.433Z"
+}

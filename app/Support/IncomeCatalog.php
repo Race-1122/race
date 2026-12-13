@@ -5,6 +5,8 @@ namespace App\Support;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
 use App\Models\User;
+use App\Services\Income\IncomeClaimTransactionRows;
+use App\Services\Income\WalletBalanceService;
 use App\Support\RewardPlan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -56,7 +58,13 @@ class IncomeCatalog
             LedgerEntry::TYPE_STAKE_UNLOCK_ADMIN_FEE => 'Stake unlock admin fee',
             LedgerEntry::TYPE_STAKE_UNLOCK_EMI => 'Stake unlock EMI',
             LedgerEntry::TYPE_COMPOUND_REINVEST => 'Daily compound',
+            'compound' => 'Compound',
+            'compound_refund' => 'Compound refund',
             LedgerEntry::TYPE_INVESTMENT_DEBIT => 'Investment',
+            LedgerEntry::TYPE_ROI_ACCRUAL => 'Staking ROI accrual',
+            LedgerEntry::TYPE_INCOME_CLAIM => 'Staking reward claim',
+            LedgerEntry::TYPE_ROI_DAILY => 'Daily staking ROI',
+            LedgerEntry::TYPE_ROI_MONTHLY => 'Monthly staking ROI',
         ];
 
         foreach (self::items() as $item) {
@@ -100,7 +108,11 @@ class IncomeCatalog
         $types = self::typesForKey($incomeKey);
         if ($types !== []) {
             $query->whereIn('entry_type', $types);
+
+            return;
         }
+
+        $query->whereRaw('0 = 1');
     }
 
     /**
@@ -111,29 +123,52 @@ class IncomeCatalog
         $query = LedgerEntry::query()
             ->production()
             ->where('user_id', $userId)
-            ->where('amount_usd', '>', 0);
+            ->takeHomeCredits();
 
         self::applyIncomeKeyFilter($query, $incomeKey);
 
+        $sum = (float) ($query->sum('amount_usd') ?? 0);
+        $count = (int) (clone $query)->count();
+
+        if ($incomeKey === 'participation_rewards') {
+            $virtual = app(IncomeClaimTransactionRows::class)->postedTotals($userId);
+            $sum += $virtual['sum'];
+            $count += $virtual['count'];
+        }
+
         return [
-            'sum' => (float) ($query->sum('amount_usd') ?? 0),
-            'count' => (int) (clone $query)->count(),
+            'sum' => $sum,
+            'count' => $count,
         ];
+    }
+
+    /** @var array<int, array> */
+    private static array $summarizeMemo = [];
+
+    /** @var array<int, string> */
+    private static array $totalIncomeMemo = [];
+
+    /** @var array<int, array> */
+    private static array $hubMemo = [];
+
+    public static function flushMemos(): void
+    {
+        self::$summarizeMemo = [];
+        self::$totalIncomeMemo = [];
+        self::$hubMemo = [];
     }
 
     public static function summarizeForUser(int $userId): array
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$summarizeMemo[$userId])) {
+            return self::$summarizeMemo[$userId];
         }
 
         /** @var Collection<string, object{entry_type: string, total: string|float, cnt: int}> $totals */
         $totals = LedgerEntry::query()
             ->production()
             ->where('user_id', $userId)
-            ->where('amount_usd', '>', 0)
-            ->where('entry_type', '!=', LedgerEntry::TYPE_WALLET_DEPOSIT)
+            ->takeHomeCredits()
             ->selectRaw('entry_type, SUM(amount_usd) as total, COUNT(*) as cnt')
             ->groupBy('entry_type')
             ->get()
@@ -163,6 +198,12 @@ class IncomeCatalog
                 }
             }
 
+            if ($key === 'participation_rewards') {
+                $virtual = app(IncomeClaimTransactionRows::class)->postedTotals($userId);
+                $sum += $virtual['sum'];
+                $count += $virtual['count'];
+            }
+
             $summary[] = [
                 'key' => $item['key'],
                 'label' => $item['label'],
@@ -176,7 +217,7 @@ class IncomeCatalog
             ];
         }
 
-        return $memo[$userId] = $summary;
+        return self::$summarizeMemo[$userId] = $summary;
     }
 
     /**
@@ -210,19 +251,21 @@ class IncomeCatalog
 
     public static function totalIncomeUsd(int $userId): string
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$totalIncomeMemo[$userId])) {
+            return self::$totalIncomeMemo[$userId];
         }
 
-        $sum = (float) (LedgerEntry::query()
-            ->production()
-            ->where('user_id', $userId)
-            ->where('amount_usd', '>', 0)
-            ->where('entry_type', '!=', LedgerEntry::TYPE_WALLET_DEPOSIT)
-            ->sum('amount_usd') ?? 0);
+        $user = User::query()->find($userId);
+        if (! $user) {
+            return self::$totalIncomeMemo[$userId] = '0.00';
+        }
 
-        return $memo[$userId] = number_format($sum, 2, '.', '');
+        // Same source as Dashboard "Total Reward Earned" (wallet credits, not ledger-only).
+        $buckets = app(WalletBalanceService::class)->incomeBuckets($user);
+        $sum = (float) ($buckets['daily_claim_earned_usd'] ?? 0)
+            + (float) ($buckets['other_earned_usd'] ?? 0);
+
+        return self::$totalIncomeMemo[$userId] = number_format($sum, 2, '.', '');
     }
 
     /**
@@ -238,30 +281,30 @@ class IncomeCatalog
      */
     public static function hubForUser(int $userId): array
     {
-        static $memo = [];
-        if (isset($memo[$userId])) {
-            return $memo[$userId];
+        if (isset(self::$hubMemo[$userId])) {
+            return self::$hubMemo[$userId];
         }
 
         $programs = self::summarizeForUser($userId);
         $earnedCount = collect($programs)->where('has_earned', true)->count();
 
         $mapped = array_map(static function (array $row) use ($userId) {
+            $istToday = now((string) config('income.claim.timezone', 'Asia/Kolkata'))->toDateString();
             $routeName = $row['route'] ?? 'dashboard';
             $href = $routeName === 'transactions'
-                ? route('transactions', ['income' => $row['key']])
+                ? route('transactions', ['income' => $row['key'], 'date' => $istToday])
                 : route($routeName);
 
             $enriched = [
                 ...$row,
                 'href' => $href,
-                'ledger_href' => route('transactions', ['income' => $row['key']]),
+                'ledger_href' => route('transactions', ['income' => $row['key'], 'date' => $istToday]),
             ];
 
             return $enriched;
         }, $programs);
 
-        return $memo[$userId] = [
+        return self::$hubMemo[$userId] = [
             'total_income_usd' => self::totalIncomeUsd($userId),
             'earned_count' => $earnedCount,
             'program_count' => count($programs),
@@ -278,6 +321,7 @@ class IncomeCatalog
         $query = LedgerEntry::query()
             ->production()
             ->where('user_id', $userId)
+            ->whereNotIn('entry_type', [LedgerEntry::TYPE_ROI_ACCRUAL])
             ->latest('id');
 
         if ($incomeKey) {
@@ -326,6 +370,12 @@ class IncomeCatalog
         $meta = is_array($row->meta) ? $row->meta : [];
         [$level, $levelLabel, $detail] = self::transactionContext($row, $meta, $memberLabels, $investmentPrincipals);
 
+        $fromId = (int) ($meta['from_user_id'] ?? 0);
+        if ($fromId <= 0 && $row->entry_type === LedgerEntry::TYPE_AFFILIATE_PLACEMENT && $row->reference_id) {
+            $fromId = (int) $row->reference_id;
+        }
+        $fromMember = $fromId > 0 ? ($memberLabels[$fromId] ?? null) : null;
+
         return [
             'id' => $row->id,
             'entry_type' => $row->entry_type,
@@ -337,6 +387,7 @@ class IncomeCatalog
             'reference_id' => $row->reference_id,
             'level' => $level,
             'level_label' => $levelLabel,
+            'from_member' => $fromMember,
             'detail' => $detail,
             'created_at' => $row->created_at,
         ];
@@ -546,11 +597,19 @@ class IncomeCatalog
      */
     private static function networkRoiContext(LedgerEntry $row, array $meta, array $memberLabels): array
     {
-        if (! isset($meta['network_level'])) {
+        $level = isset($meta['network_level'])
+            ? (int) $meta['network_level']
+            : (isset($meta['level']) ? (int) $meta['level'] : null);
+
+        // ROI Sharing Framework credits are always L1; older/odd rows may omit network_level.
+        if ($level === null && (($meta['framework'] ?? '') === 'roi_sharing' || ! empty($meta['from_user_id']))) {
+            $level = 1;
+        }
+
+        if ($level === null) {
             return [null, null, null];
         }
 
-        $level = (int) $meta['network_level'];
         $levelLabel = 'Level '.$level;
 
         $fromId = (int) ($meta['from_user_id'] ?? 0);

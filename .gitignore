@@ -3,6 +3,13 @@
 .env
 .env.backup
 .env.production
+.env.testnet
+.env.mainnet
+contracts/.env.testnet
+contracts/.env.mainnet
+contracts/.testnet-secrets/
+**/testnet-wallets.json
+*.pem
 .phpactor.json
 .phpunit.result.cache
 /.fleet
@@ -29,3 +36,7 @@ composer.phar
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Local slither dumps (huge)
+docs/_slither_*.json
+

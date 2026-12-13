@@ -20,7 +20,7 @@ describe('RaceMultiSig security (3-of-5)', function () {
             s4.address,
         ]);
 
-        const RaceCoin = await ethers.getContractFactory('RaceCoin');
+        const RaceCoin = await ethers.getContractFactory('RaceCoinLegacy');
         const race = await RaceCoin.deploy(
             s0.address,
             s0.address,

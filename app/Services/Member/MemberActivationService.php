@@ -2,7 +2,10 @@
 
 namespace App\Services\Member;
 
+use App\Models\BlockchainEngineStake;
+use App\Models\Investment;
 use App\Models\User;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -18,14 +21,82 @@ class MemberActivationService
         return $user->participation_activated_at !== null;
     }
 
+    /**
+     * Open Laravel investment or indexed engine/wallet-race stake (UI + blockchain_only fallback).
+     * Does not prove on-chain liveness by itself — phantom SQL rows can still look "open".
+     */
+    public function hasOpenStakeRecord(User $user): bool
+    {
+        if (Investment::query()
+            ->where('user_id', $user->id)
+            ->where('status', Investment::STATUS_ACTIVE)
+            ->where('amount_usd', '>=', 1)
+            ->exists()) {
+            return true;
+        }
+
+        if (! Schema::hasTable('blockchain_engine_stakes')) {
+            return false;
+        }
+
+        return BlockchainEngineStake::query()
+            ->where('user_id', $user->id)
+            ->where(function ($q) {
+                $q->where('withdrawn', false)->orWhereNull('withdrawn');
+            })
+            ->where(function ($q) {
+                $q->whereNull('status')
+                    ->orWhere('status', '!=', BlockchainEngineStake::STATUS_WITHDRAWN);
+            })
+            ->exists();
+    }
+
     public function isMemberActive(User $user): bool
     {
         return ! $user->is_blocked;
     }
 
+    /**
+     * Member ID Active = not blocked and (id_activated_at OR $50+ participation OR open stake).
+     * Inactive IDs must not earn income, withdraw, or browse member pages (except activation).
+     */
+    public function isIdActive(User $user): bool
+    {
+        if ($user->is_blocked) {
+            return false;
+        }
+
+        if ($user->id_activated_at !== null) {
+            return true;
+        }
+
+        if ($this->hasParticipation($user)) {
+            return true;
+        }
+
+        return $this->hasOpenStakeRecord($user);
+    }
+
     public function canEarnParticipationIncome(User $user): bool
     {
-        return $this->hasParticipation($user) && ! $user->is_blocked;
+        return $this->isIdActive($user) && $this->hasParticipation($user);
+    }
+
+    /** Any program income (ROI share, referral, leadership, claim). */
+    public function canReceiveIncome(User $user): bool
+    {
+        return $this->isIdActive($user);
+    }
+
+    public function assertIdActive(User $user, string $field = 'account'): void
+    {
+        if ($this->isIdActive($user)) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            $field => __('Your Member ID is inactive. Activate with staking first.'),
+        ]);
     }
 
     public function assertCanPurchaseParticipation(User $user): void
@@ -44,14 +115,18 @@ class MemberActivationService
      * ($50+ participation, or an explicit id_activated_at). A registered but
      * non-blocked account is NOT shown as Active / Full program.
      *
+     * Wallet-RACE stakes never set Engine.participationActive — trust Laravel flags
+     * and open stake records so blockchain_only UI does not force Pending.
+     *
      * @return array<string, mixed>
      */
     public function statusFor(User $user): array
     {
         $blocked = (bool) $user->is_blocked;
         $participating = $this->hasParticipation($user);
-        $idRecorded = $user->id_activated_at !== null;
-        $idActive = ! $blocked && ($idRecorded || $participating);
+        $hasOpenStake = $this->hasOpenStakeRecord($user);
+        $idActive = $this->isIdActive($user);
+        $stakingActive = $participating || $hasOpenStake;
         $memberActive = $idActive;
 
         return [
@@ -60,21 +135,24 @@ class MemberActivationService
             'id_status' => $idActive ? 'active' : 'pending',
             'id_status_label' => $idActive ? __('Activated') : __('Pending'),
             'id_activated_at' => $user->id_activated_at?->toIso8601String(),
-            'participation_status' => $participating ? 'active' : 'inactive',
-            'participation_status_label' => $participating ? __('Active') : __('Inactive'),
+            'participation_status' => $stakingActive ? 'active' : 'inactive',
+            'participation_status_label' => $stakingActive ? __('Active') : __('Inactive'),
             'participation_activated_at' => $user->participation_activated_at?->toIso8601String(),
+            'has_open_stake' => $hasOpenStake,
             'income_eligibility' => $blocked
                 ? 'disabled'
-                : ($participating ? 'full' : 'participation_pending'),
+                : ($idActive ? 'full' : 'inactive_id'),
             'income_eligibility_label' => match (true) {
                 $blocked => __('Disabled — account blocked'),
-                ! $participating => __('Add $50+ staking for full program incomes'),
+                ! $idActive => __('Inactive ID — no income, withdraw, or member pages until you stake'),
                 default => __('Full program enabled'),
             },
-            'can_purchase_participation' => ! $blocked && ! $participating,
+            'can_purchase_participation' => ! $blocked && ! $stakingActive,
+            'can_withdraw' => $idActive && ! $blocked,
+            'pages_locked' => ! $idActive,
             'next_step' => match (true) {
                 $blocked => 'none',
-                ! $participating => 'participation',
+                ! $idActive => 'participation',
                 default => 'none',
             },
         ];
