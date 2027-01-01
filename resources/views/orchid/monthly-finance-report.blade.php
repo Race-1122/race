@@ -9,6 +9,9 @@
     <div class="mb-3">
         <h5 class="mb-2">{{ __('Report period') }}</h5>
         <p class="mb-0 fw-semibold">{{ $report['period']['label'] }}</p>
+        <p class="mb-0 text-muted small">
+            {{ __(':days calendar days in this report.', ['days' => $report['period']['days_inclusive'] ?? '—']) }}
+        </p>
     </div>
 
     <div class="row g-3 mb-4">
@@ -65,5 +68,5 @@
         </div>
     </div>
 @else
-    <p class="text-muted">{{ __('Choose dates and tap Run report.') }}</p>
+    <p class="text-muted">{{ __('Choose start and end dates, then tap Run report. Any length works — not limited to one month.') }}</p>
 @endif

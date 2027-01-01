@@ -48,12 +48,12 @@ class AdminMonthlyReportScreen extends Screen
 
     public function name(): ?string
     {
-        return __('Monthly deposit / withdrawal report');
+        return __('Deposit / withdrawal report (custom dates)');
     }
 
     public function description(): ?string
     {
-        return __('Company deposit = new stakes (engine + packages). Withdrawals = income payout requests in the date range (Asia/Kolkata day boundaries).');
+        return __('Pick any start and end date — 5 days, 2 months, or longer. The report covers only those calendar days (Asia/Kolkata). Deposit = new stakes; withdrawal = income payouts in that range.');
     }
 
     /**
@@ -72,26 +72,33 @@ class AdminMonthlyReportScreen extends Screen
                     ->title(__('Start date'))
                     ->format('Y-m-d')
                     ->enableTime(false)
-                    ->required(),
+                    ->required()
+                    ->help(__('First day included. Any range length is allowed.')),
                 DateTimer::make('filter.end_date')
                     ->title(__('End date'))
                     ->format('Y-m-d')
                     ->enableTime(false)
-                    ->required(),
+                    ->required()
+                    ->help(__('Last day included. Must be on or after start date.')),
                 Button::make(__('Run report'))
                     ->icon('bs.file-earmark-bar-graph')
                     ->method('runReport'),
-            ])->title(__('Date range')),
+            ])->title(__('Report period (you choose how many days)')),
             Layout::view('orchid.monthly-finance-report'),
         ];
     }
 
     public function runReport(Request $request, MonthlyFinanceReportService $reports): RedirectResponse
     {
-        $validated = $request->validate([
-            'filter.start_date' => ['required', 'date'],
-            'filter.end_date' => ['required', 'date', 'after_or_equal:filter.start_date'],
-        ]);
+        $validated = $request->validate(
+            [
+                'filter.start_date' => ['required', 'date'],
+                'filter.end_date' => ['required', 'date', 'after_or_equal:filter.start_date'],
+            ],
+            [
+                'filter.end_date.after_or_equal' => __('End date must be on or after the start date.'),
+            ],
+        );
 
         try {
             $reports->build(

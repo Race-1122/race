@@ -65,6 +65,7 @@ final class MonthlyFinanceReportService
                 'end_date' => $end->toDateString(),
                 'timezone' => $tz,
                 'label' => $start->format('d M Y').' – '.$end->format('d M Y').' ('.$tz.')',
+                'days_inclusive' => (int) $start->diffInDays($end) + 1,
             ],
             'deposit' => [
                 'engine_stake_count' => $engineCount,
