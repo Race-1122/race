@@ -34,6 +34,35 @@ class VirtualIncomeStakeCompoundService
         return number_format((float) $this->wallets->virtualIncomeBalance($user), 4, '.', '');
     }
 
+    public function availableUsdFromRaceCoins(User $user): string
+    {
+        $coins = $this->raceCoin->spendableRaceCoins($user);
+        if (bccomp($coins, '0', 4) <= 0) {
+            return '0.0000';
+        }
+
+        try {
+            $price = $this->raceCoin->liveSwapPriceUsd();
+        } catch (\Throwable) {
+            return '0.0000';
+        }
+
+        if ($price <= 0) {
+            return '0.0000';
+        }
+
+        $usd = bcmul($coins, number_format($price, 8, '.', ''), 4);
+
+        return bccomp($usd, '0', 4) <= 0 ? '0.0000' : $usd;
+    }
+
+    public function totalCompoundableUsd(User $user): string
+    {
+        $total = bcadd($this->availableUsd($user), $this->availableUsdFromRaceCoins($user), 4);
+
+        return bccomp($total, '0', 4) <= 0 ? '0.0000' : $total;
+    }
+
     public function extraPrincipalUsd(User $user, int $stakeIndex): string
     {
         if (! Schema::hasTable('virtual_stake_compounds')) {
@@ -178,10 +207,14 @@ class VirtualIncomeStakeCompoundService
      */
     public function compoundAll(User $user, ?string $amountUsd = null): array
     {
-        $available = $this->availableUsd($user);
+        $this->raceCoin->syncWalletRaceFromChainIfHigher($user);
+
+        $virtualAvail = $this->availableUsd($user);
+        $raceUsdAvail = $this->availableUsdFromRaceCoins($user);
+        $available = bcadd($virtualAvail, $raceUsdAvail, 4);
         if (bccomp($available, '0.01', 4) < 0) {
             throw ValidationException::withMessages([
-                'compound' => __('No virtual income to compound.'),
+                'compound' => __('No virtual income or Race Coin balance to compound.'),
             ]);
         }
 
@@ -195,7 +228,7 @@ class VirtualIncomeStakeCompoundService
         }
         if (bccomp($amount, $available, 4) > 0) {
             throw ValidationException::withMessages([
-                'compound' => __('Compound amount cannot exceed your virtual balance (:usd).', [
+                'compound' => __('Compound amount cannot exceed your available balance (:usd).', [
                     'usd' => $available,
                 ]),
             ]);
@@ -228,7 +261,15 @@ class VirtualIncomeStakeCompoundService
                 'compound' => __('Live swap price unavailable. Try again shortly.'),
             ]);
         }
-        $race = bccomp($price, '0', 8) > 0 ? bcdiv($amount, $price, 8) : '0.00000000';
+        $fromVirtual = bccomp($amount, $virtualAvail, 4) <= 0 ? $amount : $virtualAvail;
+        $fromRaceUsd = bcsub($amount, $fromVirtual, 4);
+        $raceFromVirtual = bccomp($fromVirtual, '0', 4) > 0 && bccomp($price, '0', 8) > 0
+            ? bcdiv($fromVirtual, $price, 8)
+            : '0.00000000';
+        $raceFromWallet = bccomp($fromRaceUsd, '0', 4) > 0
+            ? $this->raceCoin->coinsForUsdtAtPrice((float) $fromRaceUsd, (float) $price)
+            : '0.00000000';
+        $race = bcadd($raceFromVirtual, $raceFromWallet, 8);
 
         $lock = Cache::lock('virtual-stake-compound:'.$user->id, 120);
         if (! $lock->get()) {
@@ -238,27 +279,40 @@ class VirtualIncomeStakeCompoundService
         }
 
         try {
-            $row = DB::transaction(function () use ($user, $amount, $target, $price, $race) {
+            $row = DB::transaction(function () use ($user, $amount, $target, $price, $race, $fromVirtual, $fromRaceUsd, $raceFromWallet) {
                 $key = 'virtual_stake_compound:'.$user->id.':'.Str::uuid()->toString();
 
-                $debit = $this->virtualWallet->debit(
-                    $user,
-                    IncomeWalletTransaction::TYPE_COMPOUND,
-                    $amount,
-                    'engine_stake:'.$target['index'],
-                    $key,
-                    [
-                        'bucket' => VirtualIncomeWalletService::BUCKET_DAILY_CLAIM,
-                        'stake_index' => $target['index'],
-                        'lock_seconds' => $target['lock_seconds'],
-                        'source_type' => $target['source_type'],
-                        'phase' => 'virtual_into_last_stake',
-                        'on_chain_required' => false,
-                        'race_amount' => $race,
-                        'race_price_usdt' => $price,
-                        'user_wallet_credited' => false,
-                    ],
-                );
+                $debit = null;
+                if (bccomp($fromVirtual, '0', 4) > 0) {
+                    $debit = $this->virtualWallet->debit(
+                        $user,
+                        IncomeWalletTransaction::TYPE_COMPOUND,
+                        $fromVirtual,
+                        'engine_stake:'.$target['index'],
+                        $key,
+                        [
+                            'bucket' => VirtualIncomeWalletService::BUCKET_DAILY_CLAIM,
+                            'stake_index' => $target['index'],
+                            'lock_seconds' => $target['lock_seconds'],
+                            'source_type' => $target['source_type'],
+                            'phase' => 'virtual_into_last_stake',
+                            'on_chain_required' => false,
+                            'race_amount' => $race,
+                            'race_price_usdt' => $price,
+                            'user_wallet_credited' => false,
+                            'funded_from' => 'virtual_income',
+                        ],
+                    );
+                }
+
+                if (bccomp($fromRaceUsd, '0', 4) > 0) {
+                    $this->raceCoin->debitForStakeCompound(
+                        $user,
+                        $fromRaceUsd,
+                        $raceFromWallet,
+                        (int) $target['index'],
+                    );
+                }
 
                 if (Schema::hasTable('virtual_stake_compounds')) {
                     $payload = [
@@ -267,7 +321,7 @@ class VirtualIncomeStakeCompoundService
                         'usdt_amount' => $amount,
                         'race_amount' => $race,
                         'race_price_usdt' => $price,
-                        'income_wallet_transaction_id' => $debit->id,
+                        'income_wallet_transaction_id' => $debit?->id,
                     ];
                     if (Schema::hasColumn('virtual_stake_compounds', 'status')) {
                         $payload['status'] = VirtualStakeCompound::STATUS_PENDING;
@@ -285,7 +339,7 @@ class VirtualIncomeStakeCompoundService
                 'lock_seconds' => $target['lock_seconds'],
                 'mint_tx_hash' => '',
                 'compound_tx_hash' => '',
-                'transaction_id' => $row->id,
+                'transaction_id' => $row?->id ?? 0,
                 'stake_contract' => $target['stake_contract'],
                 'race_token' => strtolower(trim((string) config('blockchain.contracts.race_token', ''))),
                 'wallet_address' => $wallet,

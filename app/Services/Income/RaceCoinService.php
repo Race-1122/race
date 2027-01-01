@@ -6,6 +6,7 @@ use App\Models\RaceCoinSwap;
 use App\Models\User;
 use App\Models\UserFundTransaction;
 use App\Models\UserWallet;
+use App\Services\Blockchain\BscJsonRpcClient;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
 use App\Services\Blockchain\RacePancakePriceService;
 use App\Services\Ledger\UserFundTransactionRecorder;
@@ -247,11 +248,115 @@ class RaceCoinService
         });
     }
 
+    /**
+     * Race available for in-app compound (DB balance synced up from chain when higher).
+     */
+    public function spendableRaceCoins(User $user): string
+    {
+        $db = $this->currentBalance($user);
+        $chain = $this->onChainWalletRaceCoins($user);
+        if ($chain === null) {
+            return $db;
+        }
+
+        return bccomp($chain, $db, 4) > 0 ? $chain : $db;
+    }
+
+    public function syncWalletRaceFromChainIfHigher(User $user): void
+    {
+        $chain = $this->onChainWalletRaceCoins($user);
+        if ($chain === null || bccomp($chain, '0', 4) <= 0) {
+            return;
+        }
+
+        $wallet = $this->lockWallet($user);
+        $db = number_format((float) $wallet->race_coin_balance, 4, '.', '');
+        if (bccomp($chain, $db, 4) <= 0) {
+            return;
+        }
+
+        $wallet->forceFill(['race_coin_balance' => $chain])->save();
+    }
+
+    public function debitForStakeCompound(User $user, string $amountUsd, string $coins, int $stakeIndex): void
+    {
+        $amountStr = number_format((float) $amountUsd, 4, '.', '');
+        $coins = number_format((float) $coins, 8, '.', '');
+
+        $wallet = $this->lockWallet($user);
+        $balance = number_format((float) $wallet->race_coin_balance, 4, '.', '');
+
+        if (bccomp($balance, $coins, 4) < 0) {
+            throw new \InvalidArgumentException(
+                __('Insufficient Race Coin balance. You need :coins RACE to compound.', [
+                    'coins' => $coins,
+                ]),
+            );
+        }
+
+        $newBalance = bcsub($balance, $coins, 4);
+        $wallet->forceFill(['race_coin_balance' => $newBalance])->save();
+
+        RaceCoinSwap::query()->create([
+            'user_id' => $user->id,
+            'swap_type' => RaceCoinSwap::TYPE_COMPOUND_STAKE_DEBIT,
+            'usdt_amount' => $amountStr,
+            'coins_amount' => '-'.$coins,
+            'balance_after_coins' => $newBalance,
+            'tx_hash' => null,
+            'meta' => [
+                'price_usd' => $this->liveSwapPriceUsd(),
+                'stake_index' => $stakeIndex,
+            ],
+        ]);
+    }
+
+    public function onChainWalletRaceCoins(User $user): ?string
+    {
+        $wallet = strtolower(trim((string) ($user->wallet_address ?? '')));
+        $token = strtolower(trim((string) config('blockchain.contracts.race_token', '')));
+        if (! preg_match('/^0x[a-f0-9]{40}$/', $wallet) || ! preg_match('/^0x[a-f0-9]{40}$/', $token)) {
+            return null;
+        }
+
+        try {
+            $rpc = BscJsonRpcClient::fromConfig();
+            $data = '0x70a08231'.str_pad(substr($wallet, 2), 64, '0', STR_PAD_LEFT);
+            $raw = $rpc->call('eth_call', [['to' => $token, 'data' => $data], 'latest']);
+            if (! is_string($raw) || ! preg_match('/^0x[0-9a-fA-F]+$/', $raw)) {
+                return null;
+            }
+            $hex = ltrim(substr($raw, 2), '0');
+            if ($hex === '') {
+                return '0.0000';
+            }
+            $dec = '0';
+            foreach (str_split($hex) as $ch) {
+                $dec = bcadd(bcmul($dec, '16', 0), (string) hexdec($ch), 0);
+            }
+            $decimals = (int) config('blockchain.race_token_decimals', 18);
+
+            return number_format((float) bcdiv($dec, bcpow('10', (string) $decimals, 0), 8), 4, '.', '');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     private function lockWallet(User $user): UserWallet
     {
-        return UserWallet::query()
+        $wallet = UserWallet::query()
             ->where('user_id', $user->id)
             ->lockForUpdate()
-            ->firstOrFail();
+            ->first();
+
+        if ($wallet !== null) {
+            return $wallet;
+        }
+
+        return UserWallet::query()->create([
+            'user_id' => $user->id,
+            'balance_usd' => $user->balance_usd ?? 0,
+            'race_coin_balance' => 0,
+        ]);
     }
 }

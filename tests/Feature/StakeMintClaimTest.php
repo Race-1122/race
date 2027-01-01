@@ -752,10 +752,7 @@ class StakeMintClaimTest extends TestCase
             'contract_address' => '0x'.str_repeat('f', 40),
         ]);
 
-        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
-        $price->shouldReceive('priceUsd')->andReturn(0.5);
-        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
-        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+        $this->bindRaceCoinForCompoundTests(0.5);
 
         $this->actingAs($user)
             ->from(route('dashboard'))
@@ -811,10 +808,7 @@ class StakeMintClaimTest extends TestCase
             'contract_address' => '0x'.str_repeat('2', 40),
         ]);
 
-        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
-        $price->shouldReceive('priceUsd')->andReturn(0.5);
-        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
-        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+        $this->bindRaceCoinForCompoundTests(0.5);
 
         $this->actingAs($user)
             ->postJson(route('virtual_income.compound_to_stake'), ['amount_usd' => '5.00'])
@@ -829,6 +823,53 @@ class StakeMintClaimTest extends TestCase
             '5',
             4,
         ));
+    }
+
+    public function test_compound_from_race_coin_when_virtual_income_is_zero(): void
+    {
+        $this->inWindow();
+        $user = $this->user();
+        $user->forceFill([
+            'id_activated_at' => now(),
+            'participation_activated_at' => now(),
+        ])->save();
+
+        \App\Models\UserWallet::query()->updateOrCreate(
+            ['user_id' => $user->id],
+            ['balance_usd' => 0, 'race_coin_balance' => 20],
+        );
+
+        \App\Models\BlockchainEngineStake::query()->create([
+            'user_id' => $user->id,
+            'wallet_address' => self::WALLET,
+            'stake_index' => 1,
+            'principal_usdt' => '100',
+            'staked_race' => '200',
+            'stake_price_usdt' => '0.5',
+            'lock_seconds' => 180 * 86400,
+            'daily_rate_bps' => 50,
+            'started_at' => now()->getTimestamp(),
+            'source_type' => \App\Models\BlockchainEngineStake::SOURCE_ICO,
+            'status' => 'active',
+            'withdrawn' => false,
+            'tx_hash' => '0x'.str_repeat('a', 64),
+            'contract_address' => '0x'.str_repeat('b', 40),
+        ]);
+
+        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class)->makePartial();
+        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
+        $price->shouldReceive('syncWalletRaceFromChainIfHigher')->andReturnNull();
+        $price->shouldReceive('spendableRaceCoins')->andReturn('20.0000');
+        $price->shouldReceive('coinsForUsdtAtPrice')->with(10.0, 0.5)->andReturn('20.0000');
+        $price->shouldReceive('debitForStakeCompound')->once();
+        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+
+        $this->actingAs($user)
+            ->postJson(route('virtual_income.compound_to_stake'), ['amount_usd' => '10.00'])
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame(0, bccomp(app(WalletBalanceService::class)->virtualIncomeBalance($user->fresh()), '0', 4));
     }
 
     public function test_compound_does_not_debit_without_an_active_stake(): void
@@ -847,10 +888,7 @@ class StakeMintClaimTest extends TestCase
             'seed-fail-compound:'.$user->id,
         );
 
-        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
-        $price->shouldReceive('priceUsd')->andReturn(0.5);
-        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
-        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+        $this->bindRaceCoinForCompoundTests(0.5);
 
         $this->actingAs($user)
             ->postJson(route('virtual_income.compound_to_stake'), ['amount_usd' => '12.50'])
@@ -954,10 +992,7 @@ class StakeMintClaimTest extends TestCase
             'contract_address' => '0x'.str_repeat('6', 40),
         ]);
 
-        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
-        $price->shouldReceive('priceUsd')->andReturn(0.5);
-        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
-        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+        $this->bindRaceCoinForCompoundTests(0.5);
 
         $this->actingAs($user)
             ->postJson(route('virtual_income.compound_to_stake'), ['amount_usd' => '5.00'])
@@ -996,10 +1031,7 @@ class StakeMintClaimTest extends TestCase
             'contract_address' => '0x'.str_repeat('8', 40),
         ]);
 
-        $price = Mockery::mock(\App\Services\Income\RaceCoinService::class);
-        $price->shouldReceive('priceUsd')->andReturn(0.5);
-        $price->shouldReceive('liveSwapPriceUsd')->andReturn(0.5);
-        $this->app->instance(\App\Services\Income\RaceCoinService::class, $price);
+        $this->bindRaceCoinForCompoundTests(0.5);
 
         $this->actingAs($user)
             ->postJson(route('virtual_income.compound_to_stake'), ['amount_usd' => '5.00'])

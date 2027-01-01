@@ -272,7 +272,9 @@ class DashboardController extends Controller
         $raceCoinBalance = $raceCoin->currentBalance($user);
         $stakeAutoClaimLive = \App\Models\SiteSetting::stakeMintClaimEnabled();
         $compoundSvc = app(\App\Services\Income\VirtualIncomeStakeCompoundService::class);
-        $compoundUsd = $compoundSvc->availableUsd($user);
+        $compoundVirtualUsd = $compoundSvc->availableUsd($user);
+        $compoundRaceUsd = $compoundSvc->availableUsdFromRaceCoins($user);
+        $compoundUsd = $compoundSvc->totalCompoundableUsd($user);
         $compoundStake = $compoundSvc->bestActiveStake($user);
         $canCompound = bccomp($compoundUsd, '0.01', 4) >= 0 && $compoundStake !== null;
         $compoundReason = null;
@@ -280,7 +282,7 @@ class DashboardController extends Controller
             if ($compoundStake === null) {
                 $compoundReason = __('Compound needs an active fixed-lock stake (365d / 1095d). Flexible stakes cannot receive compounds.');
             } elseif (bccomp($compoundUsd, '0.01', 4) < 0) {
-                $compoundReason = __('Virtual income wallet is below $0.01. Income must be credited here (claim / rewards) before you can compound.');
+                $compoundReason = __('Need at least $0.01 in Virtual Income and/or minted RACE in your wallet (worth $0.01+ at live swap price).');
             }
         }
 
@@ -615,6 +617,8 @@ class DashboardController extends Controller
             ],
             'virtual_compound' => [
                 'available_usd' => $compoundUsd,
+                'available_virtual_usd' => $compoundVirtualUsd,
+                'available_race_usd' => $compoundRaceUsd,
                 'can_compound' => $canCompound,
                 'compound_reason' => $compoundReason,
                 'stake_index' => $compoundStake['index'] ?? null,

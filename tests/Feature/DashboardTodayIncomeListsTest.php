@@ -63,9 +63,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ])->save();
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -119,9 +117,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ])->save();
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -251,9 +247,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ])->save();
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -416,10 +410,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ])->save();
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.66);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.6600');
-            $mock->shouldReceive('liveSwapPriceUsd')->andReturn(0.66);
+            $this->stubRaceCoinForDashboard($mock, 0.66);
         });
 
         $this->actingAs($user)
@@ -472,10 +463,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ])->save();
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.66);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.6600');
-            $mock->shouldReceive('liveSwapPriceUsd')->andReturn(0.66);
+            $this->stubRaceCoinForDashboard($mock, 0.66);
         });
 
         $this->actingAs($user)
@@ -514,9 +502,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ]);
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -546,9 +532,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ]);
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -591,9 +575,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ]);
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)
@@ -666,9 +648,7 @@ class DashboardTodayIncomeListsTest extends TestCase
         ]);
 
         $this->mock(RaceCoinService::class, function ($mock): void {
-            $mock->shouldReceive('currentBalance')->andReturn('0');
-            $mock->shouldReceive('priceUsd')->andReturn(0.55);
-            $mock->shouldReceive('formattedPriceUsd')->andReturn('0.5500');
+            $this->stubRaceCoinForDashboard($mock, 0.55);
         });
 
         $this->actingAs($user)

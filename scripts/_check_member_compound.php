@@ -27,7 +27,9 @@ if (! $user) {
 
 $compound = app(VirtualIncomeStakeCompoundService::class);
 
-$avail = $compound->availableUsd($user);
+$avail = $compound->totalCompoundableUsd($user);
+$virt = $compound->availableUsd($user);
+$raceUsd = $compound->availableUsdFromRaceCoins($user);
 $stake = $compound->bestActiveStake($user);
 $can = bccomp($avail, '0.01', 4) >= 0 && $stake !== null;
 
@@ -38,7 +40,7 @@ $buckets = app(WalletBalanceService::class)->incomeBuckets($user);
 $ledger = app(VirtualIncomeWalletService::class);
 $onChain = app(OnChainIncomeReadService::class);
 $onBal = $onChain->balanceForUser($user);
-echo "Virtual income (compound): \${$avail}\n";
+echo "Compoundable total: \${$avail} (virtual \${$virt} + RACE≈\${$raceUsd})\n";
 echo "Income wallet total: \${$buckets['total_usd']} (daily {$buckets['daily_claim_usd']} / other {$buckets['other_usd']})\n";
 echo 'On-chain vault authoritative: '.($onChain->isAuthoritative() ? 'yes' : 'no')."\n";
 echo 'On-chain indexed balance: '.($onBal === null ? '(no row — ledger fallback)' : '$'.$onBal)."\n";

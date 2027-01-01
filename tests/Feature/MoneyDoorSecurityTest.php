@@ -127,6 +127,7 @@ class MoneyDoorSecurityTest extends TestCase
     {
         $user = User::factory()->create([
             'wallet_address' => '0x'.str_repeat('44', 20),
+            'id_activated_at' => now(),
         ]);
 
         $response = $this->actingAs($user)
