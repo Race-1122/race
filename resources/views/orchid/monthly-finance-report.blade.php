@@ -6,10 +6,10 @@
         ]);
     };
     $withdrawLine = function (array $wd): string {
-        return __(':count requests · $:gross gross · $:net net', [
-            'count' => $wd['request_count'],
+        return __(':count paid · $:gross gross · $:paid paid', [
+            'count' => $wd['completed_count'] ?? 0,
             'gross' => $wd['gross_usd'],
-            'net' => $wd['net_usd'],
+            'paid' => $wd['paid_net_usd'] ?? $wd['net_usd'],
         ]);
     };
 @endphp
@@ -31,7 +31,7 @@
                 <div class="card h-100 border-danger">
                     <div class="card-body">
                         <div class="text-muted small text-uppercase mb-1">{{ __('Withdrawals') }}</div>
-                        <div class="fs-5 fw-semibold">${{ $this_month['withdrawal']['net_usd'] }} USDT {{ __('net') }}</div>
+                        <div class="fs-5 fw-semibold">${{ $this_month['withdrawal']['paid_net_usd'] ?? $this_month['withdrawal']['net_usd'] }} USDT {{ __('paid out') }}</div>
                         <p class="mb-0 small">{{ $withdrawLine($this_month['withdrawal']) }}</p>
                     </div>
                 </div>

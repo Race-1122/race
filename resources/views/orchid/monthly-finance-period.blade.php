@@ -2,10 +2,10 @@
     $report = is_array($report ?? null) ? $report : null;
     $error = is_array($report) ? ($report['error'] ?? null) : null;
     $withdrawLine = function (array $wd): string {
-        return __(':count requests · $:gross gross · $:net net', [
-            'count' => $wd['request_count'],
+        return __(':count completed · $:gross requested · $:paid paid out', [
+            'count' => $wd['completed_count'] ?? $wd['request_count'],
             'gross' => $wd['gross_usd'],
-            'net' => $wd['net_usd'],
+            'paid' => $wd['paid_net_usd'] ?? $wd['net_usd'],
         ]);
     };
 @endphp
@@ -49,8 +49,16 @@
             <div class="card h-100 border-danger">
                 <div class="card-body">
                     <div class="text-muted small text-uppercase mb-1">{{ __('Withdrawals (same period)') }}</div>
-                    <div class="fs-5 fw-semibold">${{ $report['withdrawal']['net_usd'] }} USDT {{ __('net') }}</div>
-                    <p class="mb-0 small">{{ $withdrawLine($report['withdrawal']) }}</p>
+                    <div class="fs-5 fw-semibold">${{ $report['withdrawal']['paid_net_usd'] ?? $report['withdrawal']['net_usd'] }} USDT {{ __('paid out') }}</div>
+                    <p class="mb-1 small">{{ $withdrawLine($report['withdrawal']) }}</p>
+                    <p class="mb-0 small text-muted">
+                        {{ __('Fees') }}:
+                        {{ __('team') }} ${{ $report['withdrawal']['team_reward_usd'] ?? '0.00' }}
+                        · {{ __('admin') }} ${{ $report['withdrawal']['admin_fee_usd'] ?? '0.00' }}
+                        @if ((int) ($report['withdrawal']['pending_count'] ?? 0) > 0)
+                            · {{ __('pending gross') }} ${{ $report['withdrawal']['pending_gross_usd'] }}
+                        @endif
+                    </p>
                 </div>
             </div>
         </div>

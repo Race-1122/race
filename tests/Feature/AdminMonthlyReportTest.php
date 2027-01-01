@@ -26,6 +26,8 @@ class AdminMonthlyReportTest extends TestCase
             'user_id' => $user->id,
             'amount_usd' => 100,
             'fee_usd' => 10,
+            'team_reward_usd' => 10,
+            'admin_fee_usd' => 1,
             'net_usd' => 90,
             'destination_address' => '0x1234567890123456789012345678901234567890',
             'status' => Withdrawal::STATUS_COMPLETED,
@@ -39,6 +41,42 @@ class AdminMonthlyReportTest extends TestCase
 
         $this->assertSame('1', (string) $report['withdrawal']['request_count']);
         $this->assertSame('100.00', $report['withdrawal']['gross_usd']);
+        $this->assertSame('89.00', $report['withdrawal']['paid_net_usd']);
+    }
+
+    public function test_withdrawal_summary_skips_legacy_zero_gross_rows(): void
+    {
+        $user = User::factory()->create();
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $day = Carbon::parse('2026-12-11 12:00:00', $ist)->utc();
+
+        $legacy = Withdrawal::query()->create([
+            'user_id' => $user->id,
+            'amount_usd' => 0,
+            'fee_usd' => 0,
+            'net_usd' => 500,
+            'destination_address' => '0x1234567890123456789012345678901234567890',
+            'status' => Withdrawal::STATUS_COMPLETED,
+        ]);
+        $ok = Withdrawal::query()->create([
+            'user_id' => $user->id,
+            'amount_usd' => 50,
+            'fee_usd' => 5,
+            'team_reward_usd' => 5,
+            'admin_fee_usd' => 0,
+            'net_usd' => 45,
+            'destination_address' => '0x1234567890123456789012345678901234567890',
+            'status' => Withdrawal::STATUS_COMPLETED,
+        ]);
+        Withdrawal::query()->whereIn('id', [$legacy->id, $ok->id])->update([
+            'created_at' => $day,
+            'updated_at' => $day,
+        ]);
+
+        $report = app(MonthlyFinanceReportService::class)->build('2026-12-11', '2026-12-11');
+
+        $this->assertSame('50.00', $report['withdrawal']['gross_usd']);
+        $this->assertSame('45.00', $report['withdrawal']['paid_net_usd']);
     }
 
     public function test_admin_monthly_report_screen_loads(): void

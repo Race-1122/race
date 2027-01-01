@@ -116,6 +116,7 @@ class AdminMonthlyReportScreen extends Screen
 
         if ($showPeriod) {
             $layouts[] = Layout::view('orchid.monthly-finance-period');
+            $layouts[] = Layout::view('orchid.monthly-finance-channels');
             $layouts[] = FinanceReportStakeListLayout::class;
         }
 
