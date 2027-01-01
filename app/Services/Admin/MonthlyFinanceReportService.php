@@ -71,11 +71,13 @@ final class MonthlyFinanceReportService
 
         $engineCount = 0;
         $engineSum = 0.0;
+        $engineRaceSum = 0.0;
         $engineUsers = 0;
         if (Schema::hasTable('blockchain_engine_stakes')) {
             $engineQ = DB::table('blockchain_engine_stakes')->whereBetween('created_at', [$startUtc, $endUtc]);
             $engineCount = (int) (clone $engineQ)->count();
             $engineSum = (float) (clone $engineQ)->sum('principal_usdt');
+            $engineRaceSum = (float) (clone $engineQ)->sum('staked_race');
             $engineUsers = (int) (clone $engineQ)->distinct()->count('user_id');
         }
 
@@ -104,6 +106,7 @@ final class MonthlyFinanceReportService
             'deposit' => [
                 'engine_stake_count' => $engineCount,
                 'engine_stake_usd' => number_format($engineSum, 2, '.', ''),
+                'engine_stake_race' => number_format($engineRaceSum, 4, '.', ''),
                 'engine_stake_unique_users' => $engineUsers,
                 'investment_package_count' => $invCount,
                 'investment_package_usd' => number_format($invSum, 2, '.', ''),

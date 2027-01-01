@@ -47,7 +47,24 @@ class AdminMonthlyReportTest extends TestCase
 
         $this->actingAs($admin)
             ->get(route('platform.data.monthly-report'))
-            ->assertOk();
+            ->assertOk()
+            ->assertDontSee(__('Period report'), false);
+    }
+
+    public function test_custom_period_summary_only_after_apply(): void
+    {
+        $admin = $this->platformAdmin();
+
+        $this->actingAs($admin)
+            ->get(route('platform.data.monthly-report', [
+                'run' => 1,
+                'filter' => [
+                    'start_date' => '2026-10-01',
+                    'end_date' => '2026-12-31',
+                ],
+            ]))
+            ->assertOk()
+            ->assertSee(__('Period report'), false);
     }
 
     public function test_stakes_in_period_respects_ist_created_at(): void

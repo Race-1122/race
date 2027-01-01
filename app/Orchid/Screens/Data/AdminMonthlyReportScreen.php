@@ -29,27 +29,28 @@ class AdminMonthlyReportScreen extends Screen
         $monthEnd = $now->copy()->endOfMonth()->toDateString();
 
         $filter = $request->input('filter', []);
-        $startDate = is_string($filter['start_date'] ?? null) && $filter['start_date'] !== ''
-            ? (string) $filter['start_date']
-            : $monthStart;
-        $endDate = is_string($filter['end_date'] ?? null) && $filter['end_date'] !== ''
-            ? (string) $filter['end_date']
-            : $monthEnd;
+        $startDate = is_string($filter['start_date'] ?? null) ? trim((string) $filter['start_date']) : '';
+        $endDate = is_string($filter['end_date'] ?? null) ? trim((string) $filter['end_date']) : '';
 
         $search = trim((string) $request->input('search', ''));
+        $periodRequested = $request->query('run') === '1'
+            && $startDate !== ''
+            && $endDate !== '';
 
         $thisMonth = $reports->build($monthStart, $monthEnd);
 
         $report = null;
         $periodStakes = null;
-        try {
-            $report = $reports->build($startDate, $endDate);
-            $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search)
-                ->orderByDesc('created_at')
-                ->paginate(50)
-                ->withQueryString();
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            $report = ['error' => collect($e->errors())->flatten()->first()];
+        if ($periodRequested) {
+            try {
+                $report = $reports->build($startDate, $endDate);
+                $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search)
+                    ->orderByDesc('created_at')
+                    ->paginate(50)
+                    ->withQueryString();
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $report = ['error' => collect($e->errors())->flatten()->first()];
+            }
         }
 
         return [
@@ -58,6 +59,7 @@ class AdminMonthlyReportScreen extends Screen
                 'end_date' => $endDate,
             ],
             'search' => $search,
+            'period_requested' => $periodRequested,
             'this_month' => $thisMonth,
             'this_month_label' => $now->format('F Y'),
             'report' => $report,
@@ -72,7 +74,7 @@ class AdminMonthlyReportScreen extends Screen
 
     public function description(): ?string
     {
-        return __('This month updates automatically. Pick any date range for stake totals, utility price per stake, and withdrawals (Asia/Kolkata).');
+        return __('This month updates automatically. Choose start and end dates, then Apply range, to see on-chain stake totals (USDT + utility price per row) and withdrawals for those days only.');
     }
 
     /**
@@ -85,7 +87,9 @@ class AdminMonthlyReportScreen extends Screen
 
     public function layout(): iterable
     {
-        return [
+        $showPeriod = request()->query('run') === '1';
+
+        $layouts = [
             Layout::view('orchid.monthly-finance-report'),
             Layout::rows([
                 DateTimer::make('filter.start_date')
@@ -93,7 +97,7 @@ class AdminMonthlyReportScreen extends Screen
                     ->format('Y-m-d')
                     ->enableTime(false)
                     ->required()
-                    ->help(__('First day included.')),
+                    ->help(__('First day included (Asia/Kolkata). Example: project launch through today.')),
                 DateTimer::make('filter.end_date')
                     ->title(__('End date'))
                     ->format('Y-m-d')
@@ -103,13 +107,19 @@ class AdminMonthlyReportScreen extends Screen
                 Input::make('search')
                     ->title(__('Search stakes (optional)'))
                     ->placeholder(__('Member ID, RC number, wallet, tx…'))
-                    ->help(__('Filters the stake list below; totals still include all stakes in the date range.')),
+                    ->help(__('Narrows the stake list only; period totals count every on-chain stake in the range.')),
                 Button::make(__('Apply range'))
                     ->icon('bs.file-earmark-bar-graph')
                     ->method('runReport'),
-            ])->title(__('Custom period')),
-            FinanceReportStakeListLayout::class,
+            ])->title(__('Custom period (on request only)')),
         ];
+
+        if ($showPeriod) {
+            $layouts[] = Layout::view('orchid.monthly-finance-period');
+            $layouts[] = FinanceReportStakeListLayout::class;
+        }
+
+        return $layouts;
     }
 
     public function runReport(Request $request, MonthlyFinanceReportService $reports): RedirectResponse
@@ -125,6 +135,12 @@ class AdminMonthlyReportScreen extends Screen
             ],
         );
 
+        $params = [
+            'run' => 1,
+            'filter' => $validated['filter'],
+            'search' => trim((string) ($validated['search'] ?? '')),
+        ];
+
         try {
             $reports->build(
                 (string) $validated['filter']['start_date'],
@@ -132,16 +148,12 @@ class AdminMonthlyReportScreen extends Screen
             );
         } catch (\Illuminate\Validation\ValidationException $e) {
             return redirect()
-                ->route('platform.data.monthly-report', [
-                    'filter' => $validated['filter'],
-                    'search' => $validated['search'] ?? '',
-                ])
+                ->route('platform.data.monthly-report', $params)
                 ->withErrors($e->errors());
         }
 
-        return redirect()->route('platform.data.monthly-report', array_filter([
-            'filter' => $validated['filter'],
-            'search' => trim((string) ($validated['search'] ?? '')) ?: null,
-        ]));
+        return redirect()->route('platform.data.monthly-report', array_filter($params, static function ($value): bool {
+            return $value !== null && $value !== '';
+        }));
     }
 }
