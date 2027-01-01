@@ -28,6 +28,7 @@ use App\Orchid\Screens\Data\SupportTicketListScreen;
 use App\Orchid\Screens\Data\WithdrawalEditScreen;
 use App\Orchid\Screens\Data\WithdrawalListScreen;
 use App\Orchid\Screens\Data\AdminDepositScreen;
+use App\Orchid\Screens\Data\AdminMonthlyReportScreen;
 use App\Orchid\Screens\Data\AdminChangeSponsorScreen;
 use App\Orchid\Screens\Data\AdminIncomeRaceSettleScreen;
 use App\Orchid\Screens\Data\AdminRaceIncomeMinterScreen;
@@ -144,6 +145,7 @@ Route::screen('data/multisig-funds', MultisigFundsScreen::class)->name('platform
 Route::screen('data/race-fee-wallets', RaceFeeWalletsScreen::class)->name('platform.data.race-fee-wallets');
 
 Route::screen('data/admin-deposit', AdminDepositScreen::class)->name('platform.data.admin-deposit');
+Route::screen('data/monthly-report', AdminMonthlyReportScreen::class)->name('platform.data.monthly-report');
 
 Route::screen('data/member-withdrawals', AdminMemberWithdrawalScreen::class)->name('platform.data.member-withdrawals');
 
