@@ -181,6 +181,10 @@ function DailyEarningCard({ amountUsd, count, dateLabel, dailyClaims, virtualCom
                             lastStake={virtualCompound.last_stake}
                             className="inline-flex w-full items-center justify-center rounded-xl border border-violet-300 bg-violet-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-violet-500 disabled:opacity-60"
                         />
+                    ) : virtualCompound?.compound_reason ? (
+                        <p className="max-w-[14rem] rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-[11px] leading-snug text-violet-900">
+                            <span className="font-bold">Compound:</span> {virtualCompound.compound_reason}
+                        </p>
                     ) : null}
                     <Link
                         href={route('transactions')}

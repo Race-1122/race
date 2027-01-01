@@ -48,6 +48,8 @@ function DailyClaimsList({ claims, virtualCompound = null }) {
                             lastStake={virtualCompound.last_stake}
                             className="rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-violet-500 disabled:opacity-60"
                         />
+                    ) : virtualCompound?.compound_reason ? (
+                        <p className="max-w-xs text-[10px] leading-snug text-violet-800">{virtualCompound.compound_reason}</p>
                     ) : null}
                 </div>
             </div>
