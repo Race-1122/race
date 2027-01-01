@@ -30,7 +30,8 @@ class OnChainIncomeReadService
 
         $row = OnChainIncomeBalance::query()->where('wallet_address', $wallet)->first();
         if (! $row) {
-            return '0.0000';
+            // No indexer row yet — let VirtualIncomeWalletService use income_wallet_transactions.
+            return null;
         }
 
         return number_format((float) $row->balance_amount, 4, '.', '');

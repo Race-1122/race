@@ -45,4 +45,30 @@ class OnChainIncomeVaultTest extends TestCase
         $this->artisan('income:reconcile-onchain')
             ->assertFailed();
     }
+
+    public function test_virtual_wallet_falls_back_to_ledger_when_onchain_row_missing(): void
+    {
+        config([
+            'income_vault.enabled' => true,
+            'income_vault.authoritative_balance' => true,
+            'income_vault.contract_address' => '0x0000000000000000000000000000000000000001',
+        ]);
+
+        $user = User::factory()->create([
+            'wallet_address' => '0xabcdefabcdefabcdefabcdefabcdefabcdefabcd',
+        ]);
+
+        IncomeWalletTransaction::query()->create([
+            'user_id' => $user->id,
+            'type' => IncomeWalletTransaction::TYPE_DAILY_REWARD,
+            'direction' => IncomeWalletTransaction::DIRECTION_CREDIT,
+            'amount' => 25.5,
+            'status' => IncomeWalletTransaction::STATUS_POSTED,
+            'asset' => 'USDT',
+            'idempotency_key' => 'test-credit-'.$user->id,
+        ]);
+
+        $bal = app(VirtualIncomeWalletService::class)->availableBalance($user);
+        $this->assertSame('25.5000', $bal);
+    }
 }
