@@ -191,10 +191,11 @@ class PlatformProvider extends OrchidServiceProvider
                 ->canSee($dataOrWatch)
                 ->title(__('Money')),
 
-            Menu::make(__('Deposit / withdrawal report (dates)'))
-                ->icon('bs.calendar-range')
+            Menu::make(__('Finance & stake reports'))
+                ->icon('bs.file-earmark-bar-graph')
                 ->route('platform.data.monthly-report')
-                ->canSee($dataOrWatch),
+                ->canSee($dataOrWatch)
+                ->title(__('Reports')),
 
             Menu::make(__('Treasury address'))
                 ->icon('bs.box-arrow-in-down')

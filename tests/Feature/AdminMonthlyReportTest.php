@@ -2,12 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\BlockchainEngineStake;
 use App\Models\User;
 use App\Models\Withdrawal;
 use App\Services\Admin\MonthlyFinanceReportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use Orchid\Support\Testing\ScreenTesting;
 use Tests\TestCase;
 
@@ -48,6 +48,41 @@ class AdminMonthlyReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('platform.data.monthly-report'))
             ->assertOk();
+    }
+
+    public function test_stakes_in_period_respects_ist_created_at(): void
+    {
+        $user = User::factory()->create();
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $day = Carbon::parse('2026-12-15 10:00:00', $ist)->utc();
+
+        $stake = BlockchainEngineStake::query()->create([
+            'user_id' => $user->id,
+            'wallet_address' => '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+            'stake_index' => 1,
+            'principal_usdt' => 50,
+            'staked_race' => 1000,
+            'stake_price_usdt' => 0.05,
+            'lock_seconds' => 0,
+            'daily_rate_bps' => 0,
+            'source_type' => BlockchainEngineStake::SOURCE_WALLET_RACE,
+            'status' => BlockchainEngineStake::STATUS_ACTIVE,
+            'withdrawn' => false,
+            'tx_hash' => '0x'.str_repeat('b', 64),
+            'contract_address' => '0xcccccccccccccccccccccccccccccccccccccccc',
+        ]);
+        BlockchainEngineStake::query()->whereKey($stake->id)->update([
+            'created_at' => $day,
+            'updated_at' => $day,
+        ]);
+        $id = $stake->id;
+
+        $service = app(MonthlyFinanceReportService::class);
+        $stakes = $service->stakesInPeriod('2026-12-15', '2026-12-15')->get();
+
+        $this->assertCount(1, $stakes);
+        $this->assertSame($id, (int) $stakes->first()->id);
+        $this->assertSame('0.050000', number_format((float) $stakes->first()->stake_price_usdt, 6));
     }
 
     private function platformAdmin(): User

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Admin;
 
+use App\Models\BlockchainEngineStake;
 use App\Models\Investment;
 use App\Models\Withdrawal;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +23,39 @@ final class MonthlyFinanceReportService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * @return array{0: \Carbon\Carbon, 1: \Carbon\Carbon}
+     */
+    public function utcWindowForDates(string $startDate, string $endDate): array
+    {
+        $tz = $this->businessTimezone();
+        $start = Carbon::parse($startDate, $tz)->startOfDay();
+        $end = Carbon::parse($endDate, $tz)->endOfDay();
+        if ($end->lt($start)) {
+            throw ValidationException::withMessages([
+                'filter.end_date' => __('End date must be on or after start date.'),
+            ]);
+        }
+
+        return [$start->copy()->utc(), $end->copy()->utc()];
+    }
+
+    public function stakesInPeriod(string $startDate, string $endDate, string $search = ''): Builder
+    {
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
+
+        $query = BlockchainEngineStake::query()
+            ->with('user')
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        $search = trim($search);
+        if ($search !== '') {
+            $this->applyStakeSearch($query, $search);
+        }
+
+        return $query;
+    }
+
     public function build(string $startDate, string $endDate): array
     {
         $tz = $this->businessTimezone();
@@ -32,8 +67,7 @@ final class MonthlyFinanceReportService
             ]);
         }
 
-        $startUtc = $start->copy()->utc();
-        $endUtc = $end->copy()->utc();
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
 
         $engineCount = 0;
         $engineSum = 0.0;
@@ -88,5 +122,27 @@ final class MonthlyFinanceReportService
                 'rejected_count' => $wdRejected->count(),
             ],
         ];
+    }
+
+    private function applyStakeSearch(Builder $query, string $search): void
+    {
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+        $query->where(function (Builder $q) use ($like, $search): void {
+            $q->where('wallet_address', 'like', $like)
+                ->orWhere('tx_hash', 'like', $like)
+                ->orWhere('contract_address', 'like', $like)
+                ->orWhere('status', 'like', $like);
+            if (ctype_digit($search)) {
+                $q->orWhere('id', (int) $search)
+                    ->orWhere('user_id', (int) $search)
+                    ->orWhere('stake_index', (int) $search)
+                    ->orWhere('ico_purchase_id', (int) $search);
+            }
+            $q->orWhereHas('user', function (Builder $uq) use ($like): void {
+                $uq->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('member_number', 'like', $like);
+            });
+        });
     }
 }
