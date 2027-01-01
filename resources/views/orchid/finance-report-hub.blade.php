@@ -20,8 +20,19 @@
         <h5 class="mb-1">{{ __('Company fund report') }}</h5>
         <p class="mb-0 fw-semibold">{{ $report['period']['label'] }}</p>
         <p class="mb-0 text-muted small">
-            {{ __(':days days (IST). Fund IN = stake index USDT. Fund OUT = completed withdrawals paid to wallets.', ['days' => $report['period']['days_inclusive'] ?? '—']) }}
+            {{ __(':days days (IST). Fund IN = indexed stake USDT in range. Fund OUT = completed withdrawals by paid date (updated_at).', ['days' => $report['period']['days_inclusive'] ?? '—']) }}
         </p>
+        @if (isset($report['deposit']['new_member_fund_usd']))
+            <p class="mb-0 text-muted small">
+                {{ __('Fund IN members') }}:
+                {{ __('new signups') }} ${{ $report['deposit']['new_member_fund_usd'] }}
+                ({{ $report['deposit']['new_member_stake_count'] }} {{ __('stakes') }},
+                {{ $report['deposit']['new_member_count'] }} {{ __('members') }})
+                · {{ __('returning') }} ${{ $report['deposit']['returning_member_fund_usd'] }}
+                ({{ $report['deposit']['returning_member_stake_count'] }} {{ __('stakes') }},
+                {{ $report['deposit']['returning_member_count'] }} {{ __('members') }})
+            </p>
+        @endif
     </div>
 
     <div class="row g-2 mb-3">

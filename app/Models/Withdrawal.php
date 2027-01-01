@@ -81,6 +81,19 @@ class Withdrawal extends Model
         return number_format((float) ($this->admin_fee_usd ?? 0), 2, '.', '');
     }
 
+    /** USDT sent to member wallet (never use stored net_usd when gross/fees are authoritative). */
+    public function paidNetUsd(): string
+    {
+        $gross = (float) $this->amount_usd;
+        if ($gross <= 0) {
+            return '0.00';
+        }
+        $team = (float) $this->teamRewardUsd();
+        $admin = (float) $this->adminFeeUsd();
+
+        return number_format(max(0.0, $gross - $team - $admin), 2, '.', '');
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

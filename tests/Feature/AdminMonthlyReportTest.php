@@ -35,6 +35,7 @@ class AdminMonthlyReportTest extends TestCase
         Withdrawal::query()->whereKey($row->id)->update([
             'created_at' => $day,
             'updated_at' => $day,
+            'status' => Withdrawal::STATUS_COMPLETED,
         ]);
 
         $report = app(MonthlyFinanceReportService::class)->build('2026-12-10', '2026-12-10');
@@ -71,6 +72,7 @@ class AdminMonthlyReportTest extends TestCase
         Withdrawal::query()->whereIn('id', [$legacy->id, $ok->id])->update([
             'created_at' => $day,
             'updated_at' => $day,
+            'status' => Withdrawal::STATUS_COMPLETED,
         ]);
 
         $report = app(MonthlyFinanceReportService::class)->build('2026-12-11', '2026-12-11');
@@ -172,6 +174,37 @@ class AdminMonthlyReportTest extends TestCase
         $this->assertSame('40.00', $all['usdt']);
         $this->assertSame(1, $found['count']);
         $this->assertSame('40.00', $found['usdt']);
+    }
+
+    public function test_withdrawal_fund_out_uses_completed_updated_at_not_request_created_at(): void
+    {
+        $user = User::factory()->create();
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $requested = Carbon::parse('2026-12-01 10:00:00', $ist)->utc();
+        $paid = Carbon::parse('2026-12-20 14:00:00', $ist)->utc();
+
+        $row = Withdrawal::query()->create([
+            'user_id' => $user->id,
+            'amount_usd' => 80,
+            'fee_usd' => 8,
+            'team_reward_usd' => 8,
+            'admin_fee_usd' => 1,
+            'net_usd' => 71,
+            'destination_address' => '0x1234567890123456789012345678901234567890',
+            'status' => Withdrawal::STATUS_PENDING,
+        ]);
+        Withdrawal::query()->whereKey($row->id)->update([
+            'created_at' => $requested,
+            'updated_at' => $paid,
+            'status' => Withdrawal::STATUS_COMPLETED,
+        ]);
+
+        $service = app(MonthlyFinanceReportService::class);
+        $early = $service->build('2026-12-01', '2026-12-05');
+        $late = $service->build('2026-12-20', '2026-12-20');
+
+        $this->assertSame('0.00', $early['withdrawal']['paid_net_usd']);
+        $this->assertSame('71.00', $late['withdrawal']['paid_net_usd']);
     }
 
     public function test_stakes_in_period_respects_ist_created_at(): void

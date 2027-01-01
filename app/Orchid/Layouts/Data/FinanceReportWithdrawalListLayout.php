@@ -18,8 +18,8 @@ class FinanceReportWithdrawalListLayout extends AdminVipTable
     public function columns(): array
     {
         return [
-            TD::make('created_at', __('Date'))->sort()
-                ->render(fn (Withdrawal $r) => AdminTable::dateTime($r->created_at)),
+            TD::make('updated_at', __('Paid at'))->sort()
+                ->render(fn (Withdrawal $r) => AdminTable::dateTime($r->updated_at)),
             TD::make('user_id', __('Member'))
                 ->render(fn (Withdrawal $r) => AdminTable::member(
                     $r->user?->name,
@@ -33,17 +33,9 @@ class FinanceReportWithdrawalListLayout extends AdminVipTable
             TD::make('admin_fee_usd', __('Admin fee'))->align(TD::ALIGN_RIGHT)
                 ->render(fn (Withdrawal $r) => AdminTable::money($r->admin_fee_usd)),
             TD::make('paid', __('Paid out'))->align(TD::ALIGN_RIGHT)
-                ->render(function (Withdrawal $r): string {
-                    $gross = (float) $r->amount_usd;
-                    if ($gross <= 0) {
-                        return '<span class="rx-tbl-muted">—</span>';
-                    }
-                    $team = (float) ($r->team_reward_usd ?? $r->fee_usd ?? 0);
-                    $admin = (float) ($r->admin_fee_usd ?? 0);
-                    $paid = max(0, $gross - $team - $admin);
-
-                    return AdminTable::money($paid);
-                }),
+                ->render(fn (Withdrawal $r): string => (float) $r->amount_usd <= 0
+                    ? '<span class="rx-tbl-muted">—</span>'
+                    : AdminTable::money($r->paidNetUsd())),
             TD::make('status', __('Status'))->sort()
                 ->render(fn (Withdrawal $r) => AdminTable::badge(
                     Withdrawal::statusLabels()[$r->status] ?? $r->status,

@@ -68,9 +68,7 @@ final class MonthlyFinanceReportService
     {
         [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
 
-        $query = Withdrawal::query()
-            ->with('user')
-            ->whereBetween('created_at', [$startUtc, $endUtc]);
+        $query = $this->completedWithdrawalsPaidInWindow($startUtc, $endUtc)->with('user');
 
         $search = trim($search);
         if ($search !== '') {
@@ -78,6 +76,16 @@ final class MonthlyFinanceReportService
         }
 
         return $query;
+    }
+
+    /**
+     * Fund OUT month = when withdrawal was marked completed (paid), not request created_at.
+     */
+    public function completedWithdrawalsPaidInWindow(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): Builder
+    {
+        return Withdrawal::query()
+            ->where('status', Withdrawal::STATUS_COMPLETED)
+            ->whereBetween('updated_at', [$startUtc, $endUtc]);
     }
 
     /**
@@ -143,38 +151,19 @@ final class MonthlyFinanceReportService
 
         [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
 
-        $engineCount = 0;
-        $engineSum = 0.0;
-        $engineRaceSum = 0.0;
-        $engineUsers = 0;
-        if (Schema::hasTable('blockchain_engine_stakes')) {
-            $engineQ = DB::table('blockchain_engine_stakes')->whereBetween('created_at', [$startUtc, $endUtc]);
-            $engineCount = (int) (clone $engineQ)->count();
-            $engineSum = (float) (clone $engineQ)->sum('principal_usdt');
-            $engineRaceSum = (float) (clone $engineQ)->sum('staked_race');
-            $engineUsers = (int) (clone $engineQ)->distinct()->count('user_id');
-        }
+        $companyFund = $this->summarizeCompanyFund($startUtc, $endUtc);
+        $deposit = $this->summarizeDepositFundIn($startUtc, $endUtc, $companyFund);
 
-        $invQ = Investment::query()->whereBetween('created_at', [$startUtc, $endUtc]);
-        $invCount = (int) (clone $invQ)->count();
-        $invSum = (float) (clone $invQ)->sum('amount_usd');
-        $invUsers = (int) (clone $invQ)->distinct()->count('user_id');
-
-        $depositCount = $engineCount + $invCount;
-        $depositSum = $engineSum + $invSum;
-
-        $wdAll = Withdrawal::query()
-            ->whereBetween('created_at', [$startUtc, $endUtc])
-            ->get([
-                'user_id',
-                'amount_usd',
-                'fee_usd',
-                'team_reward_usd',
-                'admin_fee_usd',
-                'net_usd',
-                'status',
-            ]);
-        $withdrawal = $this->summarizeWithdrawals($wdAll);
+        $wdCompleted = $this->completedWithdrawalsPaidInWindow($startUtc, $endUtc)->get([
+            'user_id',
+            'amount_usd',
+            'fee_usd',
+            'team_reward_usd',
+            'admin_fee_usd',
+            'net_usd',
+            'status',
+        ]);
+        $withdrawal = $this->summarizeCompletedWithdrawals($wdCompleted, $startUtc, $endUtc);
 
         return [
             'period' => [
@@ -184,65 +173,136 @@ final class MonthlyFinanceReportService
                 'label' => $start->format('d M Y').' – '.$end->format('d M Y').' ('.$tz.')',
                 'days_inclusive' => (int) $start->diffInDays($end) + 1,
             ],
-            'deposit' => [
-                'engine_stake_count' => $engineCount,
-                'engine_stake_usd' => number_format($engineSum, 2, '.', ''),
-                'engine_stake_race' => number_format($engineRaceSum, 4, '.', ''),
-                'engine_stake_unique_users' => $engineUsers,
-                'investment_package_count' => $invCount,
-                'investment_package_usd' => number_format($invSum, 2, '.', ''),
-                'investment_package_unique_users' => $invUsers,
-                'total_stake_count' => $depositCount,
-                'total_stake_usd' => number_format($depositSum, 2, '.', ''),
-            ],
+            'deposit' => $deposit,
             'withdrawal' => $withdrawal,
-            'company_fund' => $this->summarizeCompanyFund($startUtc, $endUtc),
+            'company_fund' => $companyFund,
             'compound' => $this->summarizeCompounds($startUtc, $endUtc),
             'channels' => $this->summarizeStakeChannels($startUtc, $endUtc),
         ];
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, Withdrawal>  $rows
+     * @param  \Illuminate\Support\Collection<int, Withdrawal>  $completedPaidInWindow
      * @return array<string, int|string>
      */
-    private function summarizeWithdrawals($rows): array
+    private function summarizeCompletedWithdrawals($completedPaidInWindow, \Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
     {
-        $completed = $rows->where('status', Withdrawal::STATUS_COMPLETED);
-        $pending = $rows->where('status', Withdrawal::STATUS_PENDING);
-        $rejected = $rows->where('status', Withdrawal::STATUS_REJECTED);
-
         $grossCompleted = 0.0;
         $teamCompleted = 0.0;
         $adminCompleted = 0.0;
         $paidNet = 0.0;
 
-        foreach ($completed as $row) {
+        foreach ($completedPaidInWindow as $row) {
             $gross = (float) $row->amount_usd;
             if ($gross <= 0) {
                 continue;
             }
-            $team = (float) ($row->team_reward_usd ?? $row->fee_usd ?? 0);
-            $admin = (float) ($row->admin_fee_usd ?? 0);
             $grossCompleted += $gross;
-            $teamCompleted += $team;
-            $adminCompleted += $admin;
-            $paidNet += max(0.0, $gross - $team - $admin);
+            $teamCompleted += (float) $row->teamRewardUsd();
+            $adminCompleted += (float) $row->adminFeeUsd();
+            $paidNet += (float) $row->paidNetUsd();
         }
 
+        $pendingInWindow = Withdrawal::query()
+            ->where('status', Withdrawal::STATUS_PENDING)
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+        $rejectedInWindow = Withdrawal::query()
+            ->where('status', Withdrawal::STATUS_REJECTED)
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+
         return [
-            'request_count' => $rows->count(),
-            'unique_members' => $rows->pluck('user_id')->unique()->filter()->count(),
+            'request_count' => $completedPaidInWindow->count(),
+            'unique_members' => $completedPaidInWindow->pluck('user_id')->unique()->filter()->count(),
             'gross_usd' => number_format($grossCompleted, 2, '.', ''),
             'team_reward_usd' => number_format($teamCompleted, 2, '.', ''),
             'admin_fee_usd' => number_format($adminCompleted, 2, '.', ''),
             'paid_net_usd' => number_format($paidNet, 2, '.', ''),
             'net_usd' => number_format($paidNet, 2, '.', ''),
-            'completed_count' => $completed->count(),
+            'completed_count' => $completedPaidInWindow->count(),
             'completed_gross_usd' => number_format($grossCompleted, 2, '.', ''),
-            'pending_count' => $pending->count(),
-            'pending_gross_usd' => number_format((float) $pending->sum('amount_usd'), 2, '.', ''),
-            'rejected_count' => $rejected->count(),
+            'pending_count' => (int) (clone $pendingInWindow)->count(),
+            'pending_gross_usd' => number_format((float) (clone $pendingInWindow)->sum('amount_usd'), 2, '.', ''),
+            'rejected_count' => (int) (clone $rejectedInWindow)->count(),
+            'date_basis' => 'completed_updated_at',
+        ];
+    }
+
+    /**
+     * Fund IN = indexed participation USDT in window (same as company_fund headline).
+     *
+     * @param  array<string, mixed>  $companyFund
+     * @return array<string, int|string>
+     */
+    private function summarizeDepositFundIn(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc, array $companyFund): array
+    {
+        $memberSplit = $this->summarizeParticipationMemberSplit($startUtc, $endUtc);
+
+        $invCount = 0;
+        $invSum = 0.0;
+        $invUsers = 0;
+        if (Schema::hasTable('investments')) {
+            $invQ = Investment::query()->whereBetween('created_at', [$startUtc, $endUtc]);
+            $invCount = (int) (clone $invQ)->count();
+            $invSum = (float) (clone $invQ)->sum('amount_usd');
+            $invUsers = (int) (clone $invQ)->distinct()->count('user_id');
+        }
+
+        return array_merge([
+            'fund_in_usd' => $companyFund['stake_fund_usd'],
+            'stake_index_count' => $companyFund['stake_fund_rows'],
+            'stake_index_members' => $companyFund['stake_fund_members'],
+            'ledger_swap_usd' => $companyFund['ledger_swap_usd'] ?? '0.00',
+            'ledger_wallet_deposit_usd' => $companyFund['ledger_wallet_deposit_usd'] ?? '0.00',
+            'investment_package_count' => $invCount,
+            'investment_package_usd' => number_format($invSum, 2, '.', ''),
+            'investment_package_unique_users' => $invUsers,
+            // Legacy keys for old blades (align to participation index, not engine principal).
+            'total_stake_usd' => $companyFund['stake_fund_usd'],
+            'total_stake_count' => $companyFund['stake_fund_rows'],
+            'engine_stake_usd' => $companyFund['stake_fund_usd'],
+            'engine_stake_count' => $companyFund['stake_fund_rows'],
+            'engine_stake_unique_users' => $companyFund['stake_fund_members'],
+            'engine_stake_race' => '0.0000',
+        ], $memberSplit);
+    }
+
+    /**
+     * New vs returning members who indexed a stake in the period.
+     *
+     * @return array<string, int|string>
+     */
+    private function summarizeParticipationMemberSplit(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
+    {
+        $empty = [
+            'new_member_stake_count' => 0,
+            'new_member_fund_usd' => '0.00',
+            'new_member_count' => 0,
+            'returning_member_stake_count' => 0,
+            'returning_member_fund_usd' => '0.00',
+            'returning_member_count' => 0,
+        ];
+        if (! Schema::hasTable('blockchain_participations')) {
+            return $empty;
+        }
+
+        $row = DB::table('blockchain_participations as p')
+            ->join('users as u', 'u.id', '=', 'p.user_id')
+            ->whereBetween('p.created_at', [$startUtc, $endUtc])
+            ->selectRaw('SUM(CASE WHEN u.created_at BETWEEN ? AND ? THEN 1 ELSE 0 END) as new_stakes', [$startUtc, $endUtc])
+            ->selectRaw('SUM(CASE WHEN u.created_at BETWEEN ? AND ? THEN p.principal_usdt ELSE 0 END) as new_usdt', [$startUtc, $endUtc])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN u.created_at BETWEEN ? AND ? THEN p.user_id END) as new_members', [$startUtc, $endUtc])
+            ->selectRaw('SUM(CASE WHEN u.created_at < ? THEN 1 ELSE 0 END) as ret_stakes', [$startUtc])
+            ->selectRaw('SUM(CASE WHEN u.created_at < ? THEN p.principal_usdt ELSE 0 END) as ret_usdt', [$startUtc])
+            ->selectRaw('COUNT(DISTINCT CASE WHEN u.created_at < ? THEN p.user_id END) as ret_members', [$startUtc])
+            ->first();
+
+        return [
+            'new_member_stake_count' => (int) ($row->new_stakes ?? 0),
+            'new_member_fund_usd' => number_format((float) ($row->new_usdt ?? 0), 2, '.', ''),
+            'new_member_count' => (int) ($row->new_members ?? 0),
+            'returning_member_stake_count' => (int) ($row->ret_stakes ?? 0),
+            'returning_member_fund_usd' => number_format((float) ($row->ret_usdt ?? 0), 2, '.', ''),
+            'returning_member_count' => (int) ($row->ret_members ?? 0),
         ];
     }
 
