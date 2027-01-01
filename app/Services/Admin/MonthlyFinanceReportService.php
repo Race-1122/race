@@ -38,13 +38,21 @@ final class MonthlyFinanceReportService
         return [$start->copy()->utc(), $end->copy()->utc()];
     }
 
-    public function stakesInPeriod(string $startDate, string $endDate, string $search = ''): Builder
-    {
+    public function stakesInPeriod(
+        string $startDate,
+        string $endDate,
+        string $search = '',
+        ?string $sourceType = null,
+    ): Builder {
         [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
 
         $query = BlockchainEngineStake::query()
             ->with('user')
             ->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        if ($sourceType !== null && $sourceType !== '') {
+            $query->where('source_type', $sourceType);
+        }
 
         $search = trim($search);
         if ($search !== '') {
@@ -52,6 +60,56 @@ final class MonthlyFinanceReportService
         }
 
         return $query;
+    }
+
+    /**
+     * @return array{count: int, usdt: string, race: string, members: int}
+     */
+    public function stakeChannelTotals(
+        string $startDate,
+        string $endDate,
+        string $sourceType,
+        string $search = '',
+    ): array {
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
+
+        $idQuery = $this->stakesInPeriod($startDate, $endDate, $search, $sourceType);
+        $ids = $idQuery->clone()->pluck('id');
+        if ($ids->isEmpty()) {
+            return ['count' => 0, 'usdt' => '0.00', 'race' => '0.0000', 'members' => 0];
+        }
+
+        $base = DB::table('blockchain_engine_stakes as s')
+            ->whereIn('s.id', $ids)
+            ->where('s.source_type', $sourceType)
+            ->whereBetween('s.created_at', [$startUtc, $endUtc]);
+
+        if (Schema::hasTable('blockchain_participations')) {
+            $row = (clone $base)
+                ->leftJoin('blockchain_participations as p', function ($join): void {
+                    $join->on('p.stake_index', '=', 's.stake_index')
+                        ->whereRaw('LOWER(p.wallet_address) = LOWER(s.wallet_address)');
+                })
+                ->selectRaw('COUNT(s.id) as c')
+                ->selectRaw('SUM(COALESCE(p.principal_usdt, s.principal_usdt)) as usdt')
+                ->selectRaw('SUM(s.staked_race) as race')
+                ->selectRaw('COUNT(DISTINCT s.user_id) as members')
+                ->first();
+        } else {
+            $row = (clone $base)
+                ->selectRaw('COUNT(s.id) as c')
+                ->selectRaw('SUM(s.principal_usdt) as usdt')
+                ->selectRaw('SUM(s.staked_race) as race')
+                ->selectRaw('COUNT(DISTINCT s.user_id) as members')
+                ->first();
+        }
+
+        return [
+            'count' => (int) ($row->c ?? 0),
+            'usdt' => number_format((float) ($row->usdt ?? 0), 2, '.', ''),
+            'race' => number_format((float) ($row->race ?? 0), 4, '.', ''),
+            'members' => (int) ($row->members ?? 0),
+        ];
     }
 
     public function build(string $startDate, string $endDate): array

@@ -27,12 +27,21 @@
                 </div>
             </div>
             <div class="col-md-12">
+                @php
+                    $swap = is_array($swap_totals ?? null) ? $swap_totals : ($channels['wallet_race_stakes'] ?? []);
+                    $swapFiltered = is_array($swap_totals ?? null) && trim((string) ($search ?? '')) !== '';
+                @endphp
                 <div class="border rounded p-2 border-info">
                     <div class="fw-semibold mb-1">{{ __('RACE swap / wallet — then stake') }}</div>
-                    {{ $channels['wallet_race_stakes']['count'] ?? 0 }} {{ __('stakes') }}
-                    · <strong>{{ number_format((float) ($channels['wallet_race_stakes']['race'] ?? 0), 4) }}</strong> RACE
-                    · <strong>${{ $channels['wallet_race_stakes']['usdt'] ?? '0.00' }}</strong> {{ __('fund USDT') }}
-                    · {{ __(':n members', ['n' => $channels['wallet_race_stakes']['members'] ?? 0]) }}
+                    {{ $swap['count'] ?? 0 }} {{ __('stakes') }}
+                    · <strong>{{ number_format((float) ($swap['race'] ?? 0), 4) }}</strong> RACE
+                    · <strong>${{ $swap['usdt'] ?? '0.00' }}</strong> {{ __('fund USDT to system') }}
+                    · {{ __(':n members', ['n' => $swap['members'] ?? 0]) }}
+                    @if ($swapFiltered)
+                        <div class="text-muted mt-1">{{ __('Totals for search + dates (swap stakes only).') }}</div>
+                    @elseif (($stake_channel ?? 'all') === 'wallet_race')
+                        <div class="text-muted mt-1">{{ __('List below shows only swap stakes in this period.') }}</div>
+                    @endif
                 </div>
             </div>
         </div>

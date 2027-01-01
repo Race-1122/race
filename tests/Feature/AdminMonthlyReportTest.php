@@ -105,6 +105,45 @@ class AdminMonthlyReportTest extends TestCase
             ->assertSee(__('Period report'), false);
     }
 
+    public function test_wallet_race_channel_totals_respect_source_and_search(): void
+    {
+        $user = User::factory()->create(['member_number' => 'RC9999']);
+        $other = User::factory()->create();
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $day = Carbon::parse('2026-12-20 10:00:00', $ist)->utc();
+
+        foreach ([[$user, BlockchainEngineStake::SOURCE_WALLET_RACE, 40], [$other, BlockchainEngineStake::SOURCE_ICO, 99]] as [$u, $src, $usd]) {
+            $stake = BlockchainEngineStake::query()->create([
+                'user_id' => $u->id,
+                'wallet_address' => '0x'.substr(md5((string) $u->id), 0, 40),
+                'stake_index' => (int) $u->id,
+                'principal_usdt' => $usd,
+                'staked_race' => 1000,
+                'stake_price_usdt' => 0.04,
+                'lock_seconds' => 0,
+                'daily_rate_bps' => 0,
+                'source_type' => $src,
+                'status' => BlockchainEngineStake::STATUS_ACTIVE,
+                'withdrawn' => false,
+                'tx_hash' => '0x'.str_repeat((string) $u->id, 64 - strlen((string) $u->id)),
+                'contract_address' => '0xcccccccccccccccccccccccccccccccccccccccc',
+            ]);
+            BlockchainEngineStake::query()->whereKey($stake->id)->update([
+                'created_at' => $day,
+                'updated_at' => $day,
+            ]);
+        }
+
+        $service = app(MonthlyFinanceReportService::class);
+        $all = $service->stakeChannelTotals('2026-12-20', '2026-12-20', BlockchainEngineStake::SOURCE_WALLET_RACE, '');
+        $found = $service->stakeChannelTotals('2026-12-20', '2026-12-20', BlockchainEngineStake::SOURCE_WALLET_RACE, 'RC9999');
+
+        $this->assertSame(1, $all['count']);
+        $this->assertSame('40.00', $all['usdt']);
+        $this->assertSame(1, $found['count']);
+        $this->assertSame('40.00', $found['usdt']);
+    }
+
     public function test_stakes_in_period_respects_ist_created_at(): void
     {
         $user = User::factory()->create();
