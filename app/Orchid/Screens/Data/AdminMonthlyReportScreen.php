@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Orchid\Screens\Data;
 
-use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Models\BlockchainEngineStake;
+use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Layouts\Data\FinanceReportStakeListLayout;
+use App\Orchid\Layouts\Data\FinanceReportWithdrawalListLayout;
 use App\Services\Admin\MonthlyFinanceReportService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -45,6 +46,11 @@ class AdminMonthlyReportScreen extends Screen
             default => null,
         };
 
+        $reportTab = (string) $request->input('tab', 'stakes');
+        if (! in_array($reportTab, ['stakes', 'withdrawals', 'breakdown'], true)) {
+            $reportTab = 'stakes';
+        }
+
         $periodRequested = $request->query('run') === '1'
             && $startDate !== ''
             && $endDate !== '';
@@ -53,6 +59,7 @@ class AdminMonthlyReportScreen extends Screen
 
         $report = null;
         $periodStakes = null;
+        $periodWithdrawals = null;
         $swapTotals = null;
         if ($periodRequested) {
             try {
@@ -63,10 +70,18 @@ class AdminMonthlyReportScreen extends Screen
                     BlockchainEngineStake::SOURCE_WALLET_RACE,
                     $search,
                 );
-                $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search, $listSource)
-                    ->orderByDesc('created_at')
-                    ->paginate(50)
-                    ->withQueryString();
+                if ($reportTab === 'stakes') {
+                    $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search, $listSource)
+                        ->orderByDesc('created_at')
+                        ->paginate(50)
+                        ->withQueryString();
+                }
+                if ($reportTab === 'withdrawals') {
+                    $periodWithdrawals = $reports->withdrawalsInPeriod($startDate, $endDate, $search)
+                        ->orderByDesc('created_at')
+                        ->paginate(50)
+                        ->withQueryString();
+                }
             } catch (\Illuminate\Validation\ValidationException $e) {
                 $report = ['error' => collect($e->errors())->flatten()->first()];
             }
@@ -79,23 +94,25 @@ class AdminMonthlyReportScreen extends Screen
             ],
             'search' => $search,
             'stake_channel' => $stakeChannel,
+            'report_tab' => $reportTab,
             'swap_totals' => $swapTotals,
             'period_requested' => $periodRequested,
             'this_month' => $thisMonth,
             'this_month_label' => $now->format('F Y'),
             'report' => $report,
             'period_stakes' => $periodStakes,
+            'period_withdrawals' => $periodWithdrawals,
         ];
     }
 
     public function name(): ?string
     {
-        return __('Finance & stake reports');
+        return __('Company fund report');
     }
 
     public function description(): ?string
     {
-        return __('This month updates automatically. Choose start and end dates, then Apply range, to see on-chain stake totals (USDT + utility price per row) and withdrawals for those days only.');
+        return __('Transparent fund IN (stake index), fund OUT (withdrawals paid), compounds, and clickable stake / withdrawal lists for any date range.');
     }
 
     /**
@@ -109,6 +126,7 @@ class AdminMonthlyReportScreen extends Screen
     public function layout(): iterable
     {
         $showPeriod = request()->query('run') === '1';
+        $tab = (string) request()->input('tab', 'stakes');
 
         $layouts = [
             Layout::view('orchid.monthly-finance-report'),
@@ -117,36 +135,38 @@ class AdminMonthlyReportScreen extends Screen
                     ->title(__('Start date'))
                     ->format('Y-m-d')
                     ->enableTime(false)
-                    ->required()
-                    ->help(__('First day included (Asia/Kolkata). Example: project launch through today.')),
+                    ->required(),
                 DateTimer::make('filter.end_date')
                     ->title(__('End date'))
                     ->format('Y-m-d')
                     ->enableTime(false)
-                    ->required()
-                    ->help(__('Last day included. Must be on or after start date.')),
+                    ->required(),
                 Select::make('stake_channel')
                     ->title(__('Stake list filter'))
                     ->options([
-                        'all' => __('All on-chain stakes'),
-                        'ico' => __('ICO — after buy, stake created'),
-                        'wallet_race' => __('RACE swap / wallet — then stake'),
-                    ])
-                    ->help(__('Choose swap to list only post-ICO swap stakes in the date range.')),
+                        'all' => __('All stakes'),
+                        'ico' => __('ICO stakes'),
+                        'wallet_race' => __('RACE swap stakes'),
+                    ]),
                 Input::make('search')
-                    ->title(__('Search member or wallet'))
-                    ->placeholder(__('Member ID, RC number, wallet, tx…'))
-                    ->help(__('Works with the filter above. Swap totals below update for matching rows in the date range.')),
-                Button::make(__('Apply range'))
-                    ->icon('bs.file-earmark-bar-graph')
+                    ->title(__('Search'))
+                    ->placeholder(__('Member ID, RC number, wallet, tx, address…')),
+                Button::make(__('Run report'))
+                    ->icon('bs.play-fill')
                     ->method('runReport'),
-            ])->title(__('Custom period (on request only)')),
+            ])->title(__('Date range')),
         ];
 
         if ($showPeriod) {
-            $layouts[] = Layout::view('orchid.monthly-finance-period');
-            $layouts[] = Layout::view('orchid.monthly-finance-channels');
-            $layouts[] = FinanceReportStakeListLayout::class;
+            $layouts[] = Layout::view('orchid.finance-report-hub');
+
+            if ($tab === 'stakes') {
+                $layouts[] = FinanceReportStakeListLayout::class;
+            } elseif ($tab === 'withdrawals') {
+                $layouts[] = FinanceReportWithdrawalListLayout::class;
+            } else {
+                $layouts[] = Layout::view('orchid.monthly-finance-channels');
+            }
         }
 
         return $layouts;
@@ -171,6 +191,7 @@ class AdminMonthlyReportScreen extends Screen
             'filter' => $validated['filter'],
             'search' => trim((string) ($validated['search'] ?? '')),
             'stake_channel' => $validated['stake_channel'] ?? 'all',
+            'tab' => $request->input('tab', 'stakes'),
         ];
 
         try {

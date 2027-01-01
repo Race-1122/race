@@ -7,6 +7,8 @@ namespace App\Services\Admin;
 use App\Models\BlockchainEngineStake;
 use App\Models\IcoPurchase;
 use App\Models\Investment;
+use App\Models\UserFundTransaction;
+use App\Models\VirtualStakeCompound;
 use App\Models\Withdrawal;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,6 +59,22 @@ final class MonthlyFinanceReportService
         $search = trim($search);
         if ($search !== '') {
             $this->applyStakeSearch($query, $search);
+        }
+
+        return $query;
+    }
+
+    public function withdrawalsInPeriod(string $startDate, string $endDate, string $search = ''): Builder
+    {
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
+
+        $query = Withdrawal::query()
+            ->with('user')
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        $search = trim($search);
+        if ($search !== '') {
+            $this->applyWithdrawalSearch($query, $search);
         }
 
         return $query;
@@ -178,6 +196,8 @@ final class MonthlyFinanceReportService
                 'total_stake_usd' => number_format($depositSum, 2, '.', ''),
             ],
             'withdrawal' => $withdrawal,
+            'company_fund' => $this->summarizeCompanyFund($startUtc, $endUtc),
+            'compound' => $this->summarizeCompounds($startUtc, $endUtc),
             'channels' => $this->summarizeStakeChannels($startUtc, $endUtc),
         ];
     }
@@ -229,6 +249,84 @@ final class MonthlyFinanceReportService
     /**
      * @return array<string, mixed>
      */
+    /**
+     * Canonical partner metric: USDT recorded when stakes are indexed (participations).
+     *
+     * @return array<string, mixed>
+     */
+    private function summarizeCompanyFund(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
+    {
+        $stakeRows = 0;
+        $stakeUsd = 0.0;
+        $stakeMembers = 0;
+        if (Schema::hasTable('blockchain_participations')) {
+            $pq = DB::table('blockchain_participations')->whereBetween('created_at', [$startUtc, $endUtc]);
+            $stakeRows = (int) (clone $pq)->count();
+            $stakeUsd = (float) (clone $pq)->sum('principal_usdt');
+            $stakeMembers = (int) (clone $pq)->distinct()->count('user_id');
+        }
+
+        $ledger = [];
+        if (Schema::hasTable('user_fund_transactions')) {
+            $types = [
+                UserFundTransaction::TYPE_ICO_STAKE,
+                UserFundTransaction::TYPE_ENGINE_STAKE,
+                UserFundTransaction::TYPE_RACE_COIN_SWAP,
+                UserFundTransaction::TYPE_WALLET_DEPOSIT,
+            ];
+            $rows = DB::table('user_fund_transactions')
+                ->where('direction', UserFundTransaction::DIR_IN)
+                ->whereIn('type', $types)
+                ->whereBetween('created_at', [$startUtc, $endUtc])
+                ->selectRaw('type, COUNT(*) as c, SUM(amount_usd) as usdt')
+                ->groupBy('type')
+                ->get();
+            foreach ($rows as $row) {
+                $ledger[(string) $row->type] = [
+                    'count' => (int) $row->c,
+                    'usdt' => number_format((float) $row->usdt, 2, '.', ''),
+                ];
+            }
+        }
+
+        $ledgerStake = isset($ledger[UserFundTransaction::TYPE_ICO_STAKE])
+            ? (float) $ledger[UserFundTransaction::TYPE_ICO_STAKE]['usdt']
+            : 0.0;
+
+        return [
+            'stake_fund_usd' => number_format($stakeUsd, 2, '.', ''),
+            'stake_fund_rows' => $stakeRows,
+            'stake_fund_members' => $stakeMembers,
+            'ledger_stake_usd' => number_format($ledgerStake, 2, '.', ''),
+            'ledger_swap_usd' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['usdt'] ?? '0.00',
+            'ledger_swap_count' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['count'] ?? 0,
+            'ledger_wallet_deposit_usd' => $ledger[UserFundTransaction::TYPE_WALLET_DEPOSIT]['usdt'] ?? '0.00',
+            'ledger' => $ledger,
+        ];
+    }
+
+    /**
+     * @return array<string, int|string>
+     */
+    private function summarizeCompounds(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
+    {
+        if (! Schema::hasTable('virtual_stake_compounds')) {
+            return [
+                'event_count' => 0,
+                'unique_members' => 0,
+                'usdt_usd' => '0.00',
+            ];
+        }
+
+        $q = VirtualStakeCompound::query()->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        return [
+            'event_count' => (int) (clone $q)->count(),
+            'unique_members' => (int) (clone $q)->distinct()->count('user_id'),
+            'usdt_usd' => number_format((float) (clone $q)->sum('usdt_amount'), 2, '.', ''),
+        ];
+    }
+
     private function summarizeStakeChannels(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
     {
         $empty = static fn (int $count = 0): array => [
@@ -297,6 +395,25 @@ final class MonthlyFinanceReportService
             'race' => number_format((float) ($row->race ?? 0), 4, '.', ''),
             'members' => (int) ($row->members ?? 0),
         ];
+    }
+
+    private function applyWithdrawalSearch(Builder $query, string $search): void
+    {
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+        $query->where(function (Builder $q) use ($like, $search): void {
+            $q->where('destination_address', 'like', $like)
+                ->orWhere('race_tx_hash', 'like', $like)
+                ->orWhere('status', 'like', $like);
+            if (ctype_digit($search)) {
+                $q->orWhere('id', (int) $search)
+                    ->orWhere('user_id', (int) $search);
+            }
+            $q->orWhereHas('user', function (Builder $uq) use ($like): void {
+                $uq->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('member_number', 'like', $like);
+            });
+        });
     }
 
     private function applyStakeSearch(Builder $query, string $search): void

@@ -86,7 +86,7 @@ class AdminMonthlyReportTest extends TestCase
         $this->actingAs($admin)
             ->get(route('platform.data.monthly-report'))
             ->assertOk()
-            ->assertDontSee(__('Period report'), false);
+            ->assertSee(__('This month (automatic)'), false);
     }
 
     public function test_custom_period_summary_only_after_apply(): void
@@ -102,7 +102,37 @@ class AdminMonthlyReportTest extends TestCase
                 ],
             ]))
             ->assertOk()
-            ->assertSee(__('Period report'), false);
+            ->assertSee(__('Company fund report'), false);
+    }
+
+    public function test_company_fund_matches_participation_principal_sum(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('blockchain_participations')) {
+            $this->markTestSkipped('participations table missing');
+        }
+
+        $user = User::factory()->create();
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $day = Carbon::parse('2026-12-22 09:00:00', $ist)->utc();
+
+        $pid = \Illuminate\Support\Facades\DB::table('blockchain_participations')->insertGetId([
+            'user_id' => $user->id,
+            'wallet_address' => '0xdddddddddddddddddddddddddddddddddddddddd',
+            'tx_hash' => '0x'.str_repeat('e', 64),
+            'stake_index' => 9,
+            'principal_usdt' => 250,
+            'lock_seconds' => 0,
+            'daily_rate_bps' => 0,
+            'contract_address' => '0xcccccccccccccccccccccccccccccccccccccccc',
+            'created_at' => $day,
+            'updated_at' => $day,
+            'synced_at' => $day,
+        ]);
+
+        $report = app(MonthlyFinanceReportService::class)->build('2026-12-22', '2026-12-22');
+
+        $this->assertSame('250.00', $report['company_fund']['stake_fund_usd']);
+        $this->assertSame(1, $report['company_fund']['stake_fund_rows']);
     }
 
     public function test_wallet_race_channel_totals_respect_source_and_search(): void

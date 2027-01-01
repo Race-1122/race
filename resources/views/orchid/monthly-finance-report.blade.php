@@ -1,44 +1,43 @@
 @php
-    $depositLine = function (array $deposit): string {
-        return __(':count stakes · $:usd USDT', [
-            'count' => $deposit['total_stake_count'],
-            'usd' => $deposit['total_stake_usd'],
-        ]);
-    };
-    $withdrawLine = function (array $wd): string {
-        return __(':count paid · $:gross gross · $:paid paid', [
-            'count' => $wd['completed_count'] ?? 0,
-            'gross' => $wd['gross_usd'],
-            'paid' => $wd['paid_net_usd'] ?? $wd['net_usd'],
-        ]);
-    };
+    $fund = is_array($this_month ?? null) ? ($this_month['company_fund'] ?? null) : null;
+    $wd = is_array($this_month ?? null) ? ($this_month['withdrawal'] ?? null) : null;
+    $compound = is_array($this_month ?? null) ? ($this_month['compound'] ?? null) : null;
 @endphp
 
-@if (is_array($this_month ?? null) && isset($this_month['deposit']))
+@if ($fund && $wd)
     <div class="mb-2">
         <h5 class="mb-2">{{ __('This month (automatic)') }} — {{ $this_month_label ?? '' }}</h5>
-        <div class="row g-3">
-            <div class="col-md-6">
-                <div class="card h-100 border-primary">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase mb-1">{{ __('Deposit (new stakes)') }}</div>
-                        <div class="fs-5 fw-semibold">${{ $this_month['deposit']['total_stake_usd'] }} USDT</div>
-                        <p class="mb-0 small">{{ $depositLine($this_month['deposit']) }}</p>
+        <div class="row g-2">
+            <div class="col-md-4">
+                <div class="card h-100 border-success">
+                    <div class="card-body py-3">
+                        <div class="small text-muted text-uppercase">{{ __('Fund IN') }}</div>
+                        <div class="fs-5 fw-semibold text-success">${{ $fund['stake_fund_usd'] }}</div>
+                        <div class="small">{{ $fund['stake_fund_rows'] }} {{ __('stakes') }}</div>
                     </div>
                 </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <div class="card h-100 border-danger">
-                    <div class="card-body">
-                        <div class="text-muted small text-uppercase mb-1">{{ __('Withdrawals') }}</div>
-                        <div class="fs-5 fw-semibold">${{ $this_month['withdrawal']['paid_net_usd'] ?? $this_month['withdrawal']['net_usd'] }} USDT {{ __('paid out') }}</div>
-                        <p class="mb-0 small">{{ $withdrawLine($this_month['withdrawal']) }}</p>
+                    <div class="card-body py-3">
+                        <div class="small text-muted text-uppercase">{{ __('Fund OUT') }}</div>
+                        <div class="fs-5 fw-semibold text-danger">${{ $wd['paid_net_usd'] }}</div>
+                        <div class="small">{{ $wd['completed_count'] }} {{ __('withdrawals paid') }}</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="card h-100 border-info">
+                    <div class="card-body py-3">
+                        <div class="small text-muted text-uppercase">{{ __('Compounds') }}</div>
+                        <div class="fs-5 fw-semibold">${{ $compound['usdt_usd'] ?? '0.00' }}</div>
+                        <div class="small">{{ $compound['unique_members'] ?? 0 }} {{ __('members') }}</div>
                     </div>
                 </div>
             </div>
         </div>
         <p class="text-muted small mt-2 mb-0">
-            {{ __('Current calendar month only (:tz). Historical ranges use the form below.', ['tz' => $this_month['period']['timezone'] ?? 'Asia/Kolkata']) }}
+            {{ __('Calendar month only. Use the form below for any date range and detailed lists.') }}
         </p>
     </div>
 @endif

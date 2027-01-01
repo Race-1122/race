@@ -191,8 +191,8 @@ class PlatformProvider extends OrchidServiceProvider
                 ->canSee($dataOrWatch)
                 ->title(__('Money')),
 
-            Menu::make(__('Finance & stake reports'))
-                ->icon('bs.file-earmark-bar-graph')
+            Menu::make(__('Company fund report'))
+                ->icon('bs.graph-up-arrow')
                 ->route('platform.data.monthly-report')
                 ->canSee($dataOrWatch)
                 ->title(__('Reports')),
