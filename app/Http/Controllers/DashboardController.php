@@ -277,14 +277,6 @@ class DashboardController extends Controller
         $compoundUsd = $compoundSvc->totalCompoundableUsd($user);
         $compoundStake = $compoundSvc->bestActiveStake($user);
         $canCompound = bccomp($compoundUsd, '0.01', 4) >= 0 && $compoundStake !== null;
-        $compoundReason = null;
-        if (! $canCompound) {
-            if ($compoundStake === null) {
-                $compoundReason = __('Compound needs an active fixed-lock stake (365d / 1095d). Flexible stakes cannot receive compounds.');
-            } elseif (bccomp($compoundUsd, '0.01', 4) < 0) {
-                $compoundReason = __('Need at least $0.01 in Virtual Income and/or minted RACE in your wallet (worth $0.01+ at live swap price).');
-            }
-        }
 
         // Total Team on dashboard: unlimited depth (same as Total Team page). Income rules stay L1–L10.
         $descendantIds = $referralTree->referralDescendantIds($uid, null);
@@ -620,7 +612,6 @@ class DashboardController extends Controller
                 'available_virtual_usd' => $compoundVirtualUsd,
                 'available_race_usd' => $compoundRaceUsd,
                 'can_compound' => $canCompound,
-                'compound_reason' => $compoundReason,
                 'stake_index' => $compoundStake['index'] ?? null,
                 'last_stake' => $compoundStake === null ? null : [
                     'index' => $compoundStake['index'],
