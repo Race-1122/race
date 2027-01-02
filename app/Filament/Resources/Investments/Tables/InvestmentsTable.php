@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Investments\Tables;
 
+use App\Filament\Tables\Filters\TodayOnlyFilter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -54,15 +55,15 @@ class InvestmentsTable
                     ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
-                    ->sortable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                    ->sortable(),
                 TextColumn::make('updated_at')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->defaultSort('id', 'desc')
             ->filters([
-                //
+                TodayOnlyFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),

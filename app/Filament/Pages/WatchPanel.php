@@ -32,7 +32,7 @@ class WatchPanel extends Page
 
     protected function pageBodyView(): string
     {
-        return 'orchid.watch-panel-home';
+        return 'filament.partials.watch-panel';
     }
 
     /**

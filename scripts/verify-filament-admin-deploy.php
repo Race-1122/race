@@ -5,12 +5,13 @@
  */
 $required = [
     'app/Filament/Pages/AdminDashboard.php',
+    'app/Filament/Widgets/DashboardTodayStats.php',
+    'app/Filament/Widgets/DashboardTotalStats.php',
     'app/Filament/Pages/Concerns/RendersFilamentBlade.php',
     'app/Filament/Pages/StakesOverview.php',
     'app/Filament/Pages/WatchPanel.php',
     'resources/views/filament/partials/stakes-hub.blade.php',
-    'resources/views/orchid/watch-panel-home.blade.php',
-    'resources/views/platform/dashboard-stats.blade.php',
+    'resources/views/filament/partials/watch-panel.blade.php',
     'public/vendor/livewire/livewire.min.js',
 ];
 
@@ -34,9 +35,9 @@ if (! str_contains($stakes, 'RendersFilamentBlade')) {
 }
 
 $dash = file_get_contents($root.'/app/Filament/Pages/AdminDashboard.php');
-if (! str_contains($dash, 'platform.dashboard-stats')) {
-    fwrite(STDERR, "AdminDashboard still widget-only — need inline dashboard-stats.\n");
+if (! str_contains($dash, 'DashboardTodayStats')) {
+    fwrite(STDERR, "AdminDashboard must register Filament dashboard widgets.\n");
     exit(1);
 }
 
-echo "OK — Filament admin dashboard/stakes/watch files present.\n";
+fwrite(STDOUT, "OK — Filament admin dashboard/stakes/watch files present.\n");

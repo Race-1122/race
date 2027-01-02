@@ -10,6 +10,7 @@ use App\Filament\Resources\LedgerEntries\Tables\LedgerEntriesTable;
 use App\Models\LedgerEntry;
 use BackedEnum;
 use Filament\Resources\Resource;
+use Illuminate\Database\Eloquent\Builder;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
@@ -28,6 +29,11 @@ class LedgerEntryResource extends Resource
     public static function table(Table $table): Table
     {
         return LedgerEntriesTable::configure($table);
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->production();
     }
 
     public static function getRelations(): array

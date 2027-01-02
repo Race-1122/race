@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\RaceCoinSwaps\Tables;
 
+use App\Filament\Tables\Filters\TodayOnlyFilter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -39,8 +40,9 @@ class RaceCoinSwapsTable
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
+            ->defaultSort('id', 'desc')
             ->filters([
-                //
+                TodayOnlyFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),
