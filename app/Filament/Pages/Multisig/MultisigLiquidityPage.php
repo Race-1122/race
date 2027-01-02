@@ -15,6 +15,11 @@ use Filament\Notifications\Notification;
  */
 class MultisigLiquidityPage extends LiquidityToolPage
 {
+    public function mount(): void
+    {
+        redirect()->to(AddLiquidityPage::getUrl().'#lp-withdraw');
+    }
+
     public string $to = '';
 
     public string $purpose = '';

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Support;
 
 use App\Filament\Pages\Multisig\AddLiquidityPage;
-use App\Filament\Pages\Multisig\MultisigLiquidityPage;
 use App\Filament\Pages\Multisig\MultisigSetPricePage;
 
 /**
@@ -23,8 +22,8 @@ final class LiquidityAdminContext
                 'group' => __('Pool'),
                 'sort' => 10,
                 'multisig' => false,
-                'title' => __('Add liquidity'),
-                'desc' => __('Deploy-admin wallet only — Approve RACE/USDT + addLiquidity. Koi Multisig nahi.'),
+                'title' => __('Liquidity console'),
+                'desc' => __('Add LP (admin wallet) + Remove LP (Multisig 3/5) — ek page'),
                 'url' => AddLiquidityPage::getUrl(),
             ],
             [
@@ -34,14 +33,6 @@ final class LiquidityAdminContext
                 'title' => __('Set swap price'),
                 'desc' => __('setPriceUsdtPerRace — member panel BUY/SELL rate'),
                 'url' => MultisigSetPricePage::getUrl(),
-            ],
-            [
-                'group' => __('Pool (Multisig 3/5)'),
-                'sort' => 21,
-                'multisig' => true,
-                'title' => __('Remove liquidity'),
-                'desc' => __('withdrawLiquidity — RACE/USDT vault se bahar'),
-                'url' => MultisigLiquidityPage::getUrl(),
             ],
         ];
     }
