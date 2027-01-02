@@ -1064,3 +1064,164 @@ aside .text-muted {
         grid-template-columns: 1fr;
     }
 }
+
+/* ??? Filament admin dashboard (dark): white headings, no blue titles ??? */
+.fi-body .fi-section-header-heading,
+.fi-body .fi-wi-stats-overview-header-heading,
+.fi-body .fi-wi-stats-overview-stat-label {
+    color: #f8fafc !important;
+}
+
+.fi-body .fi-section-header-description,
+.fi-body .fi-wi-stats-overview-header-description {
+    color: #94a3b8 !important;
+}
+
+.fi-body .fi-wi-stats-overview-stat-value {
+    color: #f1f5f9 !important;
+}
+
+.fi-body .fi-wi-stats-overview-stat-description {
+    color: #94a3b8 !important;
+}
+
+/* On-chain wallets widget */
+.rx-onchain-wallets {
+    margin-bottom: 0.5rem;
+    padding: 1.35rem 1.4rem 1.5rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: linear-gradient(165deg, rgba(30, 41, 59, 0.72) 0%, rgba(15, 23, 42, 0.95) 100%);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+.rx-dash-section--flush {
+    margin-bottom: 0;
+}
+
+.rx-onchain-wallets .rx-dash-section__head {
+    border-bottom-color: rgba(148, 163, 184, 0.18);
+    margin-bottom: 1rem;
+}
+
+.rx-onchain-wallets .rx-dash-section__title {
+    color: #ffffff !important;
+    font-size: 1.05rem;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: -0.02em;
+}
+
+.rx-onchain-wallets .rx-dash-section__desc,
+.rx-onchain-wallets__fetched {
+    color: #94a3b8 !important;
+}
+
+.rx-onchain-wallets__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.rx-onchain-wallets__alert {
+    margin: 0 0 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8rem;
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.12);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+}
+
+.rx-onchain-wallets .rx-admin-table-panel {
+    background: rgba(2, 6, 23, 0.45);
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 0.85rem;
+    box-shadow: none;
+}
+
+.rx-onchain-wallets .rx-admin-table {
+    min-width: 100%;
+}
+
+.rx-onchain-wallets .rx-admin-table thead th {
+    background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%) !important;
+    color: #f8fafc !important;
+    border-bottom: 2px solid rgba(251, 191, 36, 0.55) !important;
+}
+
+.rx-onchain-wallets .rx-admin-table tbody td {
+    color: #e2e8f0 !important;
+    border-bottom-color: rgba(148, 163, 184, 0.12) !important;
+    background: transparent !important;
+    max-width: none;
+}
+
+.rx-onchain-wallets .rx-admin-table.table-striped tbody tr:nth-of-type(odd) {
+    background: rgba(255, 255, 255, 0.025) !important;
+}
+
+.rx-onchain-wallets .rx-admin-table.table-hover tbody tr:hover td {
+    background: rgba(251, 191, 36, 0.07) !important;
+    color: #f8fafc !important;
+}
+
+.rx-onchain-wallet-name {
+    font-weight: 600;
+    color: #f1f5f9;
+}
+
+.rx-onchain-wallets .rx-admin-badge--share {
+    background: rgba(148, 163, 184, 0.14);
+    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    font-size: 0.72rem;
+}
+
+.rx-onchain-wallets .rx-admin-badge--gold {
+    font-size: 0.72rem;
+}
+
+.rx-onchain-wallets .rx-admin-badge--muted {
+    font-size: 0.72rem;
+}
+
+.rx-onchain-balance {
+    color: #34d399 !important;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-size: 0.9rem;
+}
+
+.rx-onchain-addr {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.78rem;
+    color: #cbd5e1 !important;
+    text-decoration: none;
+    border-bottom: 1px dashed rgba(203, 213, 225, 0.35);
+}
+
+.rx-onchain-addr:hover {
+    color: #fbbf24 !important;
+    border-bottom-color: rgba(251, 191, 36, 0.6);
+}
+
+.rx-onchain-addr--fee {
+    color: #fde68a !important;
+}
+
+.rx-onchain-subhead td {
+    background: rgba(251, 191, 36, 0.1) !important;
+    color: #fcd34d !important;
+    font-size: 0.68rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    padding-top: 0.85rem !important;
+    padding-bottom: 0.85rem !important;
+}
+
+.rx-onchain-fee-row td {
+    background: rgba(245, 158, 11, 0.05) !important;
+}
