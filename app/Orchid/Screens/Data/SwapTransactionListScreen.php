@@ -10,6 +10,8 @@ use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Layouts\Data\AdminListSearchLayout;
 use App\Orchid\Layouts\Data\SwapTransactionListLayout;
 use App\Services\Blockchain\SwapTransactionRecorder;
+use App\Support\AdminContractAddressBook;
+use App\Support\AdminHubStats;
 use Carbon\Carbon;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Link;
@@ -44,24 +46,31 @@ class SwapTransactionListScreen extends Screen
             'route',
         ]);
 
+        $swapTotal = AdminHubStats::swapTransactionTotals();
+
         return [
             'search' => $this->search,
+            'contracts' => AdminContractAddressBook::swapRelated(),
             'swap_company_buy' => number_format($buy, 2, '.', ''),
             'swap_company_sell' => number_format($sell, 2, '.', ''),
             'swap_company_net' => number_format($buy - $sell, 2, '.', ''),
             'swap_today_label' => Carbon::now($tz)->toDateString(),
+            'swap_today_count' => (int) (clone $today)->count(),
+            'swap_total_count' => $swapTotal['count'],
+            'swap_total_buy' => $swapTotal['buy_usdt'],
+            'swap_total_sell' => $swapTotal['sell_usdt'],
             'swap_transactions' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
         ];
     }
 
     public function name(): ?string
     {
-        return __('Swap transactions');
+        return __('Swap');
     }
 
     public function description(): ?string
     {
-        return __('Internal Swap (BSC) buys and sells recorded for system members.');
+        return __('Contracts, today/total stats, and all indexed swap rows.');
     }
 
     /**
@@ -70,14 +79,15 @@ class SwapTransactionListScreen extends Screen
     public function commandBar(): iterable
     {
         return array_merge($this->searchCommandBar('platform.data.swap-transactions'), [
-            Link::make(__('Swap hub'))->icon('bs.arrow-left-right')->route('platform.data.swap-hub'),
+            Link::make(__('Race Coin swaps'))->icon('bs.coin')->route('platform.data.race-coin-swaps'),
+            Link::make(__('Multisig swap ops'))->icon('bs.gear')->route('platform.data.multisig-hub'),
         ]);
     }
 
     public function layout(): iterable
     {
         return [
-            Layout::view('orchid.swap-company-today'),
+            Layout::view('orchid.swap-admin-header'),
             AdminListSearchLayout::class,
             SwapTransactionListLayout::class,
         ];

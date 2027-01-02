@@ -21,5 +21,3 @@
 </p>
 
 @include('orchid.partials.admin-hub-contracts', ['contracts' => $contracts, 'contracts_title' => __('Stake contracts')])
-
-@include('orchid.partials.admin-hub-pages', ['pages' => $pages ?? []])

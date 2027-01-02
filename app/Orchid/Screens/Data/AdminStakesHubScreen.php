@@ -58,24 +58,6 @@ class AdminStakesHubScreen extends Screen
             'stakes_today' => $stakesToday,
             'stakes_total' => $stakesTotal,
             'participations' => $q->orderByDesc('id')->paginate(30)->withQueryString(),
-            'pages' => [
-                [
-                    'title' => __('Engine stakes (indexed)'),
-                    'desc' => __('On-chain Engine stake rows with search.'),
-                    'route' => 'platform.data.blockchain-stakes',
-                ],
-                [
-                    'title' => __('Investments (app)'),
-                    'desc' => __('Laravel investment records.'),
-                    'route' => 'platform.data.investments',
-                ],
-                [
-                    'title' => __('Company fund report — Stakes'),
-                    'desc' => __('Partner fund IN stakes by date.'),
-                    'route' => 'platform.data.monthly-report',
-                    'params' => ['tab' => 'stakes', 'stake_scope' => 'pure'],
-                ],
-            ],
         ];
     }
 
@@ -99,6 +81,7 @@ class AdminStakesHubScreen extends Screen
         ]);
 
         return array_merge($this->searchCommandBar('platform.data.stakes-hub'), [
+            Link::make(__('Engine stakes'))->icon('bs.hdd-stack')->route('platform.data.blockchain-stakes'),
             Link::make(__('Today'))->icon('bs.sun')->route('platform.data.stakes-hub', $qs('today'))
                 ->class($scope === 'today' ? 'btn btn-primary' : 'btn btn-link'),
             Link::make(__('All'))->icon('bs.list-ul')->route('platform.data.stakes-hub', $qs('all'))

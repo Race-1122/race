@@ -11,6 +11,7 @@ use App\Orchid\Concerns\HasAdminListSearch;
 use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Layouts\Data\AdminListSearchLayout;
 use App\Orchid\Layouts\Data\WithdrawalListLayout;
+use App\Support\AdminHubStats;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,7 +80,19 @@ class WithdrawalListScreen extends Screen
             ? collect()
             : User::query()->whereIn('id', $fromIds)->get(['id', 'name', 'member_number'])->keyBy('id');
 
+        $todayCreated = Withdrawal::query()
+            ->where('status', '!=', Withdrawal::STATUS_REJECTED)
+            ->whereBetween('created_at', [$start, $end]);
+        $todayPaid = Withdrawal::query()
+            ->where('status', Withdrawal::STATUS_COMPLETED)
+            ->where('amount_usd', '>', 0)
+            ->whereBetween('updated_at', [$start, $end]);
+        $allWithdrawals = Withdrawal::query()->where('status', '!=', Withdrawal::STATUS_REJECTED);
+
         return [
+            'withdraw_today' => AdminHubStats::withdrawalTotals($todayCreated),
+            'withdraw_today_paid' => AdminHubStats::withdrawalTotals($todayPaid),
+            'withdraw_total' => AdminHubStats::withdrawalTotals($allWithdrawals),
             'search' => $this->search,
             'list_view' => $listView,
             'withdrawals' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
@@ -109,7 +122,7 @@ class WithdrawalListScreen extends Screen
 
     public function name(): ?string
     {
-        return __('Withdrawals');
+        return __('Transactions');
     }
 
     public function description(): ?string
@@ -130,8 +143,7 @@ class WithdrawalListScreen extends Screen
         $search = $this->search;
 
         return array_merge($this->searchCommandBar('platform.data.withdrawals'), [
-            Link::make(__('Transactions hub'))
-                ->icon('bs.collection')->route('platform.data.transactions-hub'),
+            Link::make(__('Ledger'))->icon('bs.journal-text')->route('platform.data.ledger-entries'),
             Link::make(__('Today'))->icon('bs.sun')
                 ->route('platform.data.withdrawals', array_filter(['view' => 'today', 'search' => $search !== '' ? $search : null]))
                 ->class($view === 'today' ? 'btn btn-primary' : 'btn btn-link'),
@@ -154,6 +166,7 @@ class WithdrawalListScreen extends Screen
     public function layout(): iterable
     {
         return [
+            Layout::view('orchid.withdrawal-totals-strip'),
             Layout::view('orchid.today-withdrawal-team-reward'),
             AdminListSearchLayout::class,
             WithdrawalListLayout::class,

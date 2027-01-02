@@ -52,11 +52,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->canSee($dataOrWatch)
                 ->title(__('Blockchain')),
 
-            Menu::make(__('Contracts detail'))
-                ->icon('bs.eye')
-                ->route('platform.data.contracts-watch')
-                ->canSee($dataOrWatch),
-
             Menu::make(__('ICO deposit / start'))
                 ->icon('bs.cash-coin')
                 ->route('platform.data.ico-contract')
@@ -73,61 +68,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.multisig-hub')
                 ->permission('platform.data')
                 ->title(__('Multisig V3')),
-
-            Menu::make(__('Pause / Unpause'))
-                ->icon('bs.pause-circle')
-                ->route('platform.data.multisig-pause')
-                ->permission('platform.data'),
-
-            Menu::make(__('Withdraw funds'))
-                ->icon('bs.box-arrow-up-right')
-                ->route('platform.data.multisig-withdraw-funds')
-                ->permission('platform.data'),
-
-            Menu::make(__('Add liquidity'))
-                ->icon('bs.plus-circle')
-                ->route('platform.data.add-liquidity')
-                ->permission('platform.data'),
-
-            Menu::make(__('Set swap price'))
-                ->icon('bs.currency-dollar')
-                ->route('platform.data.multisig-set-price')
-                ->permission('platform.data'),
-
-            Menu::make(__('Liquidity withdraw'))
-                ->icon('bs.droplet')
-                ->route('platform.data.multisig-liquidity')
-                ->permission('platform.data'),
-
-            Menu::make(__('Token settings'))
-                ->icon('bs.coin')
-                ->route('platform.data.multisig-token-ops')
-                ->permission('platform.data'),
-
-            Menu::make(__('Swap settings'))
-                ->icon('bs.arrow-left-right')
-                ->route('platform.data.multisig-swap-ops')
-                ->permission('platform.data'),
-
-            Menu::make(__('BUY 55/45 wallets'))
-                ->icon('bs.pie-chart')
-                ->route('platform.data.multisig-buy-distribution')
-                ->permission('platform.data'),
-
-            Menu::make(__('Income / Poster'))
-                ->icon('bs.cash-stack')
-                ->route('platform.data.multisig-income-ops')
-                ->permission('platform.data'),
-
-            Menu::make(__('V3 Go-Live wiring'))
-                ->icon('bs.lightning-charge')
-                ->route('platform.data.v3-golive-multisig')
-                ->permission('platform.data'),
-
-            Menu::make(__('Fund addresses (read-only)'))
-                ->icon('bs.safe2')
-                ->route('platform.data.multisig-funds')
-                ->permission('platform.data'),
 
             Menu::make(__('Team structure'))
                 ->icon('bs.diagram-3')
@@ -155,11 +95,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.admin-deposit')
                 ->canSee($dataOnly),
 
-            Menu::make(__('Global withdrawals'))
-                ->icon('bs.slash-circle')
-                ->route('platform.data.member-withdrawals')
-                ->canSee($dataOnly),
-
             Menu::make(__('Settle income as RACE'))
                 ->icon('bs.currency-exchange')
                 ->route('platform.data.income-race-settle')
@@ -182,7 +117,7 @@ class PlatformProvider extends OrchidServiceProvider
 
             Menu::make(__('Swap'))
                 ->icon('bs.arrow-left-right')
-                ->route('platform.data.swap-hub')
+                ->route('platform.data.swap-transactions')
                 ->canSee($dataOrWatch)
                 ->title(__('Operations')),
 
@@ -193,7 +128,7 @@ class PlatformProvider extends OrchidServiceProvider
 
             Menu::make(__('Transactions'))
                 ->icon('bs.credit-card')
-                ->route('platform.data.transactions-hub')
+                ->route('platform.data.withdrawals')
                 ->canSee($dataOrWatch),
 
             Menu::make(__('Company fund report'))
@@ -216,21 +151,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->icon('bs.play-circle')
                 ->route('platform.data.income-jobs')
                 ->canSee($dataOnly),
-
-            Menu::make(__('Investments'))
-                ->icon('bs.cash-stack')
-                ->route('platform.data.investments')
-                ->canSee($dataOrWatch),
-
-            Menu::make(__('Ledger'))
-                ->icon('bs.journal-text')
-                ->route('platform.data.ledger-entries')
-                ->canSee($dataOrWatch),
-
-            Menu::make(__('Milestones'))
-                ->icon('bs.flag')
-                ->route('platform.data.milestone-payouts')
-                ->canSee($dataOrWatch),
 
             Menu::make(__('Member popup'))
                 ->icon('bs.chat-square-text')
