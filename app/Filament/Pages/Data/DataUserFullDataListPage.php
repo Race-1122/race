@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Data;
 
 use App\Filament\Concerns\AdminLivewireListSearch;
+use App\Filament\Pages\Data\Concerns\ResolvesJanamkundliUser;
 use App\Models\User;
 use App\Services\Admin\AdminViewAsUserService;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-
 class DataUserFullDataListPage extends DataBridgePage
 {
     use AdminLivewireListSearch;
+    use ResolvesJanamkundliUser;
+
+    public string $loginUserId = '';
 
     protected static ?string $slug = 'user-full-data';
 
@@ -63,45 +65,77 @@ class DataUserFullDataListPage extends DataBridgePage
             $this->applyUserSearch($users, $this->search);
         }
 
+        $admin = auth()->user();
+
         return [
             'search' => $this->search,
+            'login_user_id' => $this->loginUserId,
+            'can_login_as' => $admin?->hasAccess('platform.data') === true,
             'users' => $users->orderByDesc('id')->paginate(25)->withQueryString(),
         ];
     }
 
-    public function searchMembers(Request $request): RedirectResponse
+    public function openJanamkundliByLoginId(): RedirectResponse
     {
-        $search = trim((string) $request->input('search', $this->search));
+        $user = $this->resolveQuickUser($this->loginUserId);
+        if ($user === null) {
+            Notification::make()->title(__('No member found for that User ID / RC / wallet.'))->warning()->send();
+
+            return redirect(static::getUrl());
+        }
+
+        return redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
+    }
+
+    public function loginAsByLoginId(AdminViewAsUserService $viewAs): RedirectResponse
+    {
+        if (auth()->user()?->hasAccess('platform.data') !== true) {
+            Notification::make()->title(__('Only full admins can log in as a member.'))->warning()->send();
+
+            return redirect(static::getUrl());
+        }
+
+        $user = $this->resolveQuickUser($this->loginUserId);
+        if ($user === null) {
+            Notification::make()->title(__('No member found for that User ID / RC / wallet.'))->warning()->send();
+
+            return redirect(static::getUrl());
+        }
+
+        return $viewAs->enter(request()->user(), $user);
+    }
+
+    public function searchMembers(): RedirectResponse
+    {
+        $search = trim($this->search);
+
+        $user = $this->resolveQuickUser($search);
+        if ($user !== null && $this->shouldOpenDossierDirectly($search)) {
+            return redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
+        }
 
         if (preg_match('/^0x[a-fA-F0-9]{40}$/', $search) === 1) {
-            $wallet = strtolower($search);
-            $user = User::query()->whereRaw('LOWER(wallet_address) = ?', [$wallet])->first();
-            if ($user) {
-                return redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
-            }
             Notification::make()->title(__('No member found for that wallet address.'))->warning()->send();
 
             return redirect(static::getUrl());
         }
 
-        $digits = preg_replace('/\D+/', '', $search);
-        if ($digits !== null && $digits !== '') {
-            $memberNo = (int) ltrim($digits, '0');
-            $byMember = $memberNo > 0 ? User::query()->where('member_number', $memberNo)->first() : null;
-            if ($byMember) {
-                return redirect(DataUserFullDataShowPage::getUrl(['user' => $byMember->id]));
-            }
-            if (ctype_digit($search)) {
-                $byId = User::query()->find((int) $search);
-                if ($byId) {
-                    return redirect(DataUserFullDataShowPage::getUrl(['user' => $byId->id]));
-                }
-            }
-        }
-
         $this->search = $search;
 
         return redirect(static::getUrl(array_filter(['search' => $search !== '' ? $search : null])));
+    }
+
+    private function shouldOpenDossierDirectly(string $search): bool
+    {
+        if (preg_match('/^0x[a-fA-F0-9]{40}$/', $search) === 1) {
+            return true;
+        }
+
+        if (ctype_digit($search)) {
+            return true;
+        }
+
+        return (bool) preg_match('/^RC?\s*\d+$/i', $search);
     }
 
     public function loginAsViewOnly(int $id, AdminViewAsUserService $viewAs): RedirectResponse

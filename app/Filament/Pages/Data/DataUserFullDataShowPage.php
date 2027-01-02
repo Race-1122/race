@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Data;
 
 use App\Models\User;
+use App\Support\MemberCode;
 use App\Services\Admin\AdminViewAsUserService;
 use App\Services\Admin\UserDossierService;
 use Filament\Notifications\Notification;
@@ -41,11 +42,16 @@ class DataUserFullDataShowPage extends DataBridgePage
     {
         $dossier = app(UserDossierService::class)->summarize($this->user);
 
+        $admin = auth()->user();
+
         return [
             'user' => $this->user,
             'dossier' => $dossier,
+            'member_label' => MemberCode::format($this->user->member_number),
             'withdrawal_disabled_flag' => (bool) $this->user->withdrawals_disabled,
             'show_user_id' => $this->user->id,
+            'can_login_as' => $admin?->hasAccess('platform.data') === true,
+            'can_manage_withdraw' => $admin?->hasAccess('platform.data') === true,
             'back_url' => DataUserFullDataListPage::getUrl(),
         ];
     }
