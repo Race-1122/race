@@ -5,9 +5,11 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\AdminNavAccess;
 use App\Services\Admin\MonthlyFinanceReportPresenter;
 use App\Services\Admin\MonthlyFinanceReportService;
+use Carbon\Carbon;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
 class CompanyFundReport extends Page
@@ -40,18 +42,33 @@ class CompanyFundReport extends Page
 
     public string $end_date = '';
 
-    /** @var array<string, mixed> */
-    public array $reportView = [];
-
-    public function mount(MonthlyFinanceReportPresenter $presenter): void
+    public function mount(): void
     {
         $filter = request()->input('filter', []);
+        $filter = is_array($filter) ? $filter : [];
+
         $this->start_date = is_string($filter['start_date'] ?? null) ? (string) $filter['start_date'] : '';
         $this->end_date = is_string($filter['end_date'] ?? null) ? (string) $filter['end_date'] : '';
-        $this->reportView = $presenter->build(request());
+
+        if ($this->start_date === '' && $this->end_date === '') {
+            $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
+            $now = Carbon::now($tz);
+            $this->start_date = $now->copy()->startOfMonth()->toDateString();
+            $this->end_date = $now->toDateString();
+        }
     }
 
-    public function runReport(MonthlyFinanceReportService $reports): RedirectResponse
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getViewData(): array
+    {
+        return [
+            'reportView' => app(MonthlyFinanceReportPresenter::class)->build($this->reportRequest()),
+        ];
+    }
+
+    public function runReport(MonthlyFinanceReportService $reports): void
     {
         $validated = validator(
             [
@@ -75,39 +92,24 @@ class CompanyFundReport extends Page
 
         try {
             $reports->build((string) $validated['start_date'], (string) $validated['end_date']);
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return redirect()->to(static::getUrl())->withErrors($e->errors());
+        } catch (ValidationException $e) {
+            throw $e;
         }
 
-        $params = array_filter([
-            'run' => 1,
-            'filter' => [
-                'start_date' => $validated['start_date'],
-                'end_date' => $validated['end_date'],
-            ],
-            'search' => trim((string) ($validated['search'] ?? '')),
-            'stake_channel' => $validated['stake_channel'] ?? 'pure',
-            'tab' => $validated['tab'] ?? 'stakes',
-        ], static fn ($v) => $v !== null && $v !== '');
-
-        return redirect()->to(static::getUrl($params));
+        $this->run = '1';
+        $this->tab = (string) ($validated['tab'] ?? $this->tab);
     }
 
     public function reportTabUrl(string $tab): string
     {
         $params = ['tab' => $tab];
 
-        if (request()->query('run') === '1' || $this->run === '1') {
+        if ($this->run === '1' || request()->query('run') === '1') {
             $params['run'] = 1;
         }
 
-        $filterInput = request()->input('filter', []);
-        $filterInput = is_array($filterInput) ? $filterInput : [];
-        $start = $this->start_date !== '' ? $this->start_date : (string) ($filterInput['start_date'] ?? '');
-        $end = $this->end_date !== '' ? $this->end_date : (string) ($filterInput['end_date'] ?? '');
-
-        if (is_string($start) && $start !== '' && is_string($end) && $end !== '') {
-            $params['filter'] = ['start_date' => $start, 'end_date' => $end];
+        if ($this->start_date !== '' && $this->end_date !== '') {
+            $params['filter'] = ['start_date' => $this->start_date, 'end_date' => $this->end_date];
         }
 
         $search = trim($this->search) !== '' ? $this->search : (string) request()->query('search', '');
@@ -121,5 +123,25 @@ class CompanyFundReport extends Page
         }
 
         return static::getUrl($params);
+    }
+
+    private function reportRequest(): Request
+    {
+        $run = $this->run !== '' ? $this->run : (string) request()->query('run', '');
+
+        return Request::create(
+            request()->url(),
+            'GET',
+            [
+                'run' => $run,
+                'filter' => [
+                    'start_date' => $this->start_date,
+                    'end_date' => $this->end_date,
+                ],
+                'search' => $this->search,
+                'stake_channel' => $this->stake_channel,
+                'tab' => $this->tab,
+            ],
+        );
     }
 }

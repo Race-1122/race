@@ -1,6 +1,7 @@
 <x-filament-panels::page>
     @php
         $v = $reportView ?? [];
+        $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
         $thisMonth = $v['this_month'] ?? null;
         $thisMonthLabel = $v['this_month_label'] ?? '';
         $fundMonth = is_array($thisMonth) ? ($thisMonth['company_fund'] ?? null) : null;
