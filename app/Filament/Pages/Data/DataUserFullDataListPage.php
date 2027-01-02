@@ -44,7 +44,7 @@ class DataUserFullDataListPage extends DataBridgePage
 
         return [
             'search' => $this->search,
-            'users' => $users->defaultSort('id', 'desc')->paginate(25)->withQueryString(),
+            'users' => $users->orderByDesc('id')->paginate(25)->withQueryString(),
         ];
     }
 

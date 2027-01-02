@@ -32,7 +32,7 @@ protected function pageData(): array
 
         return [
             'search' => $this->search,
-            'user_wallets' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
+            'user_wallets' => $q->orderByDesc('id')->paginate(30)->withQueryString(),
         ];
     }
 

@@ -49,7 +49,7 @@ protected function pageData(): array
 
         return [
             'search' => $this->search,
-            'members' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
+            'members' => $q->orderByDesc('id')->paginate(30)->withQueryString(),
         ];
     }
 

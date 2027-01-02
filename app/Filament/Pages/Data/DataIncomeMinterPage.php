@@ -22,6 +22,7 @@ class DataIncomeMinterPage extends DataBridgePage
 
 protected function pageData(): array
     {
+        $mintService = app(RaceCoinDirectMintService::class);
         $multisig = (string) config('blockchain.contracts.multisig', '');
         if ($multisig === '' || ! preg_match('/^0x[a-f0-9]{40}$/i', $multisig)) {
             $multisig = '0xd656Aba082159dC68E15F6Dabc07A8184edc4A39';

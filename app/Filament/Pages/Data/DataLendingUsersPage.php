@@ -49,7 +49,7 @@ class DataLendingUsersPage extends DataBridgePage
             )
             ->whereNotNull('wallet_address')
             ->where('wallet_address', '!=', '')
-            ->defaultSort('id', 'desc')
+            ->orderByDesc('id')
             ->paginate(25);
 
         return ['lending_users' => $users];
