@@ -18,6 +18,20 @@ use Illuminate\Validation\ValidationException;
 
 final class MonthlyFinanceReportService
 {
+    /**
+     * On-chain indexed stakes that count as new partner / company fund IN (never compounds).
+     *
+     * @return list<string>
+     */
+    public function externalStakeSourceTypes(): array
+    {
+        return [
+            BlockchainEngineStake::SOURCE_ICO,
+            BlockchainEngineStake::SOURCE_WALLET_RACE,
+            BlockchainEngineStake::SOURCE_PARTICIPATION,
+        ];
+    }
+
     public function businessTimezone(): string
     {
         return (string) config('income.claim.timezone', 'Asia/Kolkata');
@@ -63,7 +77,12 @@ final class MonthlyFinanceReportService
             $query->whereBetween('created_at', [$startUtc, $endUtc]);
         }
 
-        if ($sourceType !== null && $sourceType !== '') {
+        if ($sourceType === 'pure') {
+            $col = Schema::hasTable('blockchain_participations')
+                ? 'blockchain_engine_stakes.source_type'
+                : 'source_type';
+            $query->whereIn($col, $this->externalStakeSourceTypes());
+        } elseif ($sourceType !== null && $sourceType !== '') {
             $col = Schema::hasTable('blockchain_participations')
                 ? 'blockchain_engine_stakes.source_type'
                 : 'source_type';
@@ -211,7 +230,7 @@ final class MonthlyFinanceReportService
             'net_usd',
             'status',
         ]);
-        $withdrawal = $this->summarizeCompletedWithdrawals($wdCompleted, $startUtc, $endUtc);
+        $withdrawal = $this->summarizeCompletedWithdrawals($wdCompleted, $startUtc, $endUtc, $startDate, $endDate);
 
         return [
             'period' => [
@@ -226,6 +245,11 @@ final class MonthlyFinanceReportService
             'company_fund' => $companyFund,
             'compound' => $this->summarizeCompounds($startUtc, $endUtc),
             'channels' => $this->summarizeStakeChannels($startUtc, $endUtc),
+            'definitions' => [
+                'fund_in' => 'Sum of indexed participation USDT for ICO, swap→stake (wallet_race), and on-chain participation stakes in the date window. Compounds are internal re-stake only — not included.',
+                'fund_out' => 'Completed withdrawals paid in the window (updated_at when paid). Paid = gross − team − admin per row.',
+                'swap_ledger' => 'Reference only — USDT recorded on RACE swap; already represented in wallet_race stake fund IN. Do not add to fund IN total.',
+            ],
         ];
     }
 
@@ -233,16 +257,24 @@ final class MonthlyFinanceReportService
      * @param  \Illuminate\Support\Collection<int, Withdrawal>  $completedPaidInWindow
      * @return array<string, int|string>
      */
-    private function summarizeCompletedWithdrawals($completedPaidInWindow, \Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
-    {
+    private function summarizeCompletedWithdrawals(
+        $completedPaidInWindow,
+        \Carbon\Carbon $startUtc,
+        \Carbon\Carbon $endUtc,
+        string $startDate,
+        string $endDate,
+    ): array {
         $grossCompleted = 0.0;
         $teamCompleted = 0.0;
         $adminCompleted = 0.0;
         $paidNet = 0.0;
+        $skippedZeroGross = 0;
 
         foreach ($completedPaidInWindow as $row) {
             $gross = (float) $row->amount_usd;
             if ($gross <= 0) {
+                $skippedZeroGross++;
+
                 continue;
             }
             $grossCompleted += $gross;
@@ -250,6 +282,14 @@ final class MonthlyFinanceReportService
             $adminCompleted += (float) $row->adminFeeUsd();
             $paidNet += (float) $row->paidNetUsd();
         }
+
+        $listSum = 0.0;
+        foreach ($this->completedWithdrawalsPaidInWindow($startUtc, $endUtc)->get() as $row) {
+            if ((float) $row->amount_usd > 0) {
+                $listSum += (float) $row->paidNetUsd();
+            }
+        }
+        $reconcileOk = abs($paidNet - $listSum) < 0.02;
 
         $pendingInWindow = Withdrawal::query()
             ->where('status', Withdrawal::STATUS_PENDING)
@@ -271,6 +311,9 @@ final class MonthlyFinanceReportService
             'pending_count' => (int) (clone $pendingInWindow)->count(),
             'pending_gross_usd' => number_format((float) (clone $pendingInWindow)->sum('amount_usd'), 2, '.', ''),
             'rejected_count' => (int) (clone $rejectedInWindow)->count(),
+            'skipped_zero_gross_completed' => $skippedZeroGross,
+            'list_paid_net_usd' => number_format($listSum, 2, '.', ''),
+            'list_reconciled' => $reconcileOk,
             'date_basis' => 'completed_updated_at',
         ];
     }
@@ -364,15 +407,7 @@ final class MonthlyFinanceReportService
      */
     private function summarizeCompanyFund(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
     {
-        $stakeRows = 0;
-        $stakeUsd = 0.0;
-        $stakeMembers = 0;
-        if (Schema::hasTable('blockchain_participations')) {
-            $pq = DB::table('blockchain_participations')->whereBetween('created_at', [$startUtc, $endUtc]);
-            $stakeRows = (int) (clone $pq)->count();
-            $stakeUsd = (float) (clone $pq)->sum('principal_usdt');
-            $stakeMembers = (int) (clone $pq)->distinct()->count('user_id');
-        }
+        $pure = $this->summarizePurePartnerFundIn($startUtc, $endUtc);
 
         $ledger = [];
         if (Schema::hasTable('user_fund_transactions')) {
@@ -401,15 +436,16 @@ final class MonthlyFinanceReportService
             ? (float) $ledger[UserFundTransaction::TYPE_ICO_STAKE]['usdt']
             : 0.0;
 
-        $channelFund = $this->participationFundByStakeSource($startUtc, $endUtc);
-
         return [
-            'stake_fund_usd' => number_format($stakeUsd, 2, '.', ''),
-            'stake_fund_rows' => $stakeRows,
-            'stake_fund_members' => $stakeMembers,
-            'fund_in_ico_usdt' => $channelFund['ico_usdt'],
-            'fund_in_wallet_race_usdt' => $channelFund['wallet_race_usdt'],
-            'fund_in_other_usdt' => $channelFund['other_usdt'],
+            'stake_fund_usd' => $pure['total_usdt'],
+            'stake_fund_rows' => $pure['stake_count'],
+            'stake_fund_members' => $pure['member_count'],
+            'fund_in_ico_usdt' => $pure['ico_usdt'],
+            'fund_in_wallet_race_usdt' => $pure['wallet_race_usdt'],
+            'fund_in_participation_usdt' => $pure['participation_usdt'],
+            'excluded_non_partner_usdt' => $pure['excluded_usdt'],
+            'audit_all_participations_usdt' => $pure['audit_all_usdt'],
+            'swap_stake_with_prior_swap' => $pure['swap_stake_with_prior_swap'],
             'ledger_stake_usd' => number_format($ledgerStake, 2, '.', ''),
             'ledger_swap_usd' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['usdt'] ?? '0.00',
             'ledger_swap_count' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['count'] ?? 0,
@@ -419,51 +455,137 @@ final class MonthlyFinanceReportService
     }
 
     /**
-     * Participation principal in window, split by indexed engine stake source.
+     * Partner fund IN = external indexed stakes only (compounds are a separate bucket).
      *
-     * @return array{ico_usdt: string, wallet_race_usdt: string, other_usdt: string}
+     * @return array{
+     *     total_usdt: string,
+     *     stake_count: int,
+     *     member_count: int,
+     *     ico_usdt: string,
+     *     wallet_race_usdt: string,
+     *     participation_usdt: string,
+     *     excluded_usdt: string,
+     *     audit_all_usdt: string,
+     *     swap_stake_with_prior_swap: int
+     * }
      */
-    private function participationFundByStakeSource(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
+    private function summarizePurePartnerFundIn(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
     {
-        $empty = [
+        $zero = static fn (): array => [
+            'total_usdt' => '0.00',
+            'stake_count' => 0,
+            'member_count' => 0,
             'ico_usdt' => '0.00',
             'wallet_race_usdt' => '0.00',
-            'other_usdt' => '0.00',
+            'participation_usdt' => '0.00',
+            'excluded_usdt' => '0.00',
+            'audit_all_usdt' => '0.00',
+            'swap_stake_with_prior_swap' => 0,
         ];
-        if (! Schema::hasTable('blockchain_participations') || ! Schema::hasTable('blockchain_engine_stakes')) {
-            return $empty;
+
+        if (! Schema::hasTable('blockchain_participations')) {
+            return $zero();
         }
 
-        $rows = DB::table('blockchain_participations as p')
-            ->leftJoin('blockchain_engine_stakes as s', function ($join): void {
+        $auditAll = (float) DB::table('blockchain_participations')
+            ->whereBetween('created_at', [$startUtc, $endUtc])
+            ->sum('principal_usdt');
+
+        $bucketExpr = Schema::hasTable('blockchain_engine_stakes')
+            ? "CASE
+                WHEN s.source_type = '".BlockchainEngineStake::SOURCE_ICO."' THEN 'ico'
+                WHEN s.source_type = '".BlockchainEngineStake::SOURCE_WALLET_RACE."' THEN 'wallet_race'
+                WHEN s.source_type = '".BlockchainEngineStake::SOURCE_PARTICIPATION."' THEN 'participation'
+                WHEN s.id IS NULL THEN 'participation'
+                ELSE 'excluded'
+              END"
+            : "'participation'";
+
+        $base = DB::table('blockchain_participations as p');
+        if (Schema::hasTable('blockchain_engine_stakes')) {
+            $base->leftJoin('blockchain_engine_stakes as s', function ($join): void {
                 $join->on('s.stake_index', '=', 'p.stake_index')
                     ->whereRaw('LOWER(s.wallet_address) = LOWER(p.wallet_address)');
-            })
+            });
+        }
+
+        $rows = (clone $base)
             ->whereBetween('p.created_at', [$startUtc, $endUtc])
-            ->selectRaw("COALESCE(NULLIF(s.source_type, ''), 'unknown') as src")
+            ->selectRaw("{$bucketExpr} as bucket")
             ->selectRaw('SUM(p.principal_usdt) as usdt')
-            ->groupByRaw("COALESCE(NULLIF(s.source_type, ''), 'unknown')")
+            ->selectRaw('COUNT(p.id) as c')
+            ->selectRaw('COUNT(DISTINCT p.user_id) as members')
+            ->groupByRaw($bucketExpr)
             ->get();
 
         $ico = 0.0;
         $wallet = 0.0;
-        $other = 0.0;
+        $part = 0.0;
+        $excluded = 0.0;
+        $count = 0;
         foreach ($rows as $row) {
             $usd = (float) ($row->usdt ?? 0);
-            $src = (string) $row->src;
-            if ($src === BlockchainEngineStake::SOURCE_ICO) {
+            $c = (int) ($row->c ?? 0);
+            $bucket = (string) $row->bucket;
+            if ($bucket === 'ico') {
                 $ico += $usd;
-            } elseif ($src === BlockchainEngineStake::SOURCE_WALLET_RACE) {
+                $count += $c;
+            } elseif ($bucket === 'wallet_race') {
                 $wallet += $usd;
+                $count += $c;
+            } elseif ($bucket === 'participation') {
+                $part += $usd;
+                $count += $c;
             } else {
-                $other += $usd;
+                $excluded += $usd;
             }
         }
 
+        $memberCount = (int) (clone $base)
+            ->whereBetween('p.created_at', [$startUtc, $endUtc])
+            ->whereRaw("{$bucketExpr} <> 'excluded'")
+            ->distinct()
+            ->count('p.user_id');
+
+        $swapLinked = 0;
+        $driver = DB::connection()->getDriverName();
+        if ($driver !== 'sqlite'
+            && Schema::hasTable('user_fund_transactions')
+            && Schema::hasTable('blockchain_engine_stakes')) {
+            $swapWindowSql = $driver === 'pgsql'
+                ? "uft.created_at >= p.created_at - interval '30 days'"
+                : 'uft.created_at >= DATE_SUB(p.created_at, INTERVAL 30 DAY)';
+            $swapLinked = (int) DB::table('blockchain_participations as p')
+                ->join('blockchain_engine_stakes as s', function ($join): void {
+                    $join->on('s.stake_index', '=', 'p.stake_index')
+                        ->whereRaw('LOWER(s.wallet_address) = LOWER(p.wallet_address)')
+                        ->where('s.source_type', BlockchainEngineStake::SOURCE_WALLET_RACE);
+                })
+                ->whereBetween('p.created_at', [$startUtc, $endUtc])
+                ->whereExists(function ($q) use ($swapWindowSql): void {
+                    $q->selectRaw('1')
+                        ->from('user_fund_transactions as uft')
+                        ->whereColumn('uft.user_id', 'p.user_id')
+                        ->where('uft.type', UserFundTransaction::TYPE_RACE_COIN_SWAP)
+                        ->where('uft.direction', UserFundTransaction::DIR_IN)
+                        ->whereRaw('uft.created_at <= p.created_at')
+                        ->whereRaw($swapWindowSql);
+                })
+                ->count('p.id');
+        }
+
+        $total = $ico + $wallet + $part;
+
         return [
+            'total_usdt' => number_format($total, 2, '.', ''),
+            'stake_count' => $count,
+            'member_count' => $memberCount,
             'ico_usdt' => number_format($ico, 2, '.', ''),
             'wallet_race_usdt' => number_format($wallet, 2, '.', ''),
-            'other_usdt' => number_format($other, 2, '.', ''),
+            'participation_usdt' => number_format($part, 2, '.', ''),
+            'excluded_usdt' => number_format($excluded, 2, '.', ''),
+            'audit_all_usdt' => number_format($auditAll, 2, '.', ''),
+            'swap_stake_with_prior_swap' => $swapLinked,
         ];
     }
 

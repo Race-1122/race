@@ -43,6 +43,8 @@ class AdminMonthlyReportTest extends TestCase
         $this->assertSame('1', (string) $report['withdrawal']['request_count']);
         $this->assertSame('100.00', $report['withdrawal']['gross_usd']);
         $this->assertSame('89.00', $report['withdrawal']['paid_net_usd']);
+        $this->assertTrue($report['withdrawal']['list_reconciled']);
+        $this->assertSame('89.00', $report['withdrawal']['list_paid_net_usd']);
     }
 
     public function test_withdrawal_summary_skips_legacy_zero_gross_rows(): void

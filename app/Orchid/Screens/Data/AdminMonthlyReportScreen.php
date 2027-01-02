@@ -40,13 +40,14 @@ class AdminMonthlyReportScreen extends Screen
         $endDate = is_string($filter['end_date'] ?? null) ? trim((string) $filter['end_date']) : '';
 
         $search = trim((string) $request->input('search', ''));
-        $stakeChannel = (string) $request->input('stake_channel', 'all');
-        if (! in_array($stakeChannel, ['all', 'ico', 'wallet_race'], true)) {
-            $stakeChannel = 'all';
+        $stakeChannel = (string) $request->input('stake_channel', 'pure');
+        if (! in_array($stakeChannel, ['pure', 'all', 'ico', 'wallet_race'], true)) {
+            $stakeChannel = 'pure';
         }
         $listSource = match ($stakeChannel) {
             'ico' => BlockchainEngineStake::SOURCE_ICO,
             'wallet_race' => BlockchainEngineStake::SOURCE_WALLET_RACE,
+            'pure' => 'pure',
             default => null,
         };
 
@@ -181,9 +182,10 @@ class AdminMonthlyReportScreen extends Screen
                 Select::make('stake_channel')
                     ->title(__('Stake list filter'))
                     ->options([
-                        'all' => __('All stakes'),
-                        'ico' => __('ICO stakes'),
-                        'wallet_race' => __('RACE swap stakes'),
+                        'pure' => __('New deposits (ICO + swap stake)'),
+                        'all' => __('All engine stakes'),
+                        'ico' => __('ICO stakes only'),
+                        'wallet_race' => __('Swap → stake only'),
                     ]),
                 Input::make('search')
                     ->title(__('Search'))
@@ -220,7 +222,7 @@ class AdminMonthlyReportScreen extends Screen
                 'filter.start_date' => ['required', 'date'],
                 'filter.end_date' => ['required', 'date', 'after_or_equal:filter.start_date'],
                 'search' => ['nullable', 'string', 'max:120'],
-                'stake_channel' => ['nullable', 'string', 'in:all,ico,wallet_race'],
+                'stake_channel' => ['nullable', 'string', 'in:pure,all,ico,wallet_race'],
             ],
             [
                 'filter.end_date.after_or_equal' => __('End date must be on or after the start date.'),

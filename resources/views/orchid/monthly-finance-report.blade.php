@@ -11,9 +11,9 @@
             <div class="col-md-4">
                 <div class="card h-100 border-success">
                     <div class="card-body py-3">
-                        <div class="small text-muted text-uppercase">{{ __('Fund IN') }}</div>
+                        <div class="small text-muted text-uppercase">{{ __('New fund IN') }}</div>
                         <div class="fs-5 fw-semibold text-success">${{ $fund['stake_fund_usd'] }}</div>
-                        <div class="small">{{ $fund['stake_fund_rows'] }} {{ __('stakes') }}</div>
+                        <div class="small">{{ $fund['stake_fund_rows'] }} {{ __('stakes') }} · {{ __('not compounds') }}</div>
                     </div>
                 </div>
             </div>
