@@ -13,6 +13,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class DashboardLiveSwapWidget extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 0;

@@ -12,6 +12,8 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 
 class DashboardTotalStats extends StatsOverviewWidget
 {
+    protected ?string $pollingInterval = null;
+
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 2;

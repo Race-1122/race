@@ -41,4 +41,9 @@ if (! str_contains($dash, 'DashboardTodayStats')) {
     exit(1);
 }
 
+$domain = getenv('SESSION_DOMAIN') ?: '(unset)';
+if ($domain === 'null' || str_starts_with((string) $domain, '.')) {
+    fwrite(STDERR, "WARN: SESSION_DOMAIN should be empty on racenetwork.live (not \"null\" or .domain).\n");
+}
+
 fwrite(STDOUT, "OK — Filament admin dashboard/stakes/watch files present.\n");
