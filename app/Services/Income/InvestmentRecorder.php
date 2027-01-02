@@ -26,6 +26,7 @@ class InvestmentRecorder
 
     public function record(User $user, string $amountUsd, int $durationDays, string $paymentMethod = self::PAYMENT_USDT_WALLET): Investment
     {
+        \App\Support\BlockchainMode::assertInternalStakeCreateAllowed();
         \App\Support\BlockchainMode::assertReadOnlyRewards();
 
         $this->activation->assertCanPurchaseParticipation($user);

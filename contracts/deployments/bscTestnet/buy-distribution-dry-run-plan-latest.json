@@ -1,0 +1,27 @@
+{
+  "mode": "DRY_RUN",
+  "preparedAt": "2026-12-03T05:21:38.835Z",
+  "doNotBroadcast": true,
+  "economicModel": {
+    "formula": "netSwapUsdt = liquidityBps share of grossUsdt; RACE out quoted from netSwapUsdt only",
+    "sellUnaffected": true,
+    "defaultEnabled": false,
+    "percentages": "UNCONFIGURED — Multisig must set explicit bps summing to 10000 before enable"
+  },
+  "reuseMultisigV3": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e",
+  "preserveV2": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+  "preserveV2Ops": "0-21 do not cancel/execute",
+  "targetController": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+  "steps": [
+    "Deploy or reuse RaceSwapController bytecode with distribution (no auto-deploy here)",
+    "Multisig setDistributionConfig(bps, wallets) with wallets[0]=0x0 and sum(bps)=10000",
+    "Multisig setDistributionEnabled(true)",
+    "Verify getDistributionConfig on-chain",
+    "Smoke BUY internal + pancake on Testnet only after explicit approval"
+  ],
+  "sampleCalldataSelectors": {
+    "setDistributionConfig": "0x788ce440",
+    "setDistributionEnabled": "0x43bb18ff"
+  },
+  "note": "No percentages invented. No DRY_RUN=0. No ownership changes. No liquidity moves."
+}

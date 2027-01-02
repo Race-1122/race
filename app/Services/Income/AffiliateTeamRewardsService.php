@@ -25,7 +25,8 @@ class AffiliateTeamRewardsService
      */
     public function onWithdrawal(User $withdrawer, Withdrawal $withdrawal): string
     {
-        \App\Support\BlockchainMode::assertReadOnlyRewards();
+        // Cash-out Team Reward split (not ROI accrual). Must run even when rewards_engine
+        // is blockchain_only so mint-on-withdraw can settle the 10% fee pool in Laravel.
 
         $gross = number_format((float) $withdrawal->amount_usd, 2, '.', '');
         $feePool = $withdrawal->teamRewardUsd();

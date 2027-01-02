@@ -1,0 +1,64 @@
+{
+  "network": "bscTestnet",
+  "chainId": 97,
+  "rpc": "https://bsc-testnet.bnbchain.org",
+  "deployedAt": "2026-12-03T03:59:10.273Z",
+  "compiler": {
+    "solc": "0.8.22",
+    "optimizer": true,
+    "runs": 200,
+    "viaIR": true
+  },
+  "deployer": "0x275790B84dF9027C57c08249ac3d677b9B3d361a",
+  "multisigSigners": [
+    "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+    "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+    "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+    "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+    "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6"
+  ],
+  "feeRecipient": "0xa2FAeec08C63C713558f4ca4b111A5840A66dc15",
+  "authSigner": "0x014D5B284df1c4d9b6a65Fc24A40E67608dC2438",
+  "pancakeRouter": "0xD99D1c33F9fC3444f8101754aBC46c52416550D1",
+  "productionGatewayPolicy": "RaceSwapController ONLY — never GatewayDirect/USDTGateway",
+  "txs": {
+    "RaceMultiSigV2": "0xa278ee2a0236d3801830bf0bff2912f63be83e5c7b6475f1e6c52643c038c593",
+    "RaceCoinNext": "0x72ac50ca129646ab8a75a8295a83ecf9434032b5afcc2d8b66f1023a01299aef",
+    "MockERC20_USDT": "0x4f1edb36f09bac0a6250660ebcccb3613b0337e4d1228c32e6c4c36596ea5460",
+    "RaceInternalSwap": "0x350d747b3bd82d33301b7fe577122202b12cabc252deeae420a1de3bb692af53",
+    "RaceSwapController": "0x2d064d58b83f8c3d97eed802b5ef627450505b6608269a565e623d72663253c8",
+    "RaceIncomeVault": "0x39d4e9d8a188fee41e8233084b7b0e84aef33ae4451796a49d9706ac1afd1275"
+  },
+  "addresses": {
+    "RaceMultiSigV2": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+    "RaceCoinNext": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+    "MockERC20_USDT": "0xdDFc43DA62959cBE13A9f9301188bD520cC06138",
+    "RaceInternalSwap": "0xeb6598e89F824cFF7fd71cf8F0F6A41bbf231f38",
+    "RaceSwapController": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+    "RaceIncomeVault": "0x39F1DDf9d1d3c390E3398CbDa98E3e32Ab1dDE13",
+    "incomeVaultOwner": "0x275790B84dF9027C57c08249ac3d677b9B3d361a"
+  },
+  "notes": [
+    "Multisig 48h timelock required before setTradeGateway / setExecutor / setOfficialPair / setSystemUser.",
+    "Pancake officialPair NOT set at deploy — pancakeEnabled path disabled until Multisig configures."
+  ],
+  "tokenChecks": {
+    "totalSupply": "1000000000000000000000000",
+    "maxSupply": "150000000000000000000000000",
+    "initialMintOk": true,
+    "maxSupplyOk": true,
+    "multisigBalance": "1000000000000000000000000"
+  },
+  "pendingMultisigConfig": [
+    "race.setQuoteToken(usdt)",
+    "race.setFeeExempt(controller, true)",
+    "race.setFeeExempt(internal, true)",
+    "race.setTradeGateway(controller)",
+    "race.setTradingController(controller)",
+    "internal.setExecutor(controller)",
+    "internal.setFeeRecipient(feeRecipient)",
+    "optional: createPair + setOfficialPair + controller.setOfficialPair + setPancakeEnabled",
+    "IncomeVault.transferOwnership(multisig) then Multisig.acceptOwnership",
+    "Multisig.transfer RACE+USDT seed to InternalSwap via depositBoth path after funding user/deployer"
+  ]
+}

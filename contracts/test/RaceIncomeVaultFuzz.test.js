@@ -22,7 +22,7 @@ describe('RaceIncomeVault fuzz / invariants', function () {
         // Use Hardhat chain time — wall-clock Date.now() breaks after suite evm_increaseTime.
         const block = await ethers.provider.getBlock('latest');
         const deadline = Number(block.timestamp) + 86400;
-        return { vault, usdt, settlementSigner, userA, userB, chainId, incomeType, deadline };
+        return { vault, usdt, settlementSigner, pool, userA, userB, chainId, incomeType, deadline };
     }
 
     it('random credits and withdrawals preserve totals', async function () {
@@ -31,6 +31,7 @@ describe('RaceIncomeVault fuzz / invariants', function () {
         const credit = async (user, wholeUsd) => {
             const amount = ethers.parseEther(String(wholeUsd));
             const ref = ethers.id(`ref-${refIndex++}`);
+            await ctx.vault.connect(ctx.pool).depositLiquidity(amount);
             const sig = await signCredit(
                 ctx.settlementSigner,
                 await ctx.vault.getAddress(),
@@ -83,6 +84,7 @@ describe('RaceIncomeVault fuzz / invariants', function () {
             ref,
             ctx.deadline,
         );
+        await ctx.vault.connect(ctx.pool).depositLiquidity(amount);
         await ctx.vault.creditIncome(ctx.userA.address, amount, ctx.incomeType, ref, ctx.deadline, sigA);
         const sigB = await signCredit(
             ctx.settlementSigner,

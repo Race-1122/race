@@ -44,7 +44,12 @@ describe('RaceIncomeVault security', function () {
         };
     }
 
+    async function depositPending(ctx, amount) {
+        await ctx.vault.connect(ctx.pool).depositLiquidity(amount);
+    }
+
     async function creditUser(ctx, user, amount, referenceId = REF) {
+        await depositPending(ctx, amount);
         const sig = await signCredit(
             ctx.settlementSigner,
             await ctx.vault.getAddress(),
@@ -198,6 +203,7 @@ describe('RaceIncomeVault security', function () {
         const ctx = await deployFixture();
         await creditUser(ctx, ctx.user, ONE_USD, REF);
         const ref2 = ethers.id('ref-2');
+        await depositPending(ctx, ONE_USD);
         const sig = await signCredit(
             ctx.settlementSigner,
             await ctx.vault.getAddress(),
@@ -214,6 +220,7 @@ describe('RaceIncomeVault security', function () {
 
     it('10 double migration fails', async function () {
         const ctx = await deployFixture();
+        await depositPending(ctx, ONE_USD);
         const sig = await signMigrate(
             ctx.settlementSigner,
             await ctx.vault.getAddress(),
@@ -227,6 +234,27 @@ describe('RaceIncomeVault security', function () {
         await expect(
             ctx.vault.migrateIncome(ctx.user.address, ONE_USD, MIG, ctx.deadline, sig),
         ).to.be.revertedWithCustomError(ctx.vault, 'IncomeVault__DuplicateMigration');
+    });
+
+    it('10b non-pool cannot depositLiquidity; credit without pending reverts', async function () {
+        const ctx = await deployFixture();
+        await expect(ctx.vault.connect(ctx.attacker).depositLiquidity(ONE_USD)).to.be.revertedWithCustomError(
+            ctx.vault,
+            'IncomeVault__UnauthorizedPool',
+        );
+        const sig = await signCredit(
+            ctx.settlementSigner,
+            await ctx.vault.getAddress(),
+            ctx.chainId,
+            ctx.user.address,
+            ONE_USD,
+            ctx.incomeType,
+            REF,
+            ctx.deadline,
+        );
+        await expect(
+            ctx.vault.creditIncome(ctx.user.address, ONE_USD, ctx.incomeType, REF, ctx.deadline, sig),
+        ).to.be.revertedWithCustomError(ctx.vault, 'IncomeVault__InsufficientPendingLiquidity');
     });
 
     it('11 user cannot withdraw another user balance', async function () {
@@ -386,5 +414,39 @@ describe('RaceIncomeVault security', function () {
         );
         await ctx.vault.connect(ctx.user).withdraw(gross99, id99, [], ctx.deadline, s99.sig);
         expect(await ctx.usdt.balanceOf(ctx.user.address)).to.equal(net99);
+    });
+
+    it('24 pending liquidity withdraw + excess rescue cannot touch user outstanding', async function () {
+        const ctx = await deployFixture();
+        const credited = ethers.parseEther('50');
+        const extraPending = ethers.parseEther('30');
+        await creditUser(ctx, ctx.user, credited, ethers.id('cred-sol'));
+        await depositPending(ctx, extraPending);
+        expect(await ctx.vault.totalOutstanding()).to.equal(credited);
+
+        const status = await ctx.vault.getVaultStatus();
+        expect(status.solvent).to.equal(true);
+        expect(status.outstanding).to.equal(credited);
+        expect(status.pendingLiq).to.equal(extraPending);
+
+        await expect(
+            ctx.vault.connect(ctx.attacker).withdrawPendingLiquidity(ctx.attacker.address, extraPending),
+        ).to.be.revertedWithCustomError(ctx.vault, 'OwnableUnauthorizedAccount');
+
+        await ctx.vault.connect(ctx.owner).withdrawPendingLiquidity(ctx.pool.address, extraPending);
+        expect(await ctx.vault.pendingLiquidity()).to.equal(0n);
+        expect(await ctx.vault.incomeBalance(ctx.user.address)).to.equal(credited);
+        expect(await ctx.vault.totalOutstanding()).to.equal(credited);
+
+        // Donate dust USDT; rescue only excess above reserved outstanding.
+        await ctx.usdt.mint(await ctx.vault.getAddress(), ethers.parseEther('5'));
+        await expect(
+            ctx.vault.connect(ctx.owner).rescueExcessIncomeToken(ctx.admin.address, ethers.parseEther('6')),
+        ).to.be.revertedWithCustomError(ctx.vault, 'IncomeVault__InsufficientBalance');
+        await ctx.vault.connect(ctx.owner).rescueExcessIncomeToken(ctx.admin.address, ethers.parseEther('5'));
+        expect(await ctx.vault.incomeBalance(ctx.user.address)).to.equal(credited);
+        const after = await ctx.vault.getVaultStatus();
+        expect(after.solvent).to.equal(true);
+        expect(after.tokenBalance).to.equal(credited);
     });
 });

@@ -1,0 +1,28 @@
+{
+  "network": "bsc",
+  "chainId": 56,
+  "note": "NEW RACE (0xd1ae) wallet stake — old WRS/vault untouched",
+  "deployedAt": "2026-12-04T14:29:08.104Z",
+  "deployer": "0x4b6E78fe59dfFbC08a2b91048D2532eCFeF74aF6",
+  "owner": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "RaceWalletRaceStake": "0x9390F933cf0937D6Bd3C3404cc9F65F0076FaE51",
+  "RaceRewardVault": "0xd176EaF1cee3d3E1987bF0b51CdCdD181aA13a76",
+  "raceToken": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
+  "usdt": "0x55d398326f99059ff775485246999027b3197955",
+  "pancakeRouter": "0x10ED43C718714eb63d5aA57B78B54704E256024E",
+  "priceFeed": "0x67fDfEb529999369562cbFCb0836f69a12f715E1",
+  "maturityTreasury": "0xDFff662C7009a4FbFe12ee97b77b4f06a79Ae155",
+  "icoContract": "0x631C12254A98cC69516859fD43c4Da494F5073CA",
+  "claimEnabled": false,
+  "compoundReward": true,
+  "legacyUntouched": {
+    "RaceWalletRaceStake": "0xbcb76726D87e0c794Ae34BBf692c2D204eF9B29c",
+    "RaceRewardVault": "0xa59543817202fE2967be2B6e9EE081b765aE8958"
+  },
+  "env": {
+    "RACE_WALLET_STAKE_CONTRACT": "0x9390F933cf0937D6Bd3C3404cc9F65F0076FaE51",
+    "RACE_WALLET_STAKE_TOKEN": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
+    "RACE_WALLET_STAKE_REWARD_VAULT": "0xd176EaF1cee3d3E1987bF0b51CdCdD181aA13a76",
+    "RACE_WALLET_STAKE_LEGACY_CONTRACT": "0xbcb76726D87e0c794Ae34BBf692c2D204eF9B29c"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "generatedAt": "2026-12-03T03:36:24.021Z",
+  "chainId": 97,
+  "note": "PUBLIC ADDRESSES ONLY — secrets in contracts/.testnet-secrets/ and contracts/.env.testnet (gitignored)",
+  "addresses": {
+    "deployer": "0x275790B84dF9027C57c08249ac3d677b9B3d361a",
+    "multisigSigners": [
+      "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+      "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+      "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+      "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+      "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6"
+    ],
+    "feeRecipient": "0xa2FAeec08C63C713558f4ca4b111A5840A66dc15",
+    "swapAuthSigner": "0x014D5B284df1c4d9b6a65Fc24A40E67608dC2438",
+    "incomeLiquidityPool": "0x8df31B1854dD1B757bE75713E477702B547f3eD1",
+    "testUser": "0x335C4D0d34C1A8671c7643b39e44e7907CCBd0f1"
+  }
+}

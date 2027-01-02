@@ -91,6 +91,11 @@ class CommunityEngineStakeReadService
             ? BlockchainEngineStake::STATUS_WITHDRAWN
             : (string) $row->status;
 
+        $createdAtIso = $row->created_at?->toIso8601String();
+        $startedAtIso = ($startedAt !== null && $startedAt > 0)
+            ? \Carbon\Carbon::createFromTimestamp($startedAt)->toIso8601String()
+            : $createdAtIso;
+
         return [
             'stake_index' => (int) $row->stake_index,
             'ico_purchase_id' => $row->ico_purchase_id !== null ? (int) $row->ico_purchase_id : null,
@@ -103,6 +108,8 @@ class CommunityEngineStakeReadService
             'daily_rate_bps' => (int) $row->daily_rate_bps,
             'daily_roi_percent' => number_format((int) $row->daily_rate_bps / 100, 2, '.', ''),
             'started_at' => $startedAt,
+            'started_at_iso' => $startedAtIso,
+            'created_at' => $createdAtIso,
             'unlock_at' => $unlockAt,
             'source_type' => (string) $row->source_type,
             'withdrawn' => $withdrawn,

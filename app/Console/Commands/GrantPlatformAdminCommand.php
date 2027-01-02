@@ -2,20 +2,20 @@
 
 namespace App\Console\Commands;
 
+use App\Models\PlatformRole;
 use App\Models\User;
+use App\Support\PlatformPermissions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
-use Orchid\Platform\Models\Role;
-use Orchid\Support\Facades\Dashboard;
 
 class GrantPlatformAdminCommand extends Command
 {
     protected $signature = 'platform:grant-admin
                             {email? : User email to promote}
                             {--id= : User id instead of email}
-                            {--password= : Optional password to set for /admin login}';
+                            {--password= : Optional password to set for panel login}';
 
-    protected $description = 'Grant full Orchid admin permissions (and Admin role) to an existing user';
+    protected $description = 'Grant full Filament admin permissions (and Admin role) to an existing user';
 
     public function handle(): int
     {
@@ -25,9 +25,8 @@ class GrantPlatformAdminCommand extends Command
             return self::FAILURE;
         }
 
-        $user->forceFill([
-            'permissions' => Dashboard::getAllowAllPermission(),
-        ])->save();
+        $perms = PlatformPermissions::allGranted();
+        $user->forceFill(['permissions' => $perms])->save();
 
         if ($this->option('password')) {
             $user->forceFill([
@@ -39,31 +38,23 @@ class GrantPlatformAdminCommand extends Command
         $this->ensureAdminRole($user);
 
         $this->info("Admin access granted to {$user->email} (id {$user->id}).");
-        $this->line('Login at: '.url(config('platform.prefix', '/admin')));
-        $this->line('Required permissions: platform.data, platform.systems.users, platform.systems.roles (all granted).');
+        $this->line('Login at: '.PlatformPermissions::panelUrl().'/login');
 
         return self::SUCCESS;
     }
 
     private function ensureAdminRole(User $user): void
     {
-        $role = Role::query()->firstOrCreate(
+        $role = PlatformRole::query()->firstOrCreate(
             ['slug' => 'admin'],
             [
                 'name' => 'Admin',
-                'permissions' => Dashboard::getAllowAllPermission(),
+                'permissions' => PlatformPermissions::allGranted(),
             ],
         );
 
-        $role->forceFill([
-            'permissions' => Dashboard::getAllowAllPermission(),
-        ])->save();
-
-        if (method_exists($user, 'replaceRoles')) {
-            $user->replaceRoles([$role->id]);
-        } elseif (method_exists($user, 'roles')) {
-            $user->roles()->syncWithoutDetaching([$role->id]);
-        }
+        $role->forceFill(['permissions' => PlatformPermissions::allGranted()])->save();
+        $user->roles()->syncWithoutDetaching([$role->id]);
     }
 
     private function resolveUser(): ?User

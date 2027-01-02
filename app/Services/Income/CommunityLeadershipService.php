@@ -8,6 +8,7 @@ use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Support\RewardPlan;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
 
 class CommunityLeadershipService
 {
@@ -118,6 +119,26 @@ class CommunityLeadershipService
         return $out;
     }
 
+    /**
+     * Share of downline daily ROI that falls inside this rank's fixed team-business limit.
+     * L1 cap $2,000 with $2,500 team volume counts 2,000/2,500 of the staking ROI.
+     *
+     * @param  array<string, mixed>  $rank
+     */
+    private function fixedTeamVolumeRatio(int $leaderId, array $rank): string
+    {
+        $cap = number_format((float) ($rank['team_volume_usd'] ?? 0), 2, '.', '');
+        $actual = $this->downlineTeamVolumeUsd($leaderId);
+        if (bccomp($cap, '0', 2) <= 0 || bccomp($actual, '0', 2) <= 0) {
+            return '0.00000000';
+        }
+        if (bccomp($actual, $cap, 2) <= 0) {
+            return '1.00000000';
+        }
+
+        return bcdiv($cap, $actual, 8);
+    }
+
     public function estimatedDailyPayUsd(string $teamDailyRoiUsd, ?array $rankRow): string
     {
         if ($rankRow === null) {
@@ -158,6 +179,7 @@ class CommunityLeadershipService
         }
 
         $leaderLevel = (int) ($rank['level'] ?? 0);
+        $volumeRatio = $this->fixedTeamVolumeRatio($leaderId, $rank);
         $rank11 = RewardPlan::communityLeadershipRank11RequiredRank();
 
         // Rank 11 + direct Rank 11 → daily Rank 11 income stops; Royalty Achievement path.
@@ -179,7 +201,7 @@ class CommunityLeadershipService
         $legs = [];
 
         foreach ($context['children'][$leaderId] ?? [] as $legRootId) {
-            $legRoi = $context['subtree_daily_roi'][$legRootId] ?? '0.00';
+            $legRoi = bcmul((string) ($context['subtree_daily_roi'][$legRootId] ?? '0.00'), $volumeRatio, 2);
             if (bccomp($legRoi, '0', 2) <= 0) {
                 continue;
             }
@@ -396,13 +418,17 @@ class CommunityLeadershipService
         $directs = $this->qualifiedDirectCount($user->id);
         $current = $this->qualifyingRankRow($user->id, $self);
         $ranks = RewardPlan::communityLeadershipRanks();
-        $payoutContext = $this->buildPayoutContext();
-        $estimatedPayout = $this->calculateLeaderDailyPayout($user->id, $payoutContext);
+        // Do NOT call buildPayoutContext() here — full-network walk times out on live UI.
+        // Cron payout still uses the full context; member pages use a simple ROI × % estimate.
         $rank11 = RewardPlan::communityLeadershipRank11RequiredRank();
         $isRank11 = $current !== null && (int) ($current['level'] ?? 0) >= $rank11;
-        $hasTeamRank11 = $isRank11 && $this->hasQualifiedRank11Partner($user->id, $payoutContext);
-        $dailyBlockedByTeamRank11 = $hasTeamRank11
-            && RewardPlan::communityLeadershipRank11StopDailyWhenTeamHasRank11();
+        // Full network Rank-11 partner scan needs buildPayoutContext — skip on member UI.
+        $hasTeamRank11 = false;
+        $dailyBlockedByTeamRank11 = false;
+
+        $simpleEstimate = $current !== null
+            ? $this->dailyPayoutUsdForLeader((int) $user->id)
+            : '0.00';
 
         $ladder = [];
         foreach ($ranks as $row) {
@@ -413,6 +439,7 @@ class CommunityLeadershipService
             $teamMet = bccomp($team, number_format($needTeam, 2, '.', ''), 2) >= 0;
             $directMet = $directs >= $needDirect;
             $qualified = $selfMet && $teamMet && $directMet && $this->leadershipActivated($user->id);
+            $isCurrent = $current && (int) ($row['level'] ?? 0) === (int) ($current['level'] ?? 0);
 
             $ladder[] = [
                 'level' => (int) ($row['level'] ?? 0),
@@ -425,10 +452,8 @@ class CommunityLeadershipService
                 'live_team_daily_roi_usd' => (float) $teamDailyRoi,
                 'live_directs' => $directs,
                 'qualified' => $qualified,
-                'estimated_daily_pay_usd' => (float) ($qualified && $current && (int) ($row['level'] ?? 0) === (int) ($current['level'] ?? 0)
-                    ? $estimatedPayout['total']
-                    : '0.00'),
-                'is_current' => $current && (int) ($row['level'] ?? 0) === (int) ($current['level'] ?? 0),
+                'estimated_daily_pay_usd' => (float) ($qualified && $isCurrent ? $simpleEstimate : '0.00'),
+                'is_current' => $isCurrent,
             ];
         }
 
@@ -452,11 +477,11 @@ class CommunityLeadershipService
             'min_directs_required' => RewardPlan::communityLeadershipMinDirects(),
             'distribution_cycle_hours' => RewardPlan::communityLeadershipCycleHours(),
             'current_rank' => $current,
-            'estimated_daily_pay_usd' => (float) $estimatedPayout['total'],
-            'estimated_generation_gap_usd' => (float) $estimatedPayout['generation_gap_usd'],
-            'estimated_compression_usd' => (float) $estimatedPayout['compression_usd'],
-            'estimated_same_rank_usd' => (float) $estimatedPayout['same_rank_usd'],
-            'estimated_skip_level_usd' => (float) ($estimatedPayout['skip_level_usd'] ?? 0),
+            'estimated_daily_pay_usd' => (float) $simpleEstimate,
+            'estimated_generation_gap_usd' => 0.0,
+            'estimated_compression_usd' => 0.0,
+            'estimated_same_rank_usd' => 0.0,
+            'estimated_skip_level_usd' => 0.0,
             'ladder' => $ladder,
             'rank_11_monthly_bonus' => [
                 'enabled' => RewardPlan::communityLeadershipRank11MonthlyBonusEnabled(),
@@ -475,7 +500,7 @@ class CommunityLeadershipService
                 'at' => $last->created_at?->toIso8601String(),
                 'period' => is_array($last->meta) ? ($last->meta['period'] ?? null) : null,
             ] : null,
-            'payout_note' => 'Leadership = team daily ROI × rank % (ROI of ROI). '
+            'payout_note' => 'Leadership = staking ROI inside the rank’s fixed team business × rank %. '
                 .'Min '.RewardPlan::communityLeadershipMinDirects().' qualified directs. '
                 .'24-hour distribution cycle (income:pay-community-leadership). '
                 .'Generation gap when downline ranks are lower. '
@@ -493,22 +518,50 @@ class CommunityLeadershipService
     /**
      * Flattened live ledger for /leadership/live-data (not nested under `live`).
      *
+     * Intentionally does NOT call buildPayoutContext() — that walks every user and
+     * times out on live (blank/black page). Estimates use simple team ROI × rank %.
+     *
      * @return array<string, mixed>
      */
     public function liveDataPagePropsFor(User $user): array
     {
-        $p = $this->pagePropsFor($user);
-        $ladder = is_array($p['ladder'] ?? null) ? $p['ladder'] : [];
+        $self = $this->selfActiveHoldUsd($user->id);
+        $team = $this->downlineTeamVolumeUsd($user->id);
+        $teamDailyRoi = $this->downlineTeamDailyRoiUsd($user->id);
+        $directs = $this->qualifiedDirectCount($user->id);
+        $current = $this->qualifyingRankRow($user->id, $self);
+        $activated = $this->leadershipActivated($user->id);
+        $ranks = RewardPlan::communityLeadershipRanks();
+
+        $last = LedgerEntry::query()
+            ->production()
+            ->where('user_id', $user->id)
+            ->whereIn('entry_type', [
+                LedgerEntry::TYPE_COMMUNITY_LEADERSHIP,
+                LedgerEntry::TYPE_COMMUNITY_LEADERSHIP_SKIP,
+            ])
+            ->latest('id')
+            ->first(['amount_usd', 'created_at', 'meta']);
 
         $rows = [];
-        foreach ($ladder as $row) {
-            $needSelf = (float) ($row['required_self_hold_usd'] ?? 0);
-            $needTeam = (float) ($row['required_team_volume_usd'] ?? 0);
-            $liveSelf = (float) ($row['live_self_hold_usd'] ?? $p['self_hold_usd'] ?? 0);
-            $liveTeam = (float) ($row['live_team_volume_usd'] ?? $p['team_volume_usd'] ?? 0);
-            $needDirects = (int) ($row['required_directs'] ?? 0);
-            $liveDirects = (int) ($row['live_directs'] ?? $p['qualified_directs'] ?? 0);
+        foreach ($ranks as $row) {
+            $needSelf = (float) ($row['self_hold_usd'] ?? 0);
+            $needTeam = (float) ($row['team_volume_usd'] ?? 0);
+            $needDirects = (int) ($row['direct_required'] ?? 0);
+            $rewardPct = (float) ($row['reward_percent'] ?? 0);
             $level = (int) ($row['level'] ?? 0);
+            $liveSelf = (float) $self;
+            $liveTeam = (float) $team;
+            $selfMet = bccomp($self, number_format($needSelf, 2, '.', ''), 2) >= 0;
+            $teamMet = bccomp($team, number_format($needTeam, 2, '.', ''), 2) >= 0;
+            $directsMet = $directs >= $needDirects;
+            $qualified = $selfMet && $teamMet && $directsMet && $activated;
+            $isCurrent = $current !== null && (int) ($current['level'] ?? 0) === $level;
+
+            $estimated = '0.00';
+            if ($qualified && $isCurrent && $rewardPct > 0) {
+                $estimated = $this->dailyPayoutUsdForLeader((int) $user->id);
+            }
 
             $rows[] = [
                 'rank_code' => 'L'.$level,
@@ -518,31 +571,348 @@ class CommunityLeadershipService
                 'required_team_volume_usd' => $needTeam,
                 'live_team_volume_usd' => $liveTeam,
                 'required_directs' => $needDirects,
-                'live_directs' => $liveDirects,
-                'team_volume_percent' => (float) ($row['reward_percent'] ?? 0),
-                'estimated_earned_usd' => (float) ($row['estimated_daily_pay_usd'] ?? 0),
-                'self_hold_met' => $liveSelf >= $needSelf,
-                'team_volume_met' => $liveTeam >= $needTeam,
-                'directs_met' => $liveDirects >= $needDirects,
-                'qualified' => (bool) ($row['qualified'] ?? false),
-                'is_current' => (bool) ($row['is_current'] ?? false),
+                'live_directs' => $directs,
+                'team_volume_percent' => $rewardPct,
+                'estimated_earned_usd' => (float) $estimated,
+                'self_hold_met' => $selfMet,
+                'team_volume_met' => $teamMet,
+                'directs_met' => $directsMet,
+                'qualified' => $qualified,
+                'is_current' => $isCurrent,
             ];
         }
 
         return [
-            'program_name' => (string) ($p['program_name'] ?? 'Community Leadership'),
-            'live_self_hold_usd' => $p['self_hold_usd'] ?? '0.00',
-            'team_volume_usd' => $p['team_volume_usd'] ?? '0.00',
-            'team_daily_roi_usd' => $p['team_daily_roi_usd'] ?? '0.00',
-            'qualified_directs' => (int) ($p['qualified_directs'] ?? 0),
+            'program_name' => 'Community Leadership',
+            'team_ranked_members' => $this->teamRankLevelsFor((int) $user->id),
+            'live_self_hold_usd' => $self,
+            'team_volume_usd' => $team,
+            'team_daily_roi_usd' => $teamDailyRoi,
+            'qualified_directs' => $directs,
             'rows' => $rows,
             'closing' => [
                 'current_period' => $this->currentPeriodKey(),
-                'payout_period' => is_array($p['last_payout'] ?? null) ? ($p['last_payout']['period'] ?? null) : null,
-                'closing_note' => (string) ($p['payout_note'] ?? ''),
+                'payout_period' => is_array($last?->meta) ? ($last->meta['period'] ?? null) : null,
+                'closing_note' => 'Live ledger: self hold, team volume and directs per rank. '
+                    .'Estimated daily ≈ team daily ROI × rank % (simplified; full generation-gap runs on payout cron).',
                 'self_hold_lapsed' => false,
                 'lapse_message' => null,
             ],
+        ];
+    }
+
+    /**
+     * Downline members who hold a leadership rank, once each at their highest rank.
+     *
+     * @return list<array{member_number: string, level: int, rank: int}>
+     */
+    public function teamRankLevelsFor(int $userId): array
+    {
+        $byLevel = [];
+        $depthOf = [];
+        $activated = [];
+        $memberNumber = [];
+        $childrenOf = [];
+        $parentIds = [$userId];
+
+        for ($depth = 1; $depth <= 100 && count($depthOf) < ReferralTree::UNLIMITED_DEPTH_SAFETY_CAP; $depth++) {
+            if ($parentIds === []) {
+                break;
+            }
+
+            $children = User::query()
+                ->whereIn('referred_by', $parentIds)
+                ->get(['id', 'member_number', 'referred_by', 'participation_activated_at']);
+
+            if ($children->isEmpty()) {
+                break;
+            }
+
+            $next = [];
+            foreach ($children as $child) {
+                $id = (int) $child->id;
+                if ($id === $userId || isset($depthOf[$id])) {
+                    continue;
+                }
+                $depthOf[$id] = $depth;
+                $memberNumber[$id] = (string) ($child->member_number ?: $id);
+                $activated[$id] = $child->participation_activated_at !== null;
+                $parent = (int) $child->referred_by;
+                $childrenOf[$parent][] = $id;
+                $byLevel[$depth][] = $id;
+                $next[] = $id;
+            }
+            $parentIds = $next;
+        }
+
+        $ids = array_keys($depthOf);
+        if ($ids === []) {
+            return [];
+        }
+
+        $min = number_format(RewardPlan::participationQualifyingMinUsd(), 2, '.', '');
+        $selfHold = Investment::query()
+            ->whereIn('user_id', $ids)
+            ->where('status', Investment::STATUS_ACTIVE)
+            ->where('amount_usd', '>=', $min)
+            ->groupBy('user_id')
+            ->selectRaw('user_id, SUM(amount_usd) as total')
+            ->pluck('total', 'user_id');
+
+        $ownVolume = [];
+        foreach ($ids as $id) {
+            $ownVolume[$id] = 0.0;
+        }
+        foreach ($this->tree->stakeVolumeByUserId($ids) as $id => $total) {
+            $ownVolume[(int) $id] = (float) $total;
+        }
+
+        $teamVolume = [];
+        $sumTeam = function (int $id) use (&$sumTeam, &$teamVolume, $childrenOf, $ownVolume): float {
+            if (isset($teamVolume[$id])) {
+                return $teamVolume[$id];
+            }
+            $sum = 0.0;
+            foreach ($childrenOf[$id] ?? [] as $childId) {
+                $sum += ($ownVolume[$childId] ?? 0) + $sumTeam($childId);
+            }
+
+            return $teamVolume[$id] = $sum;
+        };
+
+        $directs = [];
+        foreach ($childrenOf as $parent => $childIds) {
+            $n = 0;
+            foreach ($childIds as $childId) {
+                if (! empty($activated[$childId])) {
+                    $n++;
+                }
+            }
+            $directs[(int) $parent] = $n;
+        }
+
+        $rankRules = RewardPlan::communityLeadershipRanks();
+        $rows = [];
+        ksort($byLevel);
+        foreach ($byLevel as $level => $memberIds) {
+            foreach ($memberIds as $id) {
+                $self = number_format((float) ($selfHold[$id] ?? 0), 2, '.', '');
+                $team = number_format($sumTeam($id), 2, '.', '');
+                $direct = (int) ($directs[$id] ?? 0);
+                $achieved = 0;
+                if ($direct >= RewardPlan::communityLeadershipMinDirects()) {
+                    foreach ($rankRules as $rule) {
+                        $needSelf = number_format((float) ($rule['self_hold_usd'] ?? 0), 2, '.', '');
+                        $needTeam = number_format((float) ($rule['team_volume_usd'] ?? 0), 2, '.', '');
+                        $needDirect = (int) ($rule['direct_required'] ?? 0);
+                        if (bccomp($self, $needSelf, 2) >= 0 && bccomp($team, $needTeam, 2) >= 0 && $direct >= $needDirect) {
+                            $achieved = (int) ($rule['level'] ?? 0);
+                        }
+                    }
+                }
+                if ($achieved >= 1 && $achieved <= 11) {
+                    $rows[] = [
+                        'member_number' => $memberNumber[$id] ?? (string) $id,
+                        'level' => (int) $level,
+                        'rank' => $achieved,
+                    ];
+                }
+            }
+        }
+
+        usort($rows, function (array $a, array $b): int {
+            return [$b['rank'], $a['level'], $a['member_number']] <=> [$a['rank'], $b['level'], $b['member_number']];
+        });
+
+        return $rows;
+    }
+
+    /**
+     * Same amount income:pay-community-leadership credits for this leader.
+     * Walks only this leader's downline, so the member page does not scan the whole network.
+     */
+    public function dailyPayoutUsdForLeader(int $leaderId): string
+    {
+        if (! $this->leadershipActivated($leaderId)) {
+            return '0.00';
+        }
+
+        return $this->calculateLeaderDailyPayout($leaderId, $this->scopedPayoutContext($leaderId))['total'];
+    }
+
+    /**
+     * @return array{
+     *     qual_rank: array<int, array<string, mixed>|null>,
+     *     children: array<int, list<int>>,
+     *     subtree_daily_roi: array<int, string>,
+     *     highest_qualified_in_subtree: array<int, array<string, mixed>|null>
+     * }
+     */
+    private function scopedPayoutContext(int $leaderId): array
+    {
+        $volumeChildren = [];
+        $payoutChildren = [];
+        $activatedDirects = [];
+        $ids = [];
+        $onPayout = [$leaderId => true];
+        $parentIds = [$leaderId];
+        $seen = [$leaderId => true];
+
+        for ($depth = 1; $depth <= 100 && count($seen) < ReferralTree::UNLIMITED_DEPTH_SAFETY_CAP; $depth++) {
+            if ($parentIds === []) {
+                break;
+            }
+
+            $batch = User::query()
+                ->whereIn('referred_by', $parentIds)
+                ->get(['id', 'referred_by', 'is_blocked', 'participation_activated_at']);
+
+            $parentIds = [];
+            foreach ($batch as $child) {
+                $id = (int) $child->id;
+                if ($id === $leaderId || isset($seen[$id])) {
+                    continue;
+                }
+                $seen[$id] = true;
+                $parent = (int) $child->referred_by;
+                if ($child->participation_activated_at !== null) {
+                    $activatedDirects[$parent] = ($activatedDirects[$parent] ?? 0) + 1;
+                }
+                $volumeChildren[$parent][] = $id;
+                $ids[] = $id;
+                $parentIds[] = $id;
+                if (! $child->is_blocked && ! empty($onPayout[$parent])) {
+                    $onPayout[$id] = true;
+                    $payoutChildren[$parent][] = $id;
+                }
+            }
+        }
+
+        $min = number_format(RewardPlan::participationQualifyingMinUsd(), 2, '.', '');
+        $selfHold = [];
+        $ownVolume = [];
+        $ownRoi = [];
+        foreach ($ids as $id) {
+            $selfHold[$id] = '0.00';
+            $ownVolume[$id] = '0.00';
+            $ownRoi[$id] = '0.00000000';
+        }
+
+        if ($ids !== []) {
+            foreach (Investment::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', Investment::STATUS_ACTIVE)
+                ->where('amount_usd', '>=', $min)
+                ->groupBy('user_id')
+                ->selectRaw('user_id, SUM(amount_usd) as total')
+                ->pluck('total', 'user_id') as $id => $total) {
+                $selfHold[(int) $id] = number_format((float) $total, 2, '.', '');
+            }
+
+            foreach ($this->tree->stakeVolumeByUserId($ids) as $id => $total) {
+                $ownVolume[(int) $id] = $total;
+            }
+
+            foreach (Investment::query()
+                ->whereIn('user_id', $ids)
+                ->where('status', Investment::STATUS_ACTIVE)
+                ->get(['user_id', 'amount_usd', 'roi_percent_daily']) as $investment) {
+                $dailyPct = (string) ($investment->roi_percent_daily ?? '0');
+                if (bccomp($dailyPct, '0', 4) <= 0) {
+                    continue;
+                }
+                $uid = (int) $investment->user_id;
+                $ownRoi[$uid] = bcadd(
+                    $ownRoi[$uid] ?? '0.00000000',
+                    bcmul((string) $investment->amount_usd, bcdiv($dailyPct, '100', 8), 8),
+                    8,
+                );
+            }
+        }
+
+        $teamVolume = [];
+        $sumTeam = function (int $id) use (&$sumTeam, &$teamVolume, $volumeChildren, $ownVolume): string {
+            if (isset($teamVolume[$id])) {
+                return $teamVolume[$id];
+            }
+            $sum = '0.00';
+            foreach ($volumeChildren[$id] ?? [] as $childId) {
+                $sum = bcadd($sum, $ownVolume[$childId] ?? '0.00', 2);
+                $sum = bcadd($sum, $sumTeam($childId), 2);
+            }
+
+            return $teamVolume[$id] = $sum;
+        };
+
+        $rankRules = RewardPlan::communityLeadershipRanks();
+        $minDirects = RewardPlan::communityLeadershipMinDirects();
+        $qualRank = [];
+        $assign = function (int $id) use ($selfHold, $sumTeam, $activatedDirects, $rankRules, $minDirects): ?array {
+            $directs = (int) ($activatedDirects[$id] ?? 0);
+            if ($directs < $minDirects) {
+                return null;
+            }
+            $self = $id === 0 ? '0.00' : ($selfHold[$id] ?? $this->selfActiveHoldUsd($id));
+            $team = $sumTeam($id);
+            $current = null;
+            foreach ($rankRules as $row) {
+                $needSelf = number_format((float) ($row['self_hold_usd'] ?? 0), 2, '.', '');
+                $needTeam = number_format((float) ($row['team_volume_usd'] ?? 0), 2, '.', '');
+                $needDirect = (int) ($row['direct_required'] ?? 0);
+                if (bccomp($self, $needSelf, 2) >= 0 && bccomp($team, $needTeam, 2) >= 0 && $directs >= $needDirect) {
+                    $current = $row;
+                }
+            }
+
+            return $current;
+        };
+
+        $leaderSelf = $this->selfActiveHoldUsd($leaderId);
+        $leaderTeam = $sumTeam($leaderId);
+        $leaderDirects = (int) ($activatedDirects[$leaderId] ?? 0);
+        $leaderRank = null;
+        if ($leaderDirects >= $minDirects) {
+            foreach ($rankRules as $row) {
+                $needSelf = number_format((float) ($row['self_hold_usd'] ?? 0), 2, '.', '');
+                $needTeam = number_format((float) ($row['team_volume_usd'] ?? 0), 2, '.', '');
+                $needDirect = (int) ($row['direct_required'] ?? 0);
+                if (bccomp($leaderSelf, $needSelf, 2) >= 0 && bccomp($leaderTeam, $needTeam, 2) >= 0 && $leaderDirects >= $needDirect) {
+                    $leaderRank = $row;
+                }
+            }
+        }
+        $qualRank[$leaderId] = $leaderRank;
+
+        foreach ($ids as $id) {
+            $qualRank[$id] = ! empty($onPayout[$id]) ? $assign($id) : null;
+        }
+
+        $subtreeDailyRoi = [];
+        $highestQualified = [];
+        $compute = function (int $id) use (&$compute, &$subtreeDailyRoi, &$highestQualified, $payoutChildren, $ownRoi, $qualRank): void {
+            if (isset($subtreeDailyRoi[$id])) {
+                return;
+            }
+            $sum = $ownRoi[$id] ?? '0.00000000';
+            $best = $this->rankWithUserId($id, $qualRank[$id] ?? null);
+            foreach ($payoutChildren[$id] ?? [] as $childId) {
+                $compute($childId);
+                $sum = bcadd($sum, $subtreeDailyRoi[$childId] ?? '0.00', 8);
+                $childBest = $highestQualified[$childId] ?? null;
+                if ($childBest !== null && ($best === null || (float) $childBest['reward_percent'] > (float) $best['reward_percent'])) {
+                    $best = $childBest;
+                }
+            }
+            $subtreeDailyRoi[$id] = number_format((float) $sum, 2, '.', '');
+            $highestQualified[$id] = $best;
+        };
+        $compute($leaderId);
+
+        return [
+            'qual_rank' => $qualRank,
+            'children' => $payoutChildren,
+            'subtree_daily_roi' => $subtreeDailyRoi,
+            'highest_qualified_in_subtree' => $highestQualified,
         ];
     }
 

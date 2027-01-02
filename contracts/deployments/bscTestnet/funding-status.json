@@ -1,0 +1,26 @@
+{
+  "checkedAt": "2026-12-03T03:58:20.929Z",
+  "address": "0x275790B84dF9027C57c08249ac3d677b9B3d361a",
+  "probes": [
+    {
+      "rpc": "https://bsc-testnet.bnbchain.org",
+      "chainId": 97,
+      "balWei": "100000000000000000",
+      "balTBNB": 0.1,
+      "nonce": 0
+    },
+    {
+      "rpc": "https://bsc-testnet-dataseed.bnbchain.org",
+      "chainId": 97,
+      "balWei": "100000000000000000",
+      "balTBNB": 0.1,
+      "nonce": 0
+    },
+    {
+      "rpc": "https://data-seed-prebsc-2-s1.binance.org:8545",
+      "error": "timeout"
+    }
+  ],
+  "independentFundedRpcs": 2,
+  "ready": true
+}

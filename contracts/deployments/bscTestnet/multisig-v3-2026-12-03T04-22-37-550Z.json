@@ -1,0 +1,36 @@
+{
+  "network": "bscTestnet",
+  "chainId": 97,
+  "deployedAt": "2026-12-03T04:22:37.550Z",
+  "deployer": "0x275790B84dF9027C57c08249ac3d677b9B3d361a",
+  "RaceMultiSigV3": "0x9015684e4ddE209e57AbC75d8147A813D770Cb4e",
+  "deployTx": "0xedf60eabbb3f9219d67491119cbfc6b1540803b39fb491fe7739e8a566d1d158",
+  "deployBlock": 146255973,
+  "gasUsed": "2275289",
+  "REQUIRED": "3",
+  "TIMELOCK": "0",
+  "signers": [
+    "0x256cc972D63C6f1CF249a28750fcf8d0873A8377",
+    "0x77333c375C6D4Db811E73B0473b07F057bc70F9D",
+    "0xDfcB7d191E18cA07F55aed9413eE00F699e9e233",
+    "0x02FFaC33DFD9617aB639E5f02F1B844DA9D63b5b",
+    "0xa37439d3DFF05fb7fe5120aFb7A9db7161ca22F6"
+  ],
+  "probes": {
+    "recorder": "0xD7b33A66F3265D05b5f591b95f409CEa07308432",
+    "recorderTx": "0x6daa62d93b63fd3165150862b8d22cafb5f4fb07151ad75acea9e7f6a0f130d4",
+    "pausable": "0x7C099975e9b715190cc4BE282b0702265F5295F8",
+    "pausableTx": "0x1be3e5320c73db8aa81bd68e8d650d141578f4a42eb946ebe5eec57aa6a082a2",
+    "mintMock": "0x749481127277F68F310064337B6E473591837C0D",
+    "mintMockTx": "0x7dba7b4a22a537342e572aa36ab4b5fdc766eb0f184008015c7c64bd0b20d641",
+    "governanceProbe": "0x938408e7431a295eA662B8852d7bBB3e44De0F07",
+    "governanceProbeTx": "0xe19e060d5ca8343958be0e2ee36a4fc655555c6a16a71f100842fd22f27ec8c0"
+  },
+  "liveV2Preserved": {
+    "address": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+    "operationCount": 22,
+    "executedCount": 0,
+    "note": "V3 deploy did not cancel/execute/modify V2 ops"
+  },
+  "migrationNote": "Token/Controller/InternalSwap/IncomeVault still authorize live V2 only. V3 does not control them until separate migration approval."
+}

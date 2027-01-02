@@ -1,0 +1,1 @@
+@include('filament.partials.multisig.ops-flow', get_defined_vars())

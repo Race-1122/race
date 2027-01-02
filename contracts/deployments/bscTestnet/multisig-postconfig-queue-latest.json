@@ -1,0 +1,133 @@
+{
+  "chainId": 97,
+  "queuedAt": "2026-12-03T04:11:08.391Z",
+  "multisig": "0x69e4635991aA37C9Aa819B4843361d8Ef4196B92",
+  "pair": "0xF910F6Af5f242E1857B6Fbd7435392E047924b13",
+  "factory": "0x6725F303b657a9451d8BA641348b6761A6CC7a17",
+  "createPairTx": "0xc5be987d92e97208ddefd5a0147da8c92796b21a24fc4b8cf76b2822012e7c85",
+  "seedRace": "50000000000000000000000",
+  "lpRace": "20000000000000000000000",
+  "note": "Execute after eta with execute-multisig-testnet-ops.js. Order matters for pause/fee tests.",
+  "queued": [
+    {
+      "label": "race_transfer_seed_deployer",
+      "id": "7",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443698",
+      "etaIso": "2026-12-05T04:08:18.000Z",
+      "submitTx": "0xe6a0678ae140e81535a968896f30e6740685888beb331255966e6efe9a26e9f2"
+    },
+    {
+      "label": "race_setOfficialPair",
+      "id": "8",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443710",
+      "etaIso": "2026-12-05T04:08:30.000Z",
+      "submitTx": "0xae4f9ade0215a76d594be4b73e8117f09d5f26739f27b5b4c5988b65cb91d8a2"
+    },
+    {
+      "label": "race_setFeeExempt_pair",
+      "id": "9",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443722",
+      "etaIso": "2026-12-05T04:08:42.000Z",
+      "submitTx": "0xbe248a957c47f69605122e5a31476832c8b383d85e70300a19b5fa493bda7606"
+    },
+    {
+      "label": "controller_setOfficialPair",
+      "id": "10",
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "eta": "1796443735",
+      "etaIso": "2026-12-05T04:08:55.000Z",
+      "submitTx": "0xcd0c73b42868889ba29b9a5aa66e23aca89402f4583e378e55cbec0769abc2ab"
+    },
+    {
+      "label": "controller_setPancakeEnabled",
+      "id": "11",
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "eta": "1796443749",
+      "etaIso": "2026-12-05T04:09:09.000Z",
+      "submitTx": "0xcc0789c1600ec371180768093f4cf8580a06ff88000bcbe223b25ac7c66bfb61"
+    },
+    {
+      "label": "race_setFeeRecipient",
+      "id": "12",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443765",
+      "etaIso": "2026-12-05T04:09:25.000Z",
+      "submitTx": "0x42766f2a188a9516a622744cd2aea5478231b2b670c815dc107e0b479eba7924"
+    },
+    {
+      "label": "race_setFeeBps_100",
+      "id": "13",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443780",
+      "etaIso": "2026-12-05T04:09:40.000Z",
+      "submitTx": "0x521299c444fc1ba4f1ee0435d77b92fb7bb68165d22966dc122fabebcfe48b25"
+    },
+    {
+      "label": "race_setTradeLimits_antibot",
+      "id": "14",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443794",
+      "etaIso": "2026-12-05T04:09:54.000Z",
+      "submitTx": "0x02d4c09bc759b31e4d35722fce62bce13ec0c3256228e6b113eea444b8ab8961"
+    },
+    {
+      "label": "race_setMinTradeInterval_30",
+      "id": "15",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443808",
+      "etaIso": "2026-12-05T04:10:08.000Z",
+      "submitTx": "0x40d4fbc85e585acfc98ea8052179d9688b5b8c570e6bcdf911fa7cd8d286fdd1"
+    },
+    {
+      "label": "race_setCircuit_low",
+      "id": "16",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443822",
+      "etaIso": "2026-12-05T04:10:22.000Z",
+      "submitTx": "0x61231e6bcaa5374295cdca97e59a97483823aa005ad636478713b95cbcfb3395"
+    },
+    {
+      "label": "vault_acceptOwnership",
+      "id": "17",
+      "target": "0x39F1DDf9d1d3c390E3398CbDa98E3e32Ab1dDE13",
+      "eta": "1796443835",
+      "etaIso": "2026-12-05T04:10:35.000Z",
+      "submitTx": "0x71da98b6abef20dc22f4490011c7603eab55ac8e8b57f82af3cbdc75859ff8f4"
+    },
+    {
+      "label": "controller_fullPause",
+      "id": "18",
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "eta": "1796443845",
+      "etaIso": "2026-12-05T04:10:45.000Z",
+      "submitTx": "0xba4dcdc17fce1d83f14a29defca3be27dd085d11f5523d3aeb3c60e580ce359e"
+    },
+    {
+      "label": "controller_unpause",
+      "id": "19",
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "eta": "1796443857",
+      "etaIso": "2026-12-05T04:10:57.000Z",
+      "submitTx": "0xdecd78c2daa43ee9d37b84b888b9f744bbec5c7ae5125c2570610e3dd79dc28c"
+    },
+    {
+      "label": "race_setFeeBps_0_restore",
+      "id": "20",
+      "target": "0x104C08d8A2D7dfd5cF054295addEeC4D6edAA1a5",
+      "eta": "1796443869",
+      "etaIso": "2026-12-05T04:11:09.000Z",
+      "submitTx": "0x14cb15e7230adf4fe2a05e02bc0442cd1dbc1b6b5443ec97247e18207ae7df2b"
+    },
+    {
+      "label": "controller_unpause_after_fullPause",
+      "id": "21",
+      "target": "0xce99d7609CF8410a52bD54dD2d6c0c962B9170ce",
+      "eta": "1796443928",
+      "etaIso": "2026-12-05T04:12:08.000Z",
+      "submitTx": "0xc3ed902104abc7332cf5730e4fa3f41646ecbf6461e8ceabb58128b5e1e04f57"
+    }
+  ]
+}

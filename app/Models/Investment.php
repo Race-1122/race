@@ -4,25 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class Investment extends Model
 {
-    use AsSource;
-    use Filterable;
 
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'user_id',
-        'amount_usd',
-        'status',
-        'next_roi_at',
-        'created_at',
-    ];
 
     public const STATUS_ACTIVE = 'active';
 
@@ -65,6 +53,22 @@ class Investment extends Model
             'holding_completed_at' => 'datetime',
             'rollover_count' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Investment $investment): void {
+            if ($investment->next_roi_at !== null) {
+                return;
+            }
+            if ($investment->status !== self::STATUS_ACTIVE) {
+                return;
+            }
+            if ($investment->roi_percent_daily === null || bccomp((string) $investment->roi_percent_daily, '0', 4) <= 0) {
+                return;
+            }
+            $investment->next_roi_at = now();
+        });
     }
 
     public function user(): BelongsTo

@@ -309,7 +309,7 @@
 </div>
 
 <p class="mt-2 mb-0">
-    <a class="btn btn-primary btn-sm" href="{{ route('platform.data.blockchain-stakes') }}">{{ __('Open stake list + search') }}</a>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route('platform.data.contracts-watch') }}">{{ __('Contracts detail') }}</a>
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route('platform.data.ico-contract') }}">{{ __('ICO deposit / start phase') }}</a>
+    <x-filament::button tag="a" size="sm" :href="\App\Filament\Pages\Data\DataBlockchainStakesPage::getUrl()">{{ __('Open stake list + search') }}</x-filament::button>
+    <x-filament::button tag="a" size="sm" color="gray" :href="\App\Filament\Pages\Data\DataContractWatchPage::getUrl()">{{ __('Contracts detail') }}</x-filament::button>
+    <x-filament::button tag="a" size="sm" color="gray" :href="\App\Filament\Pages\Data\DataIcoContractPage::getUrl()">{{ __('ICO deposit / start phase') }}</x-filament::button>
 </p>

@@ -53,7 +53,30 @@ function encodeSwapSupportingFee(amountIn, amountOutMin, path, to, deadline) {
 }
 
 async function ethCall({ to, data, rpcUrl }) {
-    if (typeof window !== 'undefined' && getWalletProvider()) {
+    async function viaRpc() {
+        if (!rpcUrl) return null;
+        try {
+            const response = await fetch(rpcUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    jsonrpc: '2.0',
+                    id: 1,
+                    method: 'eth_call',
+                    params: [{ to, data }, 'latest'],
+                }),
+            });
+            if (!response.ok) return null;
+            const payload = await response.json();
+            if (payload?.error) return null;
+            return payload?.result || '0x0';
+        } catch {
+            return null;
+        }
+    }
+
+    async function viaWallet() {
+        if (typeof window === 'undefined' || !getWalletProvider()) return null;
         try {
             const result = await walletRequest({
                 method: 'eth_call',
@@ -61,26 +84,12 @@ async function ethCall({ to, data, rpcUrl }) {
             });
             return result || '0x0';
         } catch {
-            // fall through to public RPC
+            return null;
         }
     }
 
-    if (!rpcUrl) {
-        return '0x0';
-    }
-
-    const response = await fetch(rpcUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: 1,
-            method: 'eth_call',
-            params: [{ to, data }, 'latest'],
-        }),
-    });
-    const payload = await response.json();
-    return payload?.result || '0x0';
+    // Prefer public BSC RPC — wallet eth_call often POSTs to the page URL (/swap → 405).
+    return (await viaRpc()) ?? (await viaWallet()) ?? '0x0';
 }
 
 function decodeUint256Array(hex) {
@@ -107,16 +116,16 @@ export function formatTokenWei(wei, decimals = 18, maxFraction = 6) {
     return fracStr ? `${whole}.${fracStr}` : String(whole);
 }
 
-/** RACE BEP-20 transfer fee (4%). Pancake getAmountsOut ignores this. */
+/** RACE BEP-20 sell fee (4%) when sending into the Pancake pair. Buys have no token tax. */
 export const RACE_TRANSFER_TAX_BPS = 400;
 
-export function applySlippage(amountOut, slippageBps = 100) {
+export function applySlippage(amountOut, slippageBps = 0) {
     const bps = BigInt(Math.max(0, Number(slippageBps) || 0));
     return (BigInt(amountOut) * (10000n - bps)) / 10000n;
 }
 
 /** After transfer tax, then slippage — use for RACE amountOutMin. */
-export function applyTransferTaxThenSlippage(amountOut, taxBps = RACE_TRANSFER_TAX_BPS, slippageBps = 100) {
+export function applyTransferTaxThenSlippage(amountOut, taxBps = RACE_TRANSFER_TAX_BPS, slippageBps = 0) {
     const taxed = applySlippage(amountOut, taxBps);
     return applySlippage(taxed, slippageBps);
 }
@@ -201,7 +210,7 @@ export async function swapExactTokens({
     tokenOut,
     amountIn,
     amountOutMin,
-    slippageBps = 100,
+    slippageBps = 0,
     deadlineSeconds = 1200,
     waitConfirmations = 3,
     /** When tokenOut is fee-on-transfer (RACE), shrink minOut by tax+slippage. */
@@ -227,7 +236,7 @@ export async function swapExactTokens({
     }
 
     if (minOut <= 0n) {
-        throw new Error('Swap quote is zero — check Pancake liquidity / amount.');
+        throw new Error('Swap quote is zero — check liquidity / amount.');
     }
 
     const deadline = BigInt(Math.floor(Date.now() / 1000) + deadlineSeconds);
@@ -254,56 +263,22 @@ export async function swapExactTokens({
     return txHash;
 }
 
-export async function buyRaceWithUsdt({
-    walletAddress,
-    router,
-    usdtContract,
-    raceToken,
-    amountUsd,
-    slippageBps,
-    deadlineSeconds,
-    rpcUrl,
-}) {
-    assertOfficialUsdtContract(usdtContract);
-    const amountIn = parseTokenAmount(amountUsd, 18);
-    return swapExactTokens({
-        walletAddress,
-        router,
-        tokenIn: usdtContract,
-        tokenOut: raceToken,
-        amountIn,
-        slippageBps,
-        deadlineSeconds,
-        // RACE out: pair → wallet takes 4% tax; minOut must allow that.
-        outputTransferTaxBps: RACE_TRANSFER_TAX_BPS,
-        rpcUrl,
-    });
+/**
+ * @deprecated Direct Pancake router swaps are disabled. Use RaceSwapController only.
+ */
+export async function buyRaceWithUsdt() {
+    throw new Error(
+        'Direct Pancake BUY is disabled. Configure RaceSwapController and use the Controller path.',
+    );
 }
 
-export async function sellRaceForUsdt({
-    walletAddress,
-    router,
-    usdtContract,
-    raceToken,
-    amountRace,
-    slippageBps,
-    deadlineSeconds,
-    rpcUrl,
-}) {
-    assertOfficialUsdtContract(usdtContract);
-    const amountIn = parseTokenAmount(amountRace, 18);
-    return swapExactTokens({
-        walletAddress,
-        router,
-        tokenIn: raceToken,
-        tokenOut: usdtContract,
-        amountIn,
-        slippageBps,
-        deadlineSeconds,
-        // RACE in: only ~96% hits the pair; quote from net.
-        inputTransferTaxBps: RACE_TRANSFER_TAX_BPS,
-        rpcUrl,
-    });
+/**
+ * @deprecated Direct Pancake router swaps are disabled. Use RaceSwapController only.
+ */
+export async function sellRaceForUsdt() {
+    throw new Error(
+        'Direct Pancake SELL is disabled. Configure RaceSwapController and use the Controller path.',
+    );
 }
 
 export function friendlySwapError(error) {

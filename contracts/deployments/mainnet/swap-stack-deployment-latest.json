@@ -1,0 +1,24 @@
+{
+  "network": "bsc",
+  "chainId": 56,
+  "deployedAt": "2026-12-03T18:28:00.145Z",
+  "deployer": "0x4b6E78fe59dfFbC08a2b91048D2532eCFeF74aF6",
+  "multisig": "0xd656Aba082159dC68E15F6Dabc07A8184edc4A39",
+  "raceToken": "0xd1ae6d32e57edc607dAE2C330952069c419bAe5E",
+  "usdt": "0x55d398326f99059fF775485246999027B3197955",
+  "pancakeRouter": "0x10ED43C718714eb63d5aA57B78B54704E256024E",
+  "internalSwap": "0x67fDfEb529999369562cbFCb0836f69a12f715E1",
+  "swapController": "0x8b2c7F98Cd117724F8aB8652FE00D58023732FAC",
+  "feeRecipient": "0x568B11c83A104c81c70cde58cCdbF4aa9c97b225",
+  "authSigner": "0x568B11c83A104c81c70cde58cCdbF4aa9c97b225",
+  "controllerDeployTx": "0x7a1403549ecd31f37c07204d41633f4e45ec19dfd86a3e0b7d3d4711f0f91131",
+  "multisigWiringCalldata": {
+    "setTradingController": "0x72a00c230000000000000000000000008b2c7f98cd117724f8ab8652fe00d58023732fac",
+    "setTradeGateway": "0xe338e1c80000000000000000000000008b2c7f98cd117724f8ab8652fe00d58023732fac",
+    "setExecutor": "0x1c3c0ea80000000000000000000000008b2c7f98cd117724f8ab8652fe00d58023732fac",
+    "setInternalFeeRecipient": "0xe74b981b000000000000000000000000568b11c83a104c81c70cde58ccdbf4aa9c97b225",
+    "warning": "Never setTradeGateway(RaceSwapGatewayDirect). Pancake officialPair on Controller remains unset until listing readiness."
+  },
+  "tradeGateway": "PENDING_MULTISIG_setTradeGateway(controller)",
+  "note": "MAINNET — post-deploy: run scripts/verify-swap-stack-mainnet.js after Multisig wiring"
+}

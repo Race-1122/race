@@ -5,17 +5,21 @@
     $catalog = $catalog ?? [];
     $readiness = $readiness ?? [];
     $labels = [
-        'race_token' => 'Race token',
+        'race_token' => 'Race token (V3)',
+        'swap_controller' => 'Swap controller',
+        'internal_swap' => 'Internal swap vault',
+        'income_module' => 'Income module (RACE mint)',
         'race_ico' => 'RaceICO (sale)',
         'ico_contract' => 'ICO Contract (reserve)',
         'ico_admin_wallet' => 'ICO admin wallet',
         'community_engine' => 'Community Engine (staking)',
+        'wallet_race_stake' => 'Wallet RACE stake',
         'reward_vault' => 'Reward Vault',
         'income_hold' => 'Income hold',
         'reward_price_oracle' => 'Reward price oracle',
         'usdt' => 'USDT',
         'pancake_router' => 'Pancake router',
-        'multisig' => 'MultiSig 3-of-5',
+        'multisig' => 'MultiSig V3 3-of-5',
         'treasury' => 'Company treasury',
         'development_treasury' => 'Development treasury',
         'marketing_treasury' => 'Marketing treasury',
@@ -29,8 +33,8 @@
     <p class="mb-0 small text-muted">
         {{ ($live['rpc_ok'] ?? false) ? __('Live RPC snapshot — read-only.') : __('RPC snapshot unavailable. Check BSC_RPC_URL.') }}
         · <a href="{{ $explorer }}" target="_blank" rel="noopener">{{ __('Block explorer') }}</a>
-        · <a href="{{ route('platform.data.blockchain-overview') }}">{{ __('ICO + stakes overview') }}</a>
-        · <a href="{{ route('platform.data.ico-contract') }}">{{ __('Start ICO / deposit / withdraw') }}</a>
+        · <a href="{{ \App\Filament\Pages\Data\DataBlockchainOverviewPage::getUrl() }}">{{ __('ICO + stakes overview') }}</a>
+        · <a href="{{ \App\Filament\Pages\Data\DataIcoContractPage::getUrl() }}">{{ __('Start ICO / deposit / withdraw') }}</a>
     </p>
 </div>
 

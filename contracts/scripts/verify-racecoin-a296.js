@@ -1,6 +1,5 @@
 /**
- * Verify live RaceCoin 0xa2968344… (2026-09-26 deploy) on Sourcify + BscScan.
- * Comments in RaceCoin.sol are English-only (required before verify).
+ * Verify live RaceCoin V3 on Sourcify + BscScan.
  *
  *   cd contracts
  *   npx hardhat compile
@@ -13,7 +12,7 @@ loadContractsEnv();
 
 const CHAIN_ID = 56;
 const SOURCIFY = 'https://sourcify.dev/server';
-const ADDRESS = '0xa29683442d9221Df0Eb7AFF3932c1E165FFa93EB';
+const ADDRESS = '0xd1ae6d32e57edc607dAE2C330952069c419bAe5E';
 const DEPLOYER = '0x2a797d98E05444D84238748E23Dec4dbAc0A5C5c';
 const ARGS = [DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER, DEPLOYER];
 const FQN = 'src/RaceCoin.sol:RaceCoin';

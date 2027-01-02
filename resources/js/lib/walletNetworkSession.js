@@ -75,7 +75,7 @@ function chainDisplayName(chainId) {
 }
 
 function trustManualHint() {
-    return 'Trust menu → Network → BNB Smart Chain choose karo, phir yahan Switch dabao. Disclaimer aaye to Terms tick + Confirm.';
+    return 'Trust menu → Network → choose BNB Smart Chain, then tap Switch here. If a disclaimer appears, tick Terms and Confirm.';
 }
 
 function messageFor(status, extra = snapshot) {

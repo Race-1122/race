@@ -88,17 +88,30 @@ contract RaceRewardVault is Ownable, ReentrancyGuard, IRaceRewardVault {
     }
 
     /**
-     * @notice Authorized payer mint. User income → IncomeHold. Engine `to` (compound) still mints to Engine.
+     * @notice Authorized payer payout. Prefer vault balance (funded mode for new RaceCoin);
+     *         else mint (legacy RaceCoin minter). User income → IncomeHold when wired.
+     *         Engine/WRS `to` (compound) pays into the stake contract itself.
      */
     function pay(address to, uint256 raceAmount) external onlyPayer nonReentrant {
         require(to != address(0), "RaceRewardVault: zero recipient");
         require(raceAmount > 0, "RaceRewardVault: zero pay");
 
-        if (incomeHold != address(0) && to != engine && !isPayer[to]) {
-            IRaceMintable(address(raceToken)).mint(incomeHold, raceAmount);
-            IRaceIncomeHold(incomeHold).credit(to, raceAmount);
+        bool toHold = incomeHold != address(0) && to != engine && !isPayer[to];
+        address recipient = toHold ? incomeHold : to;
+        uint256 bal = raceToken.balanceOf(address(this));
+
+        if (bal >= raceAmount) {
+            raceToken.safeTransfer(recipient, raceAmount);
+            if (toHold) {
+                IRaceIncomeHold(incomeHold).credit(to, raceAmount);
+            }
         } else {
-            IRaceMintable(address(raceToken)).mint(to, raceAmount);
+            if (toHold) {
+                IRaceMintable(address(raceToken)).mint(incomeHold, raceAmount);
+                IRaceIncomeHold(incomeHold).credit(to, raceAmount);
+            } else {
+                IRaceMintable(address(raceToken)).mint(to, raceAmount);
+            }
         }
         emit Paid(to, raceAmount);
     }

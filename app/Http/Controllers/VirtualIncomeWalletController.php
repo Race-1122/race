@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\IncomeWalletTransaction;
+use App\Services\Income\RaceCoinService;
 use App\Services\Income\VirtualIncomeWalletService;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -26,6 +27,12 @@ class VirtualIncomeWalletController extends Controller
                 'type_label' => self::labelForType($row->type),
                 'direction' => $row->direction,
                 'amount' => number_format((float) $row->amount, 4, '.', ''),
+                'balance_before_usd' => $row->balance_before_usd !== null
+                    ? number_format((float) $row->balance_before_usd, 4, '.', '')
+                    : null,
+                'balance_after_usd' => $row->balance_after_usd !== null
+                    ? number_format((float) $row->balance_after_usd, 4, '.', '')
+                    : null,
                 'asset' => $row->asset,
                 'status' => $row->status,
                 'source_reference' => $row->source_reference,
@@ -38,13 +45,32 @@ class VirtualIncomeWalletController extends Controller
         return Inertia::render('VirtualIncomeWallet', [
             'summary' => $summary,
             'history' => $history,
+            'race_price_usd' => (static function (): string {
+                $svc = app(RaceCoinService::class);
+                try {
+                    return $svc->formattedLiveSwapPriceUsd(8);
+                } catch (\Throwable) {
+                    return $svc->formattedPriceUsd(8);
+                }
+            })(),
             'rewards_engine' => (string) config('blockchain.rewards_engine', 'hybrid'),
             'blockchain_only' => \App\Support\BlockchainMode::blockchainOnly(),
             'on_chain_income' => [
-                'enabled' => (bool) config('income_vault.enabled'),
+                'enabled' => (bool) config('income_vault.enabled')
+                    || (bool) config('race_income_mint.enabled'),
                 'authoritative' => (bool) config('income_vault.authoritative_balance'),
-                'contract' => config('income_vault.contract_address'),
-                'settlement_token' => config('income_vault.settlement_token'),
+                'contract' => (string) (
+                    config('blockchain.contracts.income_module')
+                    ?: config('race_income_mint.income_module')
+                    ?: config('income_vault.contract_address')
+                ),
+                'settlement_token' => (string) (
+                    config('blockchain.contracts.race_token')
+                    ?: config('race_income_mint.race_token')
+                    ?: config('income_vault.settlement_token')
+                ),
+                'via_income_module' => trim((string) config('blockchain.contracts.income_module', '')) !== '',
+                'mint_on_withdraw' => (bool) config('race_income_mint.enabled'),
             ],
             'on_chain_history' => $this->onChainHistory($user),
         ]);

@@ -5,13 +5,9 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class SupportTicket extends Model
 {
-    use AsSource;
-    use Filterable;
 
     public const STATUS_OPEN = 'open';
 
@@ -24,12 +20,6 @@ class SupportTicket extends Model
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'token',
-        'status',
-        'created_at',
-    ];
 
     protected $fillable = [
         'user_id',

@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class UserFundTransaction extends Model
 {
+
+    /**
+     * @var list<string>
+     */
+
     public const TYPE_ICO_STAKE = 'ico_stake';
 
     public const TYPE_ENGINE_STAKE = 'engine_stake';
