@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Data;
 
+use App\Filament\Pages\MultisigControlCenter;
 use App\Services\Blockchain\BscJsonRpcClient;
 use App\Services\Blockchain\RaceCoinDirectMintService;
 use App\Support\RaceErc20Calldata;
@@ -14,6 +15,11 @@ use Filament\Notifications\Notification;
 class DataIncomeMinterPage extends DataBridgePage
 {
     protected static ?string $slug = 'income-minter-multisig';
+
+    public function mount(): void
+    {
+        redirect()->to(MultisigControlCenter::getUrl());
+    }
 
     protected function orchidView(): string
     {

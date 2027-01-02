@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Data;
 
+use App\Filament\Pages\MultisigControlCenter;
 use App\Services\Blockchain\BscJsonRpcClient;
 use App\Support\RaceErc20Calldata;
 /**
@@ -13,6 +14,11 @@ use App\Support\RaceErc20Calldata;
 class DataStakeFeeExemptPage extends DataBridgePage
 {
     protected static ?string $slug = 'stake-fee-exempt-multisig';
+
+    public function mount(): void
+    {
+        redirect()->to(MultisigControlCenter::getUrl());
+    }
 
     protected function orchidView(): string
     {

@@ -2,7 +2,9 @@
     <x-filament::section class="mb-6">
         <x-slot name="heading">{{ __('Multisig V3 control center') }}</x-slot>
         <x-slot name="description">
-            {{ __('Har tool page par wallet connect → Prepare (jahan form ho) → Submit → Confirm (2 aur alag signers) → Execute. Site kabhi auto Multisig move nahi karti.') }}
+            {{ __('Pause / unpause / freeze / token / swap / treasury / wiring — saari Multisig chain ops YAHIN se. Pool add/remove/set price → ') }}
+            <a href="{{ $liquidity_hub_url }}" class="text-primary-600 dark:text-primary-400 underline">{{ __('Liquidity hub') }}</a>
+            {{ __(' (alag page).') }}
         </x-slot>
         <div class="flex flex-wrap gap-2 text-xs">
             <x-filament::badge color="warning">3-of-5</x-filament::badge>

@@ -14,30 +14,19 @@ use App\Filament\Pages\Data\DataChangeSponsorPage;
 use App\Filament\Pages\Data\DataContractWatchPage;
 use App\Filament\Pages\Data\DataIcoContractPage;
 use App\Filament\Pages\Data\DataIncomeJobsPage;
-use App\Filament\Pages\Data\DataIncomeMinterPage;
 use App\Filament\Pages\Data\DataIncomeRaceSettlePage;
 use App\Filament\Pages\Data\DataIncomeSettingsPage;
 use App\Filament\Pages\Data\DataMemberPopupPage;
 use App\Filament\Pages\Data\DataMemberWithdrawalsPage;
 use App\Filament\Pages\Data\DataMultisigFundsPage;
 use App\Filament\Pages\Data\DataRaceFeeWalletsPage;
-use App\Filament\Pages\Data\DataStakeFeeExemptPage;
 use App\Filament\Pages\Data\DataStakesHubPage;
 use App\Filament\Pages\Data\DataTeamStructurePage;
 use App\Filament\Pages\Data\DataTreasuryPage;
 use App\Filament\Pages\Data\DataUserFullDataListPage;
 use App\Filament\Pages\Data\DataUserWalletsPage;
 use App\Filament\Pages\Data\DataLendingUsersPage;
-use App\Filament\Pages\Multisig\AddLiquidityPage;
-use App\Filament\Pages\Multisig\MultisigBuyDistributionPage;
-use App\Filament\Pages\Multisig\MultisigIncomeOpsPage;
-use App\Filament\Pages\Multisig\MultisigLiquidityPage;
-use App\Filament\Pages\Multisig\MultisigPausePage;
-use App\Filament\Pages\Multisig\MultisigSetPricePage;
-use App\Filament\Pages\Multisig\MultisigSwapOpsPage;
-use App\Filament\Pages\Multisig\MultisigTokenOpsPage;
-use App\Filament\Pages\Multisig\MultisigV3GoLivePage;
-use App\Filament\Pages\Multisig\MultisigWithdrawFundsPage;
+use App\Filament\Pages\LiquidityControlCenter;
 use App\Filament\Pages\MultisigControlCenter;
 use App\Filament\Pages\StakesOverview;
 use App\Filament\Pages\WatchPanel;
@@ -76,7 +65,12 @@ final class AdminMenuCatalog
                 self::item(__('RACE fee wallets'), __('Fee recipient / ICO admin wallets list'), DataRaceFeeWalletsPage::getUrl(), __('read'), ['platform.data']),
                 self::item(__('Multisig funds (legacy view)'), __('Multisig balance summary screen'), DataMultisigFundsPage::getUrl(), __('read'), ['platform.data']),
             ]),
-            self::section(__('Multisig V3'), self::multisigItems()),
+            self::section(__('Liquidity (pool)'), [
+                self::item(__('Liquidity hub'), __('Add LP (admin wallet) + Multisig set price / remove'), LiquidityControlCenter::getUrl(), __('hub only'), ['platform.data']),
+            ]),
+            self::section(__('Multisig V3'), [
+                self::item(__('Multisig control center'), __('Pause / token / swap / treasury / wiring — saari Multisig ops yahan'), MultisigControlCenter::getUrl(), __('hub only · 3/5'), ['platform.data']),
+            ]),
             self::section(__('Members'), [
                 self::item(__('Team structure'), __('Search members, sponsor, direct team'), DataTeamStructurePage::getUrl(), __('search + withdraw on/off'), ['platform.data', 'platform.watch']),
                 self::item(__('Change team structure'), __('Move member under new sponsor'), DataChangeSponsorPage::getUrl(), __('write tree'), ['platform.data']),
@@ -87,9 +81,9 @@ final class AdminMenuCatalog
             ]),
             self::section(__('Money & income'), [
                 self::item(__('Admin deposit'), __('Manual credit member wallet'), DataAdminDepositPage::getUrl(), __('ledger write'), ['platform.data']),
-                self::item(__('Settle income as RACE'), __('Queue RACE settlement + Multisig'), DataIncomeRaceSettlePage::getUrl(), __('queue + complete'), ['platform.data']),
-                self::item(__('Income minter (Multisig)'), __('Poster / minter wiring txs'), DataIncomeMinterPage::getUrl(), __('Multisig 3/5'), ['platform.data']),
-                self::item(__('Stake 4% fee exempt (Multisig)'), __('On-chain fee exempt flags'), DataStakeFeeExemptPage::getUrl(), __('Multisig 3/5'), ['platform.data']),
+                self::item(__('Settle income as RACE'), __('Queue settlement; on-chain Multisig → control center'), DataIncomeRaceSettlePage::getUrl(), __('queue'), ['platform.data']),
+                self::item(__('Income minter wiring'), __('→ Multisig hub · Income / Poster'), MultisigControlCenter::getUrl(), __('3/5'), ['platform.data']),
+                self::item(__('Stake fee exempt'), __('→ Multisig hub · Token settings'), MultisigControlCenter::getUrl(), __('3/5'), ['platform.data']),
                 self::item(__('Member petrol withdrawals'), __('Admin member withdrawal tool'), DataMemberWithdrawalsPage::getUrl(), __('process'), ['platform.data']),
                 self::item(__('Treasury deposit address'), __('Site_settings deposit address'), DataTreasuryPage::getUrl(), __('save'), ['platform.data']),
             ]),
@@ -111,31 +105,6 @@ final class AdminMenuCatalog
                 self::item(__('Member popup'), __('Site-wide modal'), DataMemberPopupPage::getUrl(), __('save'), ['platform.data']),
             ]),
         ];
-    }
-
-    /**
-     * @return list<Item>
-     */
-    private static function multisigItems(): array
-    {
-        $hub = MultisigControlCenter::getUrl();
-        $items = [
-            self::item(__('Multisig Control Center'), __('Saari chain ops ka hub'), $hub, __('wallet 3/5'), ['platform.data']),
-        ];
-        foreach (MultisigAdminContext::hubPages() as $p) {
-            if (($p['url'] ?? '') === $hub) {
-                continue;
-            }
-            $items[] = self::item(
-                (string) $p['title'],
-                (string) $p['desc'],
-                (string) $p['url'],
-                __('Multisig + wallet'),
-                ['platform.data'],
-            );
-        }
-
-        return $items;
     }
 
     /**

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Multisig;
 
+use App\Filament\Pages\Liquidity\LiquidityToolPage;
 use App\Services\Blockchain\BscJsonRpcClient;
 use App\Support\MultisigAdminContext;
 use Illuminate\Http\Request;
@@ -12,7 +13,7 @@ use Filament\Notifications\Notification;
 /**
  * Multisig: InternalSwap.setPriceUsdtPerRace — user panel price yahi se aata hai.
  */
-class MultisigSetPricePage extends MultisigToolPage
+class MultisigSetPricePage extends LiquidityToolPage
 {
     public string $price = '';
 
@@ -43,7 +44,6 @@ protected function pageData(): array
             'storage_prefix' => 'race.ms.price',
             'page_title' => __('Set InternalSwap price (USDT per RACE)'),
             'page_note' => __('The user panel shows 0.05 because the on-chain priceUsdtPerRace is 0.05. Set the new rate from the Multisig.'),
-            'back_url' => \App\Filament\Pages\MultisigControlCenter::getUrl(),
         ]);
     }
 

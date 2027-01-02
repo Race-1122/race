@@ -3,7 +3,7 @@
 @endphp
 <div class="mb-4 flex flex-wrap items-center gap-2">
     <x-filament::button tag="a" :href="$back_url ?? $hub" color="gray" size="sm" icon="heroicon-o-arrow-left">
-        {{ __('Multisig hub') }}
+        {{ $back_label ?? __('Multisig hub') }}
     </x-filament::button>
     @if (! empty($extra_links) && is_array($extra_links))
         @foreach ($extra_links as $link)

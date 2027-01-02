@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace App\Support;
 
-use App\Filament\Pages\Multisig\AddLiquidityPage;
 use App\Filament\Pages\Multisig\MultisigBuyDistributionPage;
 use App\Filament\Pages\Multisig\MultisigIncomeOpsPage;
-use App\Filament\Pages\Multisig\MultisigLiquidityPage;
 use App\Filament\Pages\Multisig\MultisigPausePage;
-use App\Filament\Pages\Multisig\MultisigSetPricePage;
 use App\Filament\Pages\Multisig\MultisigSwapOpsPage;
 use App\Filament\Pages\Multisig\MultisigTokenOpsPage;
 use App\Filament\Pages\Multisig\MultisigV3GoLivePage;
@@ -83,32 +80,11 @@ final class MultisigAdminContext
                 'url' => MultisigPausePage::getUrl(),
             ],
             [
-                'group' => __('Treasury & pool'),
+                'group' => __('Treasury'),
                 'sort' => 20,
                 'title' => __('Withdraw funds'),
                 'desc' => __('Multisig → your wallet (RACE / USDT / BNB)'),
                 'url' => MultisigWithdrawFundsPage::getUrl(),
-            ],
-            [
-                'group' => __('Treasury & pool'),
-                'sort' => 21,
-                'title' => __('Add liquidity'),
-                'desc' => __('Deploy-admin wallet: RACE + USDT into InternalSwap (not Multisig)'),
-                'url' => AddLiquidityPage::getUrl(),
-            ],
-            [
-                'group' => __('Treasury & pool'),
-                'sort' => 22,
-                'title' => __('Set swap price'),
-                'desc' => __('Multisig setPriceUsdtPerRace — member panel rate'),
-                'url' => MultisigSetPricePage::getUrl(),
-            ],
-            [
-                'group' => __('Treasury & pool'),
-                'sort' => 23,
-                'title' => __('Withdraw liquidity'),
-                'desc' => __('Multisig withdrawLiquidity from vault'),
-                'url' => MultisigLiquidityPage::getUrl(),
             ],
             [
                 'group' => __('Token & swap'),

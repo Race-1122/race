@@ -40,6 +40,7 @@ abstract class MultisigToolPage extends Page
             [
                 'orchid_view' => $this->orchidView(),
                 'back_url' => MultisigControlCenter::getUrl(),
+                'back_label' => __('Multisig hub'),
             ],
         );
     }

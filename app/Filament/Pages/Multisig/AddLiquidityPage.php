@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Multisig;
 
+use App\Filament\Pages\Liquidity\LiquidityToolPage;
 use App\Services\Blockchain\BscJsonRpcClient;
+
 /**
  * Deploy-admin wallet adds RACE+USDT to InternalSwap (not Multisig).
  */
-class AddLiquidityPage extends MultisigToolPage
+class AddLiquidityPage extends LiquidityToolPage
 {
     protected static ?string $slug = 'add-liquidity';
 
@@ -26,7 +28,6 @@ protected function pageData(): array
             'live' => $live,
             'admin_wallet' => $live['admin'] ?: '0x4b6e78fe59dffbc08a2b91048d2532ecfef74af6',
             'page_title' => __('Add liquidity (RACE + USDT)'),
-            'back_url' => \App\Filament\Pages\MultisigControlCenter::getUrl(),
         ]);
     }
 

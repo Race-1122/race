@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Multisig;
 
+use App\Filament\Pages\Liquidity\LiquidityToolPage;
 use App\Support\MultisigAdminContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
@@ -12,7 +13,7 @@ use Filament\Notifications\Notification;
  * InternalSwap Multisig withdrawLiquidity (3-of-5).
  * Note: addLiquidity is deploy-admin only — not Multisig.
  */
-class MultisigLiquidityPage extends MultisigToolPage
+class MultisigLiquidityPage extends LiquidityToolPage
 {
     public string $to = '';
 
@@ -39,7 +40,6 @@ protected function pageData(): array
             'storage_prefix' => 'race.ms.liq',
             'page_title' => __('Liquidity withdraw'),
             'page_note' => __('Withdraw RACE/USDT from InternalSwap (Multisig only). addLiquidity is done from the deploy-admin wallet — not here.'),
-            'back_url' => \App\Filament\Pages\MultisigControlCenter::getUrl(),
         ]);
     }
 

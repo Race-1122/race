@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Concerns\AdminNavAccess;
+use App\Filament\Pages\LiquidityControlCenter;
 use App\Support\MultisigAdminContext;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -10,6 +11,8 @@ use Filament\Support\Icons\Heroicon;
 class MultisigControlCenter extends Page
 {
     use AdminNavAccess;
+
+    protected static ?string $slug = 'multisig-control-center';
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;
 
@@ -34,6 +37,7 @@ class MultisigControlCenter extends Page
         return array_merge(MultisigAdminContext::base(), [
             'pages' => MultisigAdminContext::hubPages(),
             'page_groups' => MultisigAdminContext::hubPageGroups(),
+            'liquidity_hub_url' => LiquidityControlCenter::getUrl(),
         ]);
     }
 }

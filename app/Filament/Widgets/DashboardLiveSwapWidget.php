@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Widgets;
 
-use App\Filament\Pages\Multisig\AddLiquidityPage;
-use App\Filament\Pages\Multisig\MultisigSetPricePage;
+use App\Filament\Pages\LiquidityControlCenter;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -43,7 +42,7 @@ class DashboardLiveSwapWidget extends AdminStatsOverviewWidget
                 ->description($contract !== '' ? substr($contract, 0, 10).'…' : __('RPC'))
                 ->descriptionIcon(Heroicon::OutlinedCurrencyDollar)
                 ->icon(Heroicon::OutlinedBanknotes)
-                ->url(AddLiquidityPage::getUrl()),
+                ->url(LiquidityControlCenter::getUrl()),
             Stat::make(__('RACE in pool'), $ok ? (string) $race : '—')
                 ->description(__('InternalSwap reserves'))
                 ->descriptionIcon(Heroicon::OutlinedCube)
@@ -52,7 +51,7 @@ class DashboardLiveSwapWidget extends AdminStatsOverviewWidget
                 ->description($ok ? __('Live contract') : ($snap['error'] ?? __('Unavailable')))
                 ->descriptionIcon(Heroicon::OutlinedArrowPathRoundedSquare)
                 ->icon(Heroicon::OutlinedChartBar)
-                ->url(MultisigSetPricePage::getUrl()),
+                ->url(LiquidityControlCenter::getUrl()),
         ];
     }
 }
