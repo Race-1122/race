@@ -171,7 +171,7 @@ return [
     |
     */
 
-  'secure' => filter_var(
+    'secure' => filter_var(
         env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
         FILTER_VALIDATE_BOOL,
     ),
