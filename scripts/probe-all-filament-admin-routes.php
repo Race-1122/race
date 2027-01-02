@@ -102,7 +102,8 @@ try {
                 if ($params === []) {
                     $page->mount();
                 } elseif ($params[0]->getName() === 'user' && $user instanceof User) {
-                    $page->mount($user);
+                    $type = $params[0]->getType();
+                    $page->mount($type && $type->getName() === User::class ? $user : $user->id);
                 }
             }
             if (method_exists($page, 'pageData')) {

@@ -33,8 +33,8 @@
     <p class="mb-0 small text-muted">
         {{ ($live['rpc_ok'] ?? false) ? __('Live RPC snapshot — read-only.') : __('RPC snapshot unavailable. Check BSC_RPC_URL.') }}
         · <a href="{{ $explorer }}" target="_blank" rel="noopener">{{ __('Block explorer') }}</a>
-        · <a href="{{ route('platform.data.blockchain-overview') }}">{{ __('ICO + stakes overview') }}</a>
-        · <a href="{{ route('platform.data.ico-contract') }}">{{ __('Start ICO / deposit / withdraw') }}</a>
+        · <a href="{{ \App\Filament\Pages\Data\DataBlockchainOverviewPage::getUrl() }}">{{ __('ICO + stakes overview') }}</a>
+        · <a href="{{ \App\Filament\Pages\Data\DataIcoContractPage::getUrl() }}">{{ __('Start ICO / deposit / withdraw') }}</a>
     </p>
 </div>
 

@@ -2,8 +2,8 @@
 
 namespace App\Services\Admin;
 
+use App\Filament\Pages\Data\DataUserFullDataListPage;
 use App\Models\User;
-use App\Support\PlatformPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -14,18 +14,21 @@ class AdminViewAsUserService
 
     public const SESSION_ADMIN_ID = 'admin_view_as_admin_id';
 
-    public function enter(User $admin, User $target): RedirectResponse
+    /**
+     * @return array{ok: bool, url?: string, message?: string}
+     */
+    public function tryEnter(User $admin, User $target): array
     {
         if (! $admin->hasAccess('platform.data')) {
-            abort(403);
+            return ['ok' => false, 'message' => __('Only full admins can log in as a member.')];
         }
 
         if ((int) $admin->id === (int) $target->id) {
-            return back()->with('warning', __('You are already signed in as that user.'));
+            return ['ok' => false, 'message' => __('You are already signed in as that user.')];
         }
 
         if ($this->isStaff($target)) {
-            return back()->with('warning', __('Cannot open an admin account in view-only member login.'));
+            return ['ok' => false, 'message' => __('Cannot open an admin account in view-only member login.')];
         }
 
         session([
@@ -40,7 +43,20 @@ class AdminViewAsUserService
             'target_member' => $target->member_number,
         ]);
 
-        return redirect()->route('dashboard')->with(
+        return [
+            'ok' => true,
+            'url' => route('dashboard'),
+        ];
+    }
+
+    public function enter(User $admin, User $target): RedirectResponse
+    {
+        $result = $this->tryEnter($admin, $target);
+        if (! $result['ok']) {
+            return back()->with('warning', $result['message'] ?? __('Could not log in.'));
+        }
+
+        return redirect()->to($result['url'])->with(
             'status',
             __('View-only: you can look, not change this account.'),
         );
@@ -58,7 +74,7 @@ class AdminViewAsUserService
             }
         }
 
-        return redirect()->to(PlatformPermissions::panelUrl().'/members')
+        return redirect()->to(DataUserFullDataListPage::getUrl())
             ->with('status', __('Returned to admin.'));
     }
 

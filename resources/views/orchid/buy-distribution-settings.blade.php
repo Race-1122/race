@@ -8,7 +8,7 @@
     <p class="small mb-2">
         {{ __('4 wallets set + Multisig Submit/Confirm/Execute + START/PAUSE — ek hi page:') }}
     </p>
-    <a class="btn btn-success" href="{{ route('platform.data.multisig-buy-distribution') }}">
+    <a class="btn btn-success" href="{{ \App\Filament\Pages\Multisig\MultisigBuyDistributionPage::getUrl() }}">
         {{ __('Open BUY 55/45 wallets') }}
     </a>
 </div>

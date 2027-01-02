@@ -9,5 +9,8 @@ namespace App\Filament\Widgets\Concerns;
  */
 trait DisablesWidgetPolling
 {
-    protected ?string $pollingInterval = null;
+    protected function getPollingInterval(): ?string
+    {
+        return null;
+    }
 }

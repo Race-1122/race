@@ -33,7 +33,7 @@ foreach ($panel->getPages() as $pageClass) {
         /** @var \Livewire\Component $page */
         $page = app($pageClass);
         if ($name === 'DataUserFullDataShowPage' && $user) {
-            $page->mount($user);
+            $page->mount($user->id);
         } elseif (method_exists($page, 'mount')) {
             $ref = new ReflectionMethod($page, 'mount');
             if ($ref->getNumberOfParameters() === 0) {

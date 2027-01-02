@@ -13,8 +13,13 @@
                 {{ __('Back to search') }}
             </x-filament::button>
             @if ($can_login_as ?? false)
-                <x-filament::button wire:click="loginAsViewOnly" size="sm" icon="heroicon-o-arrow-right-end-on-rectangle">
-                    {{ __('Login as member') }}
+                <x-filament::button
+                    wire:click="loginAsViewOnly"
+                    size="sm"
+                    icon="heroicon-o-arrow-right-end-on-rectangle"
+                    wire:confirm="{{ __('Open this member in view-only mode. You can look, not stake, withdraw, or change anything.') }}"
+                >
+                    {{ __('Login') }}
                 </x-filament::button>
             @endif
         </div>

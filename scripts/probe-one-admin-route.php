@@ -24,7 +24,7 @@ $role = PlatformRole::query()->firstOrCreate(
 $user?->roles()->syncWithoutDetaching([$role->id]);
 auth()->login($user);
 
-set_time_limit(45);
+set_time_limit(180);
 $t = microtime(true);
 try {
     $response = $app->handle(Illuminate\Http\Request::create($path, 'GET'));

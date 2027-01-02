@@ -17,7 +17,7 @@ class MultisigLiquidityPage extends LiquidityToolPage
 {
     public function mount(): void
     {
-        redirect()->to(AddLiquidityPage::getUrl().'#lp-withdraw');
+        $this->redirect(AddLiquidityPage::getUrl().'#lp-withdraw');
     }
 
     public string $to = '';

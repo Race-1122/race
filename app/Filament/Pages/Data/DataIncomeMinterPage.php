@@ -18,7 +18,7 @@ class DataIncomeMinterPage extends DataBridgePage
 
     public function mount(): void
     {
-        redirect()->to(MultisigControlCenter::getUrl());
+        $this->redirect(MultisigControlCenter::getUrl());
     }
 
     protected function orchidView(): string

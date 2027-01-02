@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages\Data;
 
+use App\Filament\Pages\Data\Concerns\LogsInAsMemberFromJanamkundli;
 use App\Models\User;
 use App\Support\MemberCode;
 use App\Services\Admin\AdminViewAsUserService;
 use App\Services\Admin\UserDossierService;
 use Filament\Notifications\Notification;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
-
 class DataUserFullDataShowPage extends DataBridgePage
 {
-    public User $user;
+    use LogsInAsMemberFromJanamkundli;
+
+    public int $userId;
 
     protected static ?string $slug = 'user-full-data/{user}';
 
@@ -33,47 +33,51 @@ class DataUserFullDataShowPage extends DataBridgePage
         return 'filament.partials.user-full-data-show';
     }
 
-    public function mount(User $user): void
+    public function mount(int $user): void
     {
-        $this->user = $user;
+        $this->userId = $user;
+    }
+
+    protected function member(): User
+    {
+        return User::query()->findOrFail($this->userId);
     }
 
     protected function pageData(): array
     {
-        $dossier = app(UserDossierService::class)->summarize($this->user);
+        $user = $this->member();
+        $dossier = app(UserDossierService::class)->summarize($user);
 
         $admin = auth()->user();
 
         return [
-            'user' => $this->user,
+            'user' => $user,
             'dossier' => $dossier,
-            'member_label' => MemberCode::format($this->user->member_number),
-            'withdrawal_disabled_flag' => (bool) $this->user->withdrawals_disabled,
-            'show_user_id' => $this->user->id,
-            'can_login_as' => $admin?->hasAccess('platform.data') === true,
+            'member_label' => MemberCode::format($user->member_number),
+            'withdrawal_disabled_flag' => (bool) $user->withdrawals_disabled,
+            'show_user_id' => $user->id,
+            'can_login_as' => $this->canLoginAsMember($user),
             'can_manage_withdraw' => $admin?->hasAccess('platform.data') === true,
             'back_url' => DataUserFullDataListPage::getUrl(),
         ];
     }
 
-    public function disableWithdrawals(): RedirectResponse
+    public function disableWithdrawals(): void
     {
-        $this->user->forceFill(['withdrawals_disabled' => true])->save();
+        $user = $this->member();
+        $user->forceFill(['withdrawals_disabled' => true])->save();
         Notification::make()->title(__('Withdrawals temporary OFF (1).'))->send();
-
-        return redirect(static::getUrl(['user' => $this->user->id]));
     }
 
-    public function enableWithdrawals(): RedirectResponse
+    public function enableWithdrawals(): void
     {
-        $this->user->forceFill(['withdrawals_disabled' => false])->save();
+        $user = $this->member();
+        $user->forceFill(['withdrawals_disabled' => false])->save();
         Notification::make()->title(__('Withdrawals ON (0).'))->send();
-
-        return redirect(static::getUrl(['user' => $this->user->id]));
     }
 
-    public function loginAsViewOnly(Request $request, AdminViewAsUserService $viewAs): RedirectResponse
+    public function loginAsViewOnly(AdminViewAsUserService $viewAs): void
     {
-        return $viewAs->enter($request->user(), $this->user);
+        $this->loginAsMember($this->member(), $viewAs);
     }
 }

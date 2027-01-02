@@ -5,16 +5,17 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Data;
 
 use App\Filament\Concerns\AdminLivewireListSearch;
+use App\Filament\Pages\Data\Concerns\LogsInAsMemberFromJanamkundli;
 use App\Filament\Pages\Data\Concerns\ResolvesJanamkundliUser;
 use App\Models\User;
 use App\Services\Admin\AdminViewAsUserService;
 use Filament\Notifications\Notification;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\RedirectResponse;
 class DataUserFullDataListPage extends DataBridgePage
 {
     use AdminLivewireListSearch;
+    use LogsInAsMemberFromJanamkundli;
     use ResolvesJanamkundliUser;
 
     public string $loginUserId = '';
@@ -54,7 +55,7 @@ class DataUserFullDataListPage extends DataBridgePage
     protected function pageData(): array
     {
         $users = User::query()
-            ->with(['roles', 'referrer:id,name,email,member_number'])
+            ->with(['referrer:id,name,email,member_number'])
             ->withCount([
                 'referrals as direct_team_count',
                 'investments as investments_count',
@@ -75,54 +76,50 @@ class DataUserFullDataListPage extends DataBridgePage
         ];
     }
 
-    public function openJanamkundliByLoginId(): RedirectResponse
+    public function openJanamkundliByLoginId(): void
     {
         $user = $this->resolveQuickUser($this->loginUserId);
         if ($user === null) {
             Notification::make()->title(__('No member found for that User ID / RC / wallet.'))->warning()->send();
 
-            return redirect(static::getUrl());
+            return;
         }
 
-        return redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
+        $this->redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
     }
 
-    public function loginAsByLoginId(AdminViewAsUserService $viewAs): RedirectResponse
+    public function loginAsByLoginId(AdminViewAsUserService $viewAs): void
     {
-        if (auth()->user()?->hasAccess('platform.data') !== true) {
-            Notification::make()->title(__('Only full admins can log in as a member.'))->warning()->send();
-
-            return redirect(static::getUrl());
-        }
-
         $user = $this->resolveQuickUser($this->loginUserId);
         if ($user === null) {
             Notification::make()->title(__('No member found for that User ID / RC / wallet.'))->warning()->send();
 
-            return redirect(static::getUrl());
+            return;
         }
 
-        return $viewAs->enter(request()->user(), $user);
+        $this->loginAsMember($user, $viewAs);
     }
 
-    public function searchMembers(): RedirectResponse
+    public function searchMembers(): void
     {
         $search = trim($this->search);
 
         $user = $this->resolveQuickUser($search);
         if ($user !== null && $this->shouldOpenDossierDirectly($search)) {
-            return redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
+            $this->redirect(DataUserFullDataShowPage::getUrl(['user' => $user->id]));
+
+            return;
         }
 
         if (preg_match('/^0x[a-fA-F0-9]{40}$/', $search) === 1) {
             Notification::make()->title(__('No member found for that wallet address.'))->warning()->send();
 
-            return redirect(static::getUrl());
+            return;
         }
 
         $this->search = $search;
 
-        return redirect(static::getUrl(array_filter(['search' => $search !== '' ? $search : null])));
+        $this->redirect(static::getUrl(array_filter(['search' => $search !== '' ? $search : null])));
     }
 
     private function shouldOpenDossierDirectly(string $search): bool
@@ -138,11 +135,10 @@ class DataUserFullDataListPage extends DataBridgePage
         return (bool) preg_match('/^RC?\s*\d+$/i', $search);
     }
 
-    public function loginAsViewOnly(int $id, AdminViewAsUserService $viewAs): RedirectResponse
+    public function loginAsViewOnly(int $id, AdminViewAsUserService $viewAs): void
     {
         $target = User::query()->findOrFail($id);
-
-        return $viewAs->enter(request()->user(), $target);
+        $this->loginAsMember($target, $viewAs);
     }
 
     private function applyUserSearch(Builder $users, string $search): void
@@ -155,7 +151,8 @@ class DataUserFullDataListPage extends DataBridgePage
                 ->orWhere('referral_code', 'like', $like)
                 ->orWhere('wallet_address', 'like', $like);
             if (ctype_digit($search)) {
-                $inner->orWhere('id', (int) $search);
+                $inner->orWhere('id', (int) $search)
+                    ->orWhere('member_number', (int) $search);
             }
         });
     }
