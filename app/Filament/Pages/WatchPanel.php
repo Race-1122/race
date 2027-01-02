@@ -2,21 +2,28 @@
 
 namespace App\Filament\Pages;
 
-use App\Filament\Pages\Concerns\RendersFilamentBlade;
 use App\Models\BlockchainEngineStake;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Models\Withdrawal;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Table;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-class WatchPanel extends Page
+class WatchPanel extends Page implements HasTable
 {
-    use RendersFilamentBlade;
+    use InteractsWithTable;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-eye';
+    protected string $view = 'filament.pages.watch-panel';
+
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedEye;
 
     protected static ?string $navigationLabel = 'Watch Panel';
 
@@ -30,15 +37,33 @@ class WatchPanel extends Page
             && ($user->hasAccess('platform.watch') || $user->hasAccess('platform.data'));
     }
 
-    protected function pageBodyView(): string
+    public function table(Table $table): Table
     {
-        return 'filament.partials.watch-panel';
+        $rows = $this->ledgerTodayRows();
+
+        return $table
+            ->records(fn (): Collection => $rows)
+            ->columns([
+                TextColumn::make('entry_type')
+                    ->label(__('Type'))
+                    ->fontFamily('mono'),
+                TextColumn::make('c')
+                    ->label(__('Count'))
+                    ->numeric()
+                    ->alignEnd(),
+                TextColumn::make('s')
+                    ->label(__('Sum USD'))
+                    ->money('USD')
+                    ->alignEnd(),
+            ])
+            ->paginated(false)
+            ->striped();
     }
 
     /**
-     * @return array<string, mixed>
+     * @return Collection<int, object>
      */
-    protected function pageBodyData(): array
+    private function ledgerTodayRows(): Collection
     {
         $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
         $todayStart = now()->timezone($tz)->startOfDay()->utc();
@@ -52,17 +77,25 @@ class WatchPanel extends Page
             LedgerEntry::TYPE_INCOME_CLAIM,
         ];
 
-        $ledgerToday = Schema::hasTable('ledger_entries')
-            ? DB::table('ledger_entries')
-                ->where('created_at', '>=', $todayStart)
-                ->whereIn('entry_type', $incomeTypes)
-                ->where('amount_usd', '>', 0)
-                ->selectRaw('entry_type, count(*) c, sum(amount_usd) s')
-                ->groupBy('entry_type')
-                ->orderByDesc('s')
-                ->get()
-            : collect();
+        if (! Schema::hasTable('ledger_entries')) {
+            return collect();
+        }
 
+        return DB::table('ledger_entries')
+            ->where('created_at', '>=', $todayStart)
+            ->whereIn('entry_type', $incomeTypes)
+            ->where('amount_usd', '>', 0)
+            ->selectRaw('entry_type, count(*) as c, sum(amount_usd) as s')
+            ->groupBy('entry_type')
+            ->orderByDesc('s')
+            ->get();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getViewData(): array
+    {
         return [
             'stats' => [
                 'users' => User::query()->count(),
@@ -71,7 +104,7 @@ class WatchPanel extends Page
                 'withdrawals_completed' => Withdrawal::query()->where('status', 'completed')->count(),
                 'ledger_rows' => Schema::hasTable('ledger_entries') ? LedgerEntry::query()->count() : 0,
             ],
-            'ledger_today' => $ledgerToday,
+            'ledgerToday' => $this->ledgerTodayRows(),
             'is_watch_only' => auth()->user()?->hasAccess('platform.watch') === true
                 && auth()->user()?->hasAccess('platform.data') !== true,
         ];

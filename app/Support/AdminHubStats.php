@@ -74,7 +74,7 @@ final class AdminHubStats
     /**
      * @return array{count: int, principal_usdt: string}
      */
-    public static function stakeParticipationTotals(?Carbon $fromUtc = null): array
+    public static function stakeParticipationTotals(?Carbon $fromUtc = null, ?Carbon $beforeUtc = null): array
     {
         if (! Schema::hasTable('blockchain_participations')) {
             return ['count' => 0, 'principal_usdt' => '0.00'];
@@ -83,6 +83,9 @@ final class AdminHubStats
         $q = BlockchainParticipation::query();
         if ($fromUtc !== null) {
             $q->where('synced_at', '>=', $fromUtc);
+        }
+        if ($beforeUtc !== null) {
+            $q->where('synced_at', '<', $beforeUtc);
         }
 
         return [

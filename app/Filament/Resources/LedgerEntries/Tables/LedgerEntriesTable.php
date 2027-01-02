@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\LedgerEntries\Tables;
 
+use App\Filament\Tables\Filters\BeforeTodayFilter;
 use App\Filament\Tables\Filters\TodayOnlyFilter;
 use App\Models\LedgerEntry;
 use Filament\Actions\BulkActionGroup;
@@ -44,6 +45,7 @@ class LedgerEntriesTable
             ->defaultSort('id', 'desc')
             ->filters([
                 TodayOnlyFilter::make(),
+                BeforeTodayFilter::make(),
                 SelectFilter::make('entry_type')
                     ->label(__('Entry type'))
                     ->options([

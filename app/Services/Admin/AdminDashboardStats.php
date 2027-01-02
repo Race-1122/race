@@ -2,7 +2,7 @@
 
 namespace App\Services\Admin;
 
-use App\Models\BlockchainEngineStake;
+use App\Models\BlockchainParticipation;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
 use App\Models\RaceCoinSwap;
@@ -35,7 +35,7 @@ class AdminDashboardStats
         }
 
         try {
-            return Cache::remember('admin.dashboard_stats', $ttl, fn (): array => $this->buildSummary());
+            return Cache::remember('admin.dashboard_stats.v2', $ttl, fn (): array => $this->buildSummary());
         } catch (Throwable $e) {
             Log::warning('Admin dashboard cache unavailable, building live', ['exception' => $e]);
 
@@ -70,9 +70,9 @@ class AdminDashboardStats
                 (new User)->getTable(),
                 fn () => $this->userMetric($today),
             ),
-            'ico_stakes' => $this->whenTable(
-                (new BlockchainEngineStake)->getTable(),
-                fn () => $this->icoStakeMetric($today),
+            'stakes' => $this->whenTable(
+                (new BlockchainParticipation)->getTable(),
+                fn () => $this->stakeParticipationMetric($today),
             ),
             'investments' => $this->whenTable(
                 (new Investment)->getTable(),
@@ -150,11 +150,14 @@ class AdminDashboardStats
      */
     private function tableMetric(Builder $query, CarbonInterface $today, string $amountColumn): array
     {
+        $todayQ = (clone $query)->where('created_at', '>=', $today);
+        $beforeQ = (clone $query)->where('created_at', '<', $today);
+
         return [
-            'today_count' => (int) (clone $query)->where('created_at', '>=', $today)->count(),
-            'today_amount' => $this->formatMoney((clone $query)->where('created_at', '>=', $today)->sum($amountColumn)),
-            'total_count' => (int) $query->count(),
-            'total_amount' => $this->formatMoney((clone $query)->sum($amountColumn)),
+            'today_count' => (int) $todayQ->count(),
+            'today_amount' => $this->formatMoney((clone $todayQ)->sum($amountColumn)),
+            'total_count' => (int) $beforeQ->count(),
+            'total_amount' => $this->formatMoney((clone $beforeQ)->sum($amountColumn)),
             'is_count_only' => false,
         ];
     }
@@ -166,22 +169,23 @@ class AdminDashboardStats
     private function ledgerMetric(Builder $query, CarbonInterface $today, bool $absAmount = false): array
     {
         $todayQ = (clone $query)->where('created_at', '>=', $today);
+        $beforeQ = (clone $query)->where('created_at', '<', $today);
         $todayCount = (int) $todayQ->count();
-        $totalCount = (int) $query->count();
+        $beforeCount = (int) $beforeQ->count();
 
         if ($absAmount) {
             $todayAmount = $this->sumAbs($todayQ);
-            $totalAmount = $this->sumAbs(clone $query);
+            $beforeAmount = $this->sumAbs($beforeQ);
         } else {
             $todayAmount = (float) $todayQ->sum('amount_usd');
-            $totalAmount = (float) (clone $query)->sum('amount_usd');
+            $beforeAmount = (float) $beforeQ->sum('amount_usd');
         }
 
         return [
             'today_count' => $todayCount,
             'today_amount' => $this->formatMoney($todayAmount),
-            'total_count' => $totalCount,
-            'total_amount' => $this->formatMoney($totalAmount),
+            'total_count' => $beforeCount,
+            'total_amount' => $this->formatMoney($beforeAmount),
             'is_count_only' => false,
         ];
     }
@@ -202,43 +206,34 @@ class AdminDashboardStats
     private function userMetric(CarbonInterface $today): array
     {
         $todayCount = (int) User::query()->where('created_at', '>=', $today)->count();
-        $totalCount = (int) User::query()->count();
+        $beforeCount = (int) User::query()->where('created_at', '<', $today)->count();
 
         return [
             'today_count' => $todayCount,
             'today_amount' => (string) $todayCount,
-            'total_count' => $totalCount,
-            'total_amount' => (string) $totalCount,
+            'total_count' => $beforeCount,
+            'total_amount' => (string) $beforeCount,
             'is_count_only' => true,
         ];
     }
 
     /**
-     * ICO stakes: unique member IDs and principal invested.
+     * Indexed on-chain stakes (same source as Stakes Overview).
      *
-     * @return array{today_count: int, today_amount: string, total_count: int, total_amount: string, is_count_only: bool, count_label: string}
+     * @return array{today_count: int, today_amount: string, total_count: int, total_amount: string, is_count_only: bool}
      */
-    private function icoStakeMetric(CarbonInterface $today): array
+    private function stakeParticipationMetric(CarbonInterface $today): array
     {
-        $base = BlockchainEngineStake::query()->where('source_type', BlockchainEngineStake::SOURCE_ICO);
-        $todayQ = (clone $base)->where('created_at', '>=', $today);
+        $todayQ = BlockchainParticipation::query()->where('synced_at', '>=', $today);
+        $beforeQ = BlockchainParticipation::query()->where('synced_at', '<', $today);
 
         return [
-            'today_count' => $this->distinctUsers($todayQ),
+            'today_count' => (int) $todayQ->count(),
             'today_amount' => $this->formatMoney((clone $todayQ)->sum('principal_usdt')),
-            'total_count' => $this->distinctUsers(clone $base),
-            'total_amount' => $this->formatMoney((clone $base)->sum('principal_usdt')),
+            'total_count' => (int) $beforeQ->count(),
+            'total_amount' => $this->formatMoney((clone $beforeQ)->sum('principal_usdt')),
             'is_count_only' => false,
-            'count_label' => 'IDs',
         ];
-    }
-
-    /**
-     * @param  Builder<Model>  $query
-     */
-    private function distinctUsers(Builder $query): int
-    {
-        return (int) ((clone $query)->selectRaw('COUNT(DISTINCT user_id) as aggregate')->value('aggregate') ?? 0);
     }
 
     /**
@@ -250,21 +245,24 @@ class AdminDashboardStats
     {
         $base = SwapTransaction::query()->where('status', '!=', SwapTransaction::STATUS_FAILED);
         $todayQ = (clone $base)->where('created_at', '>=', $today);
+        $beforeQ = (clone $base)->where('created_at', '<', $today);
         $buyToday = (float) (clone $todayQ)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
         $sellToday = (float) (clone $todayQ)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
-        $buyAll = (float) (clone $base)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
-        $sellAll = (float) (clone $base)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
+        $buyBefore = (float) (clone $beforeQ)->where('side', SwapTransaction::SIDE_BUY)->sum('amount_in');
+        $sellBefore = (float) (clone $beforeQ)->where('side', SwapTransaction::SIDE_SELL)->sum('amount_out');
 
         return [
             'today_count' => (int) (clone $todayQ)->count(),
             'today_amount' => $this->formatMoney($buyToday - $sellToday),
-            'total_count' => (int) (clone $base)->count(),
-            'total_amount' => $this->formatMoney($buyAll - $sellAll),
+            'total_count' => (int) (clone $beforeQ)->count(),
+            'total_amount' => $this->formatMoney($buyBefore - $sellBefore),
             'is_count_only' => false,
             'buy_today' => $this->formatMoney($buyToday),
             'sell_today' => $this->formatMoney($sellToday),
             'net_today' => $this->formatMoney($buyToday - $sellToday),
-            'net_total' => $this->formatMoney($buyAll - $sellAll),
+            'buy_total' => $this->formatMoney($buyBefore),
+            'sell_total' => $this->formatMoney($sellBefore),
+            'net_total' => $this->formatMoney($buyBefore - $sellBefore),
         ];
     }
 

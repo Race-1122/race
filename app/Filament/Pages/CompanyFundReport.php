@@ -6,6 +6,7 @@ use App\Filament\Concerns\AdminNavAccess;
 use App\Services\Admin\MonthlyFinanceReportPresenter;
 use App\Services\Admin\MonthlyFinanceReportService;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Http\RedirectResponse;
 use Livewire\Attributes\Url;
 
@@ -13,7 +14,7 @@ class CompanyFundReport extends Page
 {
     use AdminNavAccess;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
     protected static ?string $navigationLabel = 'Company fund report';
 

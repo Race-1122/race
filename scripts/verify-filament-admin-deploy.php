@@ -11,7 +11,8 @@ $required = [
     'app/Filament/Pages/StakesOverview.php',
     'app/Filament/Pages/WatchPanel.php',
     'resources/views/filament/partials/stakes-hub.blade.php',
-    'resources/views/filament/partials/watch-panel.blade.php',
+    'resources/views/filament/pages/stakes-overview.blade.php',
+    'resources/views/filament/pages/watch-panel.blade.php',
     'public/vendor/livewire/livewire.min.js',
 ];
 
@@ -29,8 +30,8 @@ if ($missing !== []) {
 }
 
 $stakes = file_get_contents($root.'/app/Filament/Pages/StakesOverview.php');
-if (! str_contains($stakes, 'RendersFilamentBlade')) {
-    fwrite(STDERR, "StakesOverview still OLD stub — need RendersFilamentBlade trait.\n");
+if (! str_contains($stakes, 'HasTable')) {
+    fwrite(STDERR, "StakesOverview must use Filament HasTable.\n");
     exit(1);
 }
 

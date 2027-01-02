@@ -5,12 +5,13 @@ namespace App\Filament\Pages;
 use App\Filament\Concerns\AdminNavAccess;
 use App\Support\MultisigAdminContext;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 
 class MultisigControlCenter extends Page
 {
     use AdminNavAccess;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-shield-check';
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;
 
     protected static ?string $navigationLabel = 'Multisig control';
 

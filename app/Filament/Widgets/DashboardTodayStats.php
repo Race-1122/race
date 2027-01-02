@@ -6,6 +6,7 @@ namespace App\Filament\Widgets;
 
 use App\Services\Admin\AdminDashboardStats;
 use App\Support\AdminDashboardUrls;
+use App\Support\AdminHubStats;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -16,9 +17,14 @@ class DashboardTodayStats extends StatsOverviewWidget
 
     protected static ?int $sort = 1;
 
-    protected ?string $heading = 'Today';
-
     protected int|string|array $columnSpan = 'full';
+
+    protected function getHeading(): ?string
+    {
+        [, , , $day] = AdminHubStats::appDayWindow();
+
+        return __('Today').' · '.$day.' (IST)';
+    }
 
     protected function getColumns(): int
     {
@@ -32,20 +38,21 @@ class DashboardTodayStats extends StatsOverviewWidget
         $withdrawals = $d['withdrawals'] ?? [];
         $swap = $d['company_swap'] ?? [];
         $users = $d['users'] ?? [];
-        $stakes = $d['ico_stakes'] ?? [];
+        $stakes = $d['stakes'] ?? [];
         $investments = $d['investments'] ?? [];
+        $period = AdminDashboardUrls::PERIOD_TODAY;
 
         return [
             Stat::make(__('Deposit'), '$'.($deposits['today_amount'] ?? '0.00'))
-                ->description(__(':n transactions — tap for list', ['n' => $deposits['today_count'] ?? 0]))
+                ->description(__(':n transactions', ['n' => $deposits['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedArrowDownTray)
                 ->icon(Heroicon::OutlinedBanknotes)
-                ->url(AdminDashboardUrls::deposits(todayOnly: true)),
+                ->url(AdminDashboardUrls::deposits($period)),
             Stat::make(__('Withdrawal'), '$'.($withdrawals['today_amount'] ?? '0.00'))
                 ->description(__(':n requests', ['n' => $withdrawals['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedArrowUpTray)
                 ->icon(Heroicon::OutlinedCreditCard)
-                ->url(AdminDashboardUrls::withdrawals(todayOnly: true)),
+                ->url(AdminDashboardUrls::withdrawals($period)),
             Stat::make(__('Swap (net)'), '$'.($swap['net_today'] ?? '0.00'))
                 ->description(__(':n swaps · in $:in out $:out', [
                     'n' => $swap['today_count'] ?? 0,
@@ -54,22 +61,22 @@ class DashboardTodayStats extends StatsOverviewWidget
                 ]))
                 ->descriptionIcon(Heroicon::OutlinedArrowsRightLeft)
                 ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
-                ->url(AdminDashboardUrls::swaps(todayOnly: true)),
-            Stat::make(__('Stake (ICO)'), '$'.($stakes['today_amount'] ?? '0.00'))
-                ->description(__(':n member IDs', ['n' => $stakes['today_count'] ?? 0]))
+                ->url(AdminDashboardUrls::swaps($period)),
+            Stat::make(__('Stake'), '$'.($stakes['today_amount'] ?? '0.00'))
+                ->description(__(':n indexed stakes', ['n' => $stakes['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedRectangleStack)
                 ->icon(Heroicon::OutlinedCube)
-                ->url(AdminDashboardUrls::stakes(todayOnly: true)),
+                ->url(AdminDashboardUrls::stakes($period)),
             Stat::make(__('New members'), (string) ($users['today_count'] ?? 0))
                 ->description(__('Registered today'))
                 ->descriptionIcon(Heroicon::OutlinedUserPlus)
                 ->icon(Heroicon::OutlinedUsers)
-                ->url(AdminDashboardUrls::users(todayOnly: true)),
+                ->url(AdminDashboardUrls::users($period)),
             Stat::make(__('Investments'), '$'.($investments['today_amount'] ?? '0.00'))
                 ->description(__(':n packages', ['n' => $investments['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedChartBar)
                 ->icon(Heroicon::OutlinedCurrencyDollar)
-                ->url(AdminDashboardUrls::investments(todayOnly: true)),
+                ->url(AdminDashboardUrls::investments($period)),
         ];
     }
 }

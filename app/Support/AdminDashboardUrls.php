@@ -16,6 +16,10 @@ use Illuminate\Support\Carbon;
 
 final class AdminDashboardUrls
 {
+    public const PERIOD_TODAY = 'today';
+
+    public const PERIOD_BEFORE_TODAY = 'before_today';
+
     public static function todayStart(): CarbonInterface
     {
         return Carbon::now((string) config('income.claim.timezone', 'Asia/Kolkata'))
@@ -40,58 +44,53 @@ final class AdminDashboardUrls
     /**
      * @return array<string, array<string, mixed>>
      */
-    public static function todayFilterActive(): array
+    public static function periodFilter(string $period): array
     {
-        return ['today_only' => ['isActive' => true]];
+        return match ($period) {
+            self::PERIOD_TODAY => ['today_only' => ['isActive' => true]],
+            self::PERIOD_BEFORE_TODAY => ['before_today_only' => ['isActive' => true]],
+            default => [],
+        };
     }
 
-    public static function users(bool $todayOnly = false): string
+    public static function users(?string $period = null): string
     {
-        return self::list(UserResource::class, $todayOnly ? self::todayFilterActive() : []);
+        return self::list(UserResource::class, self::periodFilter($period ?? ''));
     }
 
-    public static function deposits(bool $todayOnly = false): string
+    public static function deposits(?string $period = null): string
     {
         $filters = [
             'entry_type' => ['value' => LedgerEntry::TYPE_WALLET_DEPOSIT],
+            ...self::periodFilter($period ?? ''),
         ];
-        if ($todayOnly) {
-            $filters['today_only'] = ['isActive' => true];
-        }
 
         return self::list(LedgerEntryResource::class, $filters);
     }
 
-    public static function withdrawals(bool $todayOnly = false): string
+    public static function withdrawals(?string $period = null): string
     {
-        return self::list(
-            WithdrawalResource::class,
-            $todayOnly ? self::todayFilterActive() : [],
-        );
+        return self::list(WithdrawalResource::class, self::periodFilter($period ?? ''));
     }
 
-    public static function swaps(bool $todayOnly = false): string
+    public static function swaps(?string $period = null): string
     {
-        return self::list(
-            SwapTransactionResource::class,
-            $todayOnly ? self::todayFilterActive() : [],
-        );
+        return self::list(SwapTransactionResource::class, self::periodFilter($period ?? ''));
     }
 
-    public static function investments(bool $todayOnly = false): string
+    public static function investments(?string $period = null): string
     {
-        return self::list(
-            InvestmentResource::class,
-            $todayOnly ? self::todayFilterActive() : [],
-        );
+        return self::list(InvestmentResource::class, self::periodFilter($period ?? ''));
     }
 
-    public static function stakes(bool $todayOnly = false): string
+    public static function stakes(?string $period = null): string
     {
-        if (! $todayOnly) {
-            return StakesOverview::getUrl();
-        }
+        $scope = match ($period) {
+            self::PERIOD_TODAY => 'today',
+            self::PERIOD_BEFORE_TODAY => 'before_today',
+            default => 'all',
+        };
 
-        return StakesOverview::getUrl(['scope' => 'today']);
+        return StakesOverview::getUrl(['scope' => $scope]);
     }
 }

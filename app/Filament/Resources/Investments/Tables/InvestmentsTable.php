@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Investments\Tables;
 
+use App\Filament\Tables\Filters\BeforeTodayFilter;
 use App\Filament\Tables\Filters\TodayOnlyFilter;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -64,6 +65,7 @@ class InvestmentsTable
             ->defaultSort('id', 'desc')
             ->filters([
                 TodayOnlyFilter::make(),
+                BeforeTodayFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),
