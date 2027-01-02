@@ -65,6 +65,11 @@ return [
         'ico' => env('RACE_ICO_CONTRACT', ''),
         'ico_reserve' => env('ICO_CONTRACT', ''),
         'ico_admin_wallet' => env('ICO_ADMIN_WALLET', ''),
+        /** Live dashboard + admin: SELL fee USDT wallet (MAINNET default 0x9E6f…). */
+        'platform_fee_wallet' => env(
+            'MAINNET_FEE_RECIPIENT',
+            env('ICO_ADMIN_WALLET', '0x9E6f084C64098D661673424EB18ca4212b8b493f'),
+        ),
         'income_vault' => env('RACE_INCOME_VAULT_CONTRACT', ''),
         'income_hold' => env('RACE_INCOME_HOLD_CONTRACT', ''),
         'income_module' => env('RACE_INCOME_MODULE', env('RACE_INCOME_MODULE_CONTRACT', '')),
