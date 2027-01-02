@@ -17,6 +17,7 @@ use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 class AdminDashboardStats
@@ -25,6 +26,20 @@ class AdminDashboardStats
      * @return array<string, array<string, mixed>>
      */
     public function summarize(): array
+    {
+        $ttl = max(0, (int) config('cache.admin_dashboard_stats_seconds', 120));
+
+        if ($ttl === 0) {
+            return $this->buildSummary();
+        }
+
+        return Cache::remember('admin.dashboard_stats', $ttl, fn (): array => $this->buildSummary());
+    }
+
+  /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function buildSummary(): array
     {
         $today = Carbon::now((string) config('income.claim.timezone', 'Asia/Kolkata'))->startOfDay()->utc();
         if (Schema::hasTable('swap_transactions')) {

@@ -1,0 +1,42 @@
+<?php
+
+/**
+ * Run on server after git pull: php scripts/verify-filament-admin-deploy.php
+ */
+$required = [
+    'app/Filament/Pages/AdminDashboard.php',
+    'app/Filament/Pages/Concerns/RendersFilamentBlade.php',
+    'app/Filament/Pages/StakesOverview.php',
+    'app/Filament/Pages/WatchPanel.php',
+    'resources/views/filament/partials/stakes-hub.blade.php',
+    'resources/views/orchid/watch-panel-home.blade.php',
+    'resources/views/platform/dashboard-stats.blade.php',
+    'public/vendor/livewire/livewire.min.js',
+];
+
+$root = dirname(__DIR__);
+$missing = [];
+foreach ($required as $rel) {
+    if (! is_file($root.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $rel))) {
+        $missing[] = $rel;
+    }
+}
+
+if ($missing !== []) {
+    fwrite(STDERR, "MISSING (git pull incomplete):\n- ".implode("\n- ", $missing)."\n");
+    exit(1);
+}
+
+$stakes = file_get_contents($root.'/app/Filament/Pages/StakesOverview.php');
+if (! str_contains($stakes, 'RendersFilamentBlade')) {
+    fwrite(STDERR, "StakesOverview still OLD stub — need RendersFilamentBlade trait.\n");
+    exit(1);
+}
+
+$dash = file_get_contents($root.'/app/Filament/Pages/AdminDashboard.php');
+if (! str_contains($dash, 'platform.dashboard-stats')) {
+    fwrite(STDERR, "AdminDashboard still widget-only — need inline dashboard-stats.\n");
+    exit(1);
+}
+
+echo "OK — Filament admin dashboard/stakes/watch files present.\n";

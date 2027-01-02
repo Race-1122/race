@@ -29,7 +29,7 @@ class WithdrawalResource extends Resource
 
     protected static ?int $navigationSort = 30;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBanknotes;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedCreditCard;
 
     public static function form(Schema $schema): Schema
     {

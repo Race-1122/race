@@ -1,8 +1,19 @@
 @php
+    use App\Filament\Pages\CompanyFundReport;
+    use App\Filament\Pages\MultisigControlCenter;
+    use App\Filament\Pages\StakesOverview;
+    use App\Filament\Resources\Investments\InvestmentResource;
+    use App\Filament\Resources\LedgerEntries\LedgerEntryResource;
+    use App\Filament\Resources\RaceCoinSwaps\RaceCoinSwapResource;
+    use App\Filament\Resources\SwapTransactions\SwapTransactionResource;
+    use App\Filament\Resources\Users\UserResource;
+    use App\Filament\Resources\Withdrawals\WithdrawalResource;
+
     $deposits = $dashboard['deposits'] ?? [];
     $withdrawals = $dashboard['withdrawals'] ?? [];
     $liquidity = $dashboard['liquidity'] ?? [];
     $livePrice = $dashboard['live_price'] ?? [];
+    $companySwap = $dashboard['company_swap'] ?? [];
     $priceLabel = ! empty($livePrice['price_usd'])
         ? '$'.number_format((float) $livePrice['price_usd'], 6, '.', ',')
         : '—';
@@ -58,7 +69,6 @@
         ],
     ];
 
-    $companySwap = $dashboard['company_swap'] ?? [];
     $buySplit = $dashboard['buy_split'] ?? ['ok' => false, 'error' => null, 'rows' => []];
 
     $cards = [
@@ -66,42 +76,42 @@
             'label' => __('Users'),
             'icon' => 'bs.people',
             'tone' => 'vip',
-            'route' => 'platform.systems.users',
+            'url' => UserResource::getUrl('index'),
             'hint' => __('Registrations'),
         ],
         'ico_stakes' => [
             'label' => __('ICO stake'),
             'icon' => 'bs.stack',
             'tone' => 'ico',
-            'route' => 'platform.data.blockchain-stakes',
+            'url' => StakesOverview::getUrl(),
             'hint' => __('Member IDs staked from ICO'),
         ],
         'investments' => [
             'label' => __('Investments'),
             'icon' => 'bs.cash-stack',
             'tone' => 'gold',
-            'route' => 'platform.data.investments',
+            'url' => InvestmentResource::getUrl('index'),
             'hint' => __('Growth plans'),
         ],
         'income_payouts' => [
             'label' => __('Income payouts'),
             'icon' => 'bs.graph-up-arrow',
             'tone' => 'income',
-            'route' => 'platform.data.ledger-entries',
+            'url' => LedgerEntryResource::getUrl('index'),
             'hint' => __('ROI & commissions'),
         ],
         'race_coin_swaps' => [
             'label' => __('Race Coin swaps'),
             'icon' => 'bs.arrow-left-right',
             'tone' => 'vip',
-            'route' => 'platform.data.race-coin-swaps',
+            'url' => RaceCoinSwapResource::getUrl('index'),
             'hint' => __('USDT → Race Coin'),
         ],
         'race_coin_supply' => [
             'label' => __('Race Coin supply'),
             'icon' => 'bs.cash-coin',
             'tone' => 'gold',
-            'route' => 'platform.data.race-coin-swaps',
+            'url' => RaceCoinSwapResource::getUrl('index'),
             'hint' => __('In member wallets'),
             'race_coin' => true,
         ],
@@ -198,12 +208,9 @@
                         {{ Str::limit($liquidity['internal_swap'], 14, '…'.substr($liquidity['internal_swap'], -6)) }}
                     </code>
                 @endif
-                @if (Route::has('platform.data.add-liquidity'))
-                    <a href="{{ route('platform.data.add-liquidity') }}" class="rx-dash-liq__link">
-                        {{ __('Manage liquidity') }}
-                        <x-orchid-icon path="bs.arrow-right" class="rx-dash-card__link-icon"/>
-                    </a>
-                @endif
+                <a href="{{ MultisigControlCenter::getUrl() }}" class="rx-dash-liq__link">
+                    {{ __('Multisig / liquidity') }} →
+                </a>
             </div>
         </div>
     </div>
@@ -275,7 +282,7 @@
                     <div class="rx-dash-card__glow" aria-hidden="true"></div>
                     <div class="rx-dash-card__top">
                         <div class="rx-dash-card__icon-wrap">
-                            <x-orchid-icon :path="$meta['icon']" class="rx-dash-card__icon"/>
+                            <span class="rx-dash-card__icon" aria-hidden="true">◆</span>
                         </div>
                         <div class="rx-dash-card__titles">
                             <h4 class="rx-dash-card__name">{{ $meta['label'] }}</h4>
@@ -308,10 +315,9 @@
                         </div>
                     </div>
 
-                    @if (Route::has($meta['route']))
-                        <a href="{{ route($meta['route']) }}" class="rx-dash-card__link">
-                            {{ __('View details') }}
-                            <x-orchid-icon path="bs.arrow-right" class="rx-dash-card__link-icon"/>
+                    @if (! empty($meta['url']))
+                        <a href="{{ $meta['url'] }}" class="rx-dash-card__link">
+                            {{ __('View details') }} →
                         </a>
                     @endif
                 </article>
@@ -324,24 +330,12 @@
             <h3 class="rx-dash-section__title">{{ __('Quick access') }}</h3>
         </div>
         <div class="rx-dash-links">
-            <a href="{{ route('platform.data.blockchain-overview') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.graph-up"/><span>{{ __('Blockchain / ICO') }}</span>
-            </a>
-            <a href="{{ route('platform.data.blockchain-stakes') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.stack"/><span>{{ __('On-chain stakes') }}</span>
-            </a>
-            <a href="{{ route('platform.data.contracts-watch') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.eye"/><span>{{ __('Contracts') }}</span>
-            </a>
-            <a href="{{ route('platform.data.team') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.diagram-3"/><span>{{ __('Team structure') }}</span>
-            </a>
-            <a href="{{ route('platform.data.treasury') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.wallet2"/><span>{{ __('Treasury') }}</span>
-            </a>
-            <a href="{{ route('platform.data.race-coin-swaps') }}" class="rx-dash-link">
-                <x-orchid-icon path="bs.arrow-left-right"/><span>{{ __('Race Coin swaps') }}</span>
-            </a>
+            <a href="{{ CompanyFundReport::getUrl() }}" class="rx-dash-link"><span>{{ __('Company fund report') }}</span></a>
+            <a href="{{ StakesOverview::getUrl() }}" class="rx-dash-link"><span>{{ __('Stakes') }}</span></a>
+            <a href="{{ SwapTransactionResource::getUrl('index') }}" class="rx-dash-link"><span>{{ __('Swap') }}</span></a>
+            <a href="{{ WithdrawalResource::getUrl('index') }}" class="rx-dash-link"><span>{{ __('Transactions') }}</span></a>
+            <a href="{{ MultisigControlCenter::getUrl() }}" class="rx-dash-link"><span>{{ __('Multisig') }}</span></a>
+            <a href="{{ RaceCoinSwapResource::getUrl('index') }}" class="rx-dash-link"><span>{{ __('Race Coin swaps') }}</span></a>
         </div>
     </div>
 </section>

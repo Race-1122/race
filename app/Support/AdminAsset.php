@@ -14,7 +14,7 @@ final class AdminAsset
      */
     public static function vipCss(): string
     {
-        $override = config('platform.admin_vip_css_url');
+        $override = env('ADMIN_VIP_CSS_URL', '');
         if (is_string($override) && $override !== '') {
             return self::withVersion($override);
         }

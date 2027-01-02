@@ -29,7 +29,7 @@ class SwapTransactionResource extends Resource
 
     protected static ?int $navigationSort = 20;
 
-    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowPathRoundedSquare;
 
     public static function form(Schema $schema): Schema
     {
