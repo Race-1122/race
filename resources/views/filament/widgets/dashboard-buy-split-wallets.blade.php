@@ -29,6 +29,7 @@
             $fcBuy = $fc['buy'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
             $fcSell = $fc['sell'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
             $sellWallet = $swapFees['sell_wallet'] ?? null;
+            $platformWallet = $swapFees['platform_wallet'] ?? null;
         @endphp
 
         @if (is_array($sellWallet) && ($sellWallet['address'] ?? '') !== '')
@@ -62,6 +63,30 @@
                 @endif
             </div>
         @endif
+
+        @if (
+            is_array($platformWallet)
+            && ($platformWallet['address'] ?? '') !== ''
+            && strtolower((string) ($platformWallet['address'] ?? '')) !== strtolower((string) ($sellWallet['address'] ?? ''))
+        )
+            <div class="rx-onchain-sell-fee-banner rx-onchain-sell-fee-banner--platform">
+                <div class="rx-onchain-sell-fee-banner__head">
+                    <span class="rx-onchain-sell-fee-banner__title">{{ $platformWallet['label'] ?? __('Platform fee wallet') }}</span>
+                    <span class="rx-admin-badge rx-admin-badge--vip">0x9E6f</span>
+                </div>
+                <p class="rx-onchain-sell-fee-banner__source">{{ $platformWallet['note'] ?? '' }}</p>
+                <a
+                    href="https://bscscan.com/address/{{ $platformWallet['address'] }}"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="rx-onchain-sell-fee-banner__addr"
+                >{{ $platformWallet['address'] }}</a>
+                <div class="rx-onchain-sell-fee-banner__metrics">
+                    <span>{{ __('USDT on-chain now') }}: <strong class="rx-onchain-balance">${{ $platformWallet['usdt'] ?? '—' }}</strong></span>
+                </div>
+            </div>
+        @endif
+
         @if ($fc['ok'] ?? false)
             <div class="rx-onchain-fee-totals">
                 <div class="rx-onchain-fee-totals__card">

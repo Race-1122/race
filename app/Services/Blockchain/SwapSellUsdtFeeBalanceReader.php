@@ -9,6 +9,9 @@ namespace App\Services\Blockchain;
  */
 final class SwapSellUsdtFeeBalanceReader
 {
+    /** Mainnet platform / treasury fee wallet (always shown on admin dashboard). */
+    public const PLATFORM_FEE_WALLET = '0x9e6f084c64098d661673424eb18ca4212b8b493f';
+
     private const SEL_FEE_RECIPIENT = '0x46904840';
 
     private const SEL_BALANCE_OF = '0x70a08231';
@@ -18,6 +21,7 @@ final class SwapSellUsdtFeeBalanceReader
      *     ok: bool,
      *     error: ?string,
      *     sell_wallet: ?array{address: string, usdt: string, controller: ?string, internal: ?string, source: string},
+     *     platform_wallet: ?array{address: string, usdt: string, label: string, note: string},
      *     rows: list<array{label: string, share: string, address: string, address_hint: ?string, usdt: string}>
      * }
      */
@@ -46,6 +50,7 @@ final class SwapSellUsdtFeeBalanceReader
                 'ok' => false,
                 'error' => 'SELL fee wallet address is not configured on-chain or in .env.',
                 'sell_wallet' => null,
+                'platform_wallet' => null,
                 'rows' => $rows,
             ];
         }
@@ -55,6 +60,7 @@ final class SwapSellUsdtFeeBalanceReader
                 'ok' => false,
                 'error' => 'USDT contract is not configured.',
                 'sell_wallet' => null,
+                'platform_wallet' => null,
                 'rows' => $rows,
             ];
         }
@@ -72,12 +78,23 @@ final class SwapSellUsdtFeeBalanceReader
             $bal = $this->usdtBalance($rpc, $usdt, $sellAddress);
             $sellWallet['usdt'] = $bal ?? '—';
             $rows[] = [
-                'label' => 'Swap SELL fee wallet',
+                'label' => 'Swap SELL fee wallet (on-chain)',
                 'share' => '2% USDT',
                 'address' => $sellAddress,
                 'address_hint' => null,
                 'usdt' => $sellWallet['usdt'],
             ];
+
+            $platformWallet = $this->readPlatformWallet($rpc, $usdt);
+            if ($platformWallet !== null && strtolower($platformWallet['address']) !== strtolower($sellAddress)) {
+                $rows[] = [
+                    'label' => $platformWallet['label'],
+                    'share' => 'Fee treasury',
+                    'address' => $platformWallet['address'],
+                    'address_hint' => $platformWallet['note'],
+                    'usdt' => $platformWallet['usdt'],
+                ];
+            }
         } catch (\Throwable $e) {
             $rows[] = [
                 'label' => 'Swap SELL fee wallet',
@@ -87,10 +104,13 @@ final class SwapSellUsdtFeeBalanceReader
                 'usdt' => '—',
             ];
 
+            $platformWallet = null;
+
             return [
                 'ok' => false,
                 'error' => $e->getMessage(),
                 'sell_wallet' => $sellWallet,
+                'platform_wallet' => $platformWallet,
                 'rows' => $rows,
             ];
         }
@@ -99,8 +119,39 @@ final class SwapSellUsdtFeeBalanceReader
             'ok' => true,
             'error' => null,
             'sell_wallet' => $sellWallet,
+            'platform_wallet' => $platformWallet ?? null,
             'rows' => $rows,
         ];
+    }
+
+    /**
+     * @return ?array{address: string, usdt: string, label: string, note: string}
+     */
+    private function readPlatformWallet(BscJsonRpcClient $rpc, string $usdt): ?array
+    {
+        $address = $this->resolvePlatformDisplayWallet();
+        if (! preg_match('/^0x[a-f0-9]{40}$/', $address)) {
+            return null;
+        }
+
+        $bal = $this->usdtBalance($rpc, $usdt, $address);
+
+        return [
+            'address' => $address,
+            'usdt' => $bal ?? '—',
+            'label' => 'Platform fee wallet',
+            'note' => 'MAINNET_FEE_RECIPIENT — monitor USDT balance (may differ from on-chain feeRecipient until Multisig update)',
+        ];
+    }
+
+    private function resolvePlatformDisplayWallet(): string
+    {
+        $fromEnv = strtolower(trim((string) env('MAINNET_FEE_RECIPIENT', '')));
+        if (preg_match('/^0x[a-f0-9]{40}$/', $fromEnv)) {
+            return $fromEnv;
+        }
+
+        return self::PLATFORM_FEE_WALLET;
     }
 
     /**
