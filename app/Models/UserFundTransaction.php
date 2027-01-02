@@ -4,9 +4,24 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Orchid\Filters\Filterable;
+use Orchid\Screen\AsSource;
 
 class UserFundTransaction extends Model
 {
+    use AsSource;
+    use Filterable;
+
+    /**
+     * @var list<string>
+     */
+    protected $allowedSorts = [
+        'id',
+        'user_id',
+        'amount_usd',
+        'created_at',
+    ];
+
     public const TYPE_ICO_STAKE = 'ico_stake';
 
     public const TYPE_ENGINE_STAKE = 'engine_stake';

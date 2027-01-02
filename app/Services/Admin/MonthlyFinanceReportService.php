@@ -442,7 +442,7 @@ final class MonthlyFinanceReportService
             ->whereBetween('p.created_at', [$startUtc, $endUtc])
             ->selectRaw("COALESCE(NULLIF(s.source_type, ''), 'unknown') as src")
             ->selectRaw('SUM(p.principal_usdt) as usdt')
-            ->groupBy('src')
+            ->groupByRaw("COALESCE(NULLIF(s.source_type, ''), 'unknown')")
             ->get();
 
         $ico = 0.0;

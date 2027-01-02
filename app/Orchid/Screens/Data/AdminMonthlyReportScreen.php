@@ -14,6 +14,8 @@ use App\Services\Admin\MonthlyFinanceReportService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Schema;
 use Orchid\Screen\Action;
 use Orchid\Screen\Actions\Button;
 use Orchid\Screen\Fields\DateTimer;
@@ -75,7 +77,7 @@ class AdminMonthlyReportScreen extends Screen
                     $search,
                 );
                 if ($reportTab === 'stakes') {
-                    $stakeOrder = \Illuminate\Support\Facades\Schema::hasTable('blockchain_participations')
+                    $stakeOrder = Schema::hasTable('blockchain_participations')
                         ? 'blockchain_engine_stakes.created_at'
                         : 'created_at';
                     $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search, $listSource)
@@ -90,20 +92,34 @@ class AdminMonthlyReportScreen extends Screen
                         ->withQueryString();
                 }
                 if ($reportTab === 'compounds') {
-                    $periodCompounds = $reports->compoundsInPeriod($startDate, $endDate, $search)
-                        ->orderByDesc('created_at')
-                        ->paginate(50)
-                        ->withQueryString();
+                    $periodCompounds = Schema::hasTable('virtual_stake_compounds')
+                        ? $reports->compoundsInPeriod($startDate, $endDate, $search)
+                            ->orderByDesc('created_at')
+                            ->paginate(50)
+                            ->withQueryString()
+                        : new LengthAwarePaginator([], 0, 50);
                 }
                 if ($reportTab === 'swaps') {
-                    $periodSwaps = $reports->swapsInPeriod($startDate, $endDate, $search)
-                        ->orderByDesc('created_at')
-                        ->paginate(50)
-                        ->withQueryString();
+                    $periodSwaps = Schema::hasTable('user_fund_transactions')
+                        ? $reports->swapsInPeriod($startDate, $endDate, $search)
+                            ->orderByDesc('created_at')
+                            ->paginate(50)
+                            ->withQueryString()
+                        : new LengthAwarePaginator([], 0, 50);
                 }
             } catch (\Illuminate\Validation\ValidationException $e) {
                 $report = ['error' => collect($e->errors())->flatten()->first()];
+            } catch (\Throwable $e) {
+                report($e);
+                $report = ['error' => __('Report failed: :msg', ['msg' => $e->getMessage()])];
             }
+
+            $periodCompounds ??= $reportTab === 'compounds'
+                ? new LengthAwarePaginator([], 0, 50)
+                : null;
+            $periodSwaps ??= $reportTab === 'swaps'
+                ? new LengthAwarePaginator([], 0, 50)
+                : null;
         }
 
         return [

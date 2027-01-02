@@ -41,8 +41,8 @@ class FinanceReportCompoundListLayout extends AdminVipTable
                 ->render(fn (VirtualStakeCompound $r) => AdminTable::money($r->race_price_usdt)),
             TD::make('status', __('Status'))->sort()
                 ->render(fn (VirtualStakeCompound $r) => AdminTable::badge(
-                    (string) $r->status,
-                    $r->status === VirtualStakeCompound::STATUS_MINTED ? 'success' : 'warning',
+                    (string) ($r->status ?? VirtualStakeCompound::STATUS_PENDING),
+                    ($r->status ?? '') === VirtualStakeCompound::STATUS_MINTED ? 'success' : 'warning',
                 )),
         ];
     }
