@@ -37,7 +37,24 @@ class FinanceReportStakeListLayout extends AdminVipTable
                     $r->user?->email,
                     $r->user?->member_number,
                 )),
-            TD::make('principal_usdt', __('Stake (USDT)'))->sort()->align(TD::ALIGN_RIGHT)
+            TD::make('source_type', __('Channel'))
+                ->render(function (BlockchainEngineStake $r) {
+                    $src = (string) ($r->source_type ?? '');
+                    $label = match ($src) {
+                        BlockchainEngineStake::SOURCE_ICO => 'ICO stake',
+                        BlockchainEngineStake::SOURCE_WALLET_RACE => 'Swap → stake',
+                        default => $src !== '' ? $src : '—',
+                    };
+
+                    return AdminTable::badge($label, $src === BlockchainEngineStake::SOURCE_WALLET_RACE ? 'info' : 'default');
+                }),
+            TD::make('report_fund_usdt', __('Fund IN (USDT)'))->align(TD::ALIGN_RIGHT)
+                ->render(function (BlockchainEngineStake $r) {
+                    $usd = $r->report_fund_usdt ?? $r->principal_usdt;
+
+                    return AdminTable::money($usd);
+                }),
+            TD::make('principal_usdt', __('Engine row'))->sort()->align(TD::ALIGN_RIGHT)
                 ->render(fn (BlockchainEngineStake $r) => AdminTable::money($r->principal_usdt)),
             TD::make('stake_price_usdt', __('Utility price (USDT/RACE)'))
                 ->align(TD::ALIGN_RIGHT)

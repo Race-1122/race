@@ -6,7 +6,9 @@ namespace App\Orchid\Screens\Data;
 
 use App\Models\BlockchainEngineStake;
 use App\Orchid\Concerns\RequiresPlatformDataPermission;
+use App\Orchid\Layouts\Data\FinanceReportCompoundListLayout;
 use App\Orchid\Layouts\Data\FinanceReportStakeListLayout;
+use App\Orchid\Layouts\Data\FinanceReportSwapListLayout;
 use App\Orchid\Layouts\Data\FinanceReportWithdrawalListLayout;
 use App\Services\Admin\MonthlyFinanceReportService;
 use Carbon\Carbon;
@@ -47,7 +49,7 @@ class AdminMonthlyReportScreen extends Screen
         };
 
         $reportTab = (string) $request->input('tab', 'stakes');
-        if (! in_array($reportTab, ['stakes', 'withdrawals', 'breakdown'], true)) {
+        if (! in_array($reportTab, ['stakes', 'withdrawals', 'compounds', 'swaps', 'breakdown'], true)) {
             $reportTab = 'stakes';
         }
 
@@ -60,6 +62,8 @@ class AdminMonthlyReportScreen extends Screen
         $report = null;
         $periodStakes = null;
         $periodWithdrawals = null;
+        $periodCompounds = null;
+        $periodSwaps = null;
         $swapTotals = null;
         if ($periodRequested) {
             try {
@@ -71,13 +75,28 @@ class AdminMonthlyReportScreen extends Screen
                     $search,
                 );
                 if ($reportTab === 'stakes') {
+                    $stakeOrder = \Illuminate\Support\Facades\Schema::hasTable('blockchain_participations')
+                        ? 'blockchain_engine_stakes.created_at'
+                        : 'created_at';
                     $periodStakes = $reports->stakesInPeriod($startDate, $endDate, $search, $listSource)
-                        ->orderByDesc('created_at')
+                        ->orderByDesc($stakeOrder)
                         ->paginate(50)
                         ->withQueryString();
                 }
                 if ($reportTab === 'withdrawals') {
                     $periodWithdrawals = $reports->withdrawalsInPeriod($startDate, $endDate, $search)
+                        ->orderByDesc('updated_at')
+                        ->paginate(50)
+                        ->withQueryString();
+                }
+                if ($reportTab === 'compounds') {
+                    $periodCompounds = $reports->compoundsInPeriod($startDate, $endDate, $search)
+                        ->orderByDesc('created_at')
+                        ->paginate(50)
+                        ->withQueryString();
+                }
+                if ($reportTab === 'swaps') {
+                    $periodSwaps = $reports->swapsInPeriod($startDate, $endDate, $search)
                         ->orderByDesc('created_at')
                         ->paginate(50)
                         ->withQueryString();
@@ -102,6 +121,8 @@ class AdminMonthlyReportScreen extends Screen
             'report' => $report,
             'period_stakes' => $periodStakes,
             'period_withdrawals' => $periodWithdrawals,
+            'period_compounds' => $periodCompounds,
+            'period_swaps' => $periodSwaps,
         ];
     }
 
@@ -164,6 +185,10 @@ class AdminMonthlyReportScreen extends Screen
                 $layouts[] = FinanceReportStakeListLayout::class;
             } elseif ($tab === 'withdrawals') {
                 $layouts[] = FinanceReportWithdrawalListLayout::class;
+            } elseif ($tab === 'compounds') {
+                $layouts[] = FinanceReportCompoundListLayout::class;
+            } elseif ($tab === 'swaps') {
+                $layouts[] = FinanceReportSwapListLayout::class;
             } else {
                 $layouts[] = Layout::view('orchid.monthly-finance-channels');
             }

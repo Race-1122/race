@@ -207,6 +207,37 @@ class AdminMonthlyReportTest extends TestCase
         $this->assertSame('71.00', $late['withdrawal']['paid_net_usd']);
     }
 
+    public function test_compounds_listed_in_period(): void
+    {
+        if (! \Illuminate\Support\Facades\Schema::hasTable('virtual_stake_compounds')) {
+            $this->markTestSkipped('virtual_stake_compounds missing');
+        }
+
+        $user = User::factory()->create(['member_number' => 'RC7001']);
+        $ist = config('income.claim.timezone', 'Asia/Kolkata');
+        $day = Carbon::parse('2026-12-18 11:00:00', $ist)->utc();
+
+        $row = \App\Models\VirtualStakeCompound::query()->create([
+            'user_id' => $user->id,
+            'stake_index' => 2,
+            'usdt_amount' => '25.5000',
+            'race_amount' => '100.00000000',
+            'race_price_usdt' => '0.25500000',
+            'status' => \App\Models\VirtualStakeCompound::STATUS_PENDING,
+        ]);
+        \App\Models\VirtualStakeCompound::query()->whereKey($row->id)->update([
+            'created_at' => $day,
+            'updated_at' => $day,
+        ]);
+
+        $service = app(MonthlyFinanceReportService::class);
+        $report = $service->build('2026-12-18', '2026-12-18');
+        $list = $service->compoundsInPeriod('2026-12-18', '2026-12-18', 'RC7001')->get();
+
+        $this->assertSame('25.50', $report['compound']['usdt_usd']);
+        $this->assertSame(1, $list->count());
+    }
+
     public function test_stakes_in_period_respects_ist_created_at(): void
     {
         $user = User::factory()->create();

@@ -48,17 +48,65 @@ final class MonthlyFinanceReportService
     ): Builder {
         [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
 
-        $query = BlockchainEngineStake::query()
-            ->with('user')
-            ->whereBetween('created_at', [$startUtc, $endUtc]);
+        $query = BlockchainEngineStake::query()->with('user');
+
+        if (Schema::hasTable('blockchain_participations')) {
+            $query
+                ->leftJoin('blockchain_participations as bp', function ($join): void {
+                    $join->on('bp.stake_index', '=', 'blockchain_engine_stakes.stake_index')
+                        ->whereRaw('LOWER(bp.wallet_address) = LOWER(blockchain_engine_stakes.wallet_address)');
+                })
+                ->select('blockchain_engine_stakes.*')
+                ->selectRaw('COALESCE(bp.principal_usdt, blockchain_engine_stakes.principal_usdt) as report_fund_usdt')
+                ->whereBetween('blockchain_engine_stakes.created_at', [$startUtc, $endUtc]);
+        } else {
+            $query->whereBetween('created_at', [$startUtc, $endUtc]);
+        }
 
         if ($sourceType !== null && $sourceType !== '') {
-            $query->where('source_type', $sourceType);
+            $col = Schema::hasTable('blockchain_participations')
+                ? 'blockchain_engine_stakes.source_type'
+                : 'source_type';
+            $query->where($col, $sourceType);
         }
 
         $search = trim($search);
         if ($search !== '') {
             $this->applyStakeSearch($query, $search);
+        }
+
+        return $query;
+    }
+
+    public function compoundsInPeriod(string $startDate, string $endDate, string $search = ''): Builder
+    {
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
+
+        $query = VirtualStakeCompound::query()
+            ->with('user')
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        $search = trim($search);
+        if ($search !== '') {
+            $this->applyCompoundSearch($query, $search);
+        }
+
+        return $query;
+    }
+
+    public function swapsInPeriod(string $startDate, string $endDate, string $search = ''): Builder
+    {
+        [$startUtc, $endUtc] = $this->utcWindowForDates($startDate, $endDate);
+
+        $query = UserFundTransaction::query()
+            ->with('user')
+            ->where('direction', UserFundTransaction::DIR_IN)
+            ->where('type', UserFundTransaction::TYPE_RACE_COIN_SWAP)
+            ->whereBetween('created_at', [$startUtc, $endUtc]);
+
+        $search = trim($search);
+        if ($search !== '') {
+            $this->applySwapSearch($query, $search);
         }
 
         return $query;
@@ -353,15 +401,69 @@ final class MonthlyFinanceReportService
             ? (float) $ledger[UserFundTransaction::TYPE_ICO_STAKE]['usdt']
             : 0.0;
 
+        $channelFund = $this->participationFundByStakeSource($startUtc, $endUtc);
+
         return [
             'stake_fund_usd' => number_format($stakeUsd, 2, '.', ''),
             'stake_fund_rows' => $stakeRows,
             'stake_fund_members' => $stakeMembers,
+            'fund_in_ico_usdt' => $channelFund['ico_usdt'],
+            'fund_in_wallet_race_usdt' => $channelFund['wallet_race_usdt'],
+            'fund_in_other_usdt' => $channelFund['other_usdt'],
             'ledger_stake_usd' => number_format($ledgerStake, 2, '.', ''),
             'ledger_swap_usd' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['usdt'] ?? '0.00',
             'ledger_swap_count' => $ledger[UserFundTransaction::TYPE_RACE_COIN_SWAP]['count'] ?? 0,
             'ledger_wallet_deposit_usd' => $ledger[UserFundTransaction::TYPE_WALLET_DEPOSIT]['usdt'] ?? '0.00',
             'ledger' => $ledger,
+        ];
+    }
+
+    /**
+     * Participation principal in window, split by indexed engine stake source.
+     *
+     * @return array{ico_usdt: string, wallet_race_usdt: string, other_usdt: string}
+     */
+    private function participationFundByStakeSource(\Carbon\Carbon $startUtc, \Carbon\Carbon $endUtc): array
+    {
+        $empty = [
+            'ico_usdt' => '0.00',
+            'wallet_race_usdt' => '0.00',
+            'other_usdt' => '0.00',
+        ];
+        if (! Schema::hasTable('blockchain_participations') || ! Schema::hasTable('blockchain_engine_stakes')) {
+            return $empty;
+        }
+
+        $rows = DB::table('blockchain_participations as p')
+            ->leftJoin('blockchain_engine_stakes as s', function ($join): void {
+                $join->on('s.stake_index', '=', 'p.stake_index')
+                    ->whereRaw('LOWER(s.wallet_address) = LOWER(p.wallet_address)');
+            })
+            ->whereBetween('p.created_at', [$startUtc, $endUtc])
+            ->selectRaw("COALESCE(NULLIF(s.source_type, ''), 'unknown') as src")
+            ->selectRaw('SUM(p.principal_usdt) as usdt')
+            ->groupBy('src')
+            ->get();
+
+        $ico = 0.0;
+        $wallet = 0.0;
+        $other = 0.0;
+        foreach ($rows as $row) {
+            $usd = (float) ($row->usdt ?? 0);
+            $src = (string) $row->src;
+            if ($src === BlockchainEngineStake::SOURCE_ICO) {
+                $ico += $usd;
+            } elseif ($src === BlockchainEngineStake::SOURCE_WALLET_RACE) {
+                $wallet += $usd;
+            } else {
+                $other += $usd;
+            }
+        }
+
+        return [
+            'ico_usdt' => number_format($ico, 2, '.', ''),
+            'wallet_race_usdt' => number_format($wallet, 2, '.', ''),
+            'other_usdt' => number_format($other, 2, '.', ''),
         ];
     }
 
@@ -384,6 +486,8 @@ final class MonthlyFinanceReportService
             'event_count' => (int) (clone $q)->count(),
             'unique_members' => (int) (clone $q)->distinct()->count('user_id'),
             'usdt_usd' => number_format((float) (clone $q)->sum('usdt_amount'), 2, '.', ''),
+            'race_amount' => number_format((float) (clone $q)->sum('race_amount'), 4, '.', ''),
+            'note' => 'internal_restake',
         ];
     }
 
@@ -476,19 +580,56 @@ final class MonthlyFinanceReportService
         });
     }
 
-    private function applyStakeSearch(Builder $query, string $search): void
+    private function applyCompoundSearch(Builder $query, string $search): void
     {
         $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
         $query->where(function (Builder $q) use ($like, $search): void {
-            $q->where('wallet_address', 'like', $like)
-                ->orWhere('tx_hash', 'like', $like)
-                ->orWhere('contract_address', 'like', $like)
-                ->orWhere('status', 'like', $like);
+            if (ctype_digit($search)) {
+                $q->where('id', (int) $search)
+                    ->orWhere('user_id', (int) $search)
+                    ->orWhere('stake_index', (int) $search);
+            }
+            $q->orWhereHas('user', function (Builder $uq) use ($like): void {
+                $uq->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('member_number', 'like', $like);
+            });
+        });
+    }
+
+    private function applySwapSearch(Builder $query, string $search): void
+    {
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+        $query->where(function (Builder $q) use ($like, $search): void {
+            $q->where('tx_hash', 'like', $like);
             if (ctype_digit($search)) {
                 $q->orWhere('id', (int) $search)
                     ->orWhere('user_id', (int) $search)
-                    ->orWhere('stake_index', (int) $search)
-                    ->orWhere('ico_purchase_id', (int) $search);
+                    ->orWhere('stake_index', (int) $search);
+            }
+            $q->orWhereHas('user', function (Builder $uq) use ($like): void {
+                $uq->where('name', 'like', $like)
+                    ->orWhere('email', 'like', $like)
+                    ->orWhere('member_number', 'like', $like);
+            });
+        });
+    }
+
+    private function applyStakeSearch(Builder $query, string $search): void
+    {
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $search).'%';
+        $t = $query->getModel()->getTable();
+        $query->where(function (Builder $q) use ($like, $search, $t): void {
+            $q->where("{$t}.wallet_address", 'like', $like)
+                ->orWhere("{$t}.tx_hash", 'like', $like)
+                ->orWhere("{$t}.contract_address", 'like', $like)
+                ->orWhere("{$t}.status", 'like', $like)
+                ->orWhere("{$t}.source_type", 'like', $like);
+            if (ctype_digit($search)) {
+                $q->orWhere("{$t}.id", (int) $search)
+                    ->orWhere("{$t}.user_id", (int) $search)
+                    ->orWhere("{$t}.stake_index", (int) $search)
+                    ->orWhere("{$t}.ico_purchase_id", (int) $search);
             }
             $q->orWhereHas('user', function (Builder $uq) use ($like): void {
                 $uq->where('name', 'like', $like)
