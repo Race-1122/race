@@ -19,6 +19,14 @@ class DataUserFullDataShowPage extends DataBridgePage
 
     protected static bool $shouldRegisterNavigation = false;
 
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null
+            && ($user->hasAccess('platform.data') || $user->hasAccess('platform.watch'));
+    }
+
     protected function orchidView(): string
     {
         return 'filament.partials.user-full-data-show';

@@ -1,5 +1,5 @@
 @php use App\Filament\Pages\Data\DataUserFullDataShowPage; use App\Support\MemberCode; @endphp
-<div class="mb-4">
+<div class="mb-4 flex flex-wrap gap-2">
     <x-filament::button tag="a" :href="$back_url" color="gray" size="sm">← {{ __('All admin tools') }}</x-filament::button>
 </div>
 <x-filament::section class="mb-4">

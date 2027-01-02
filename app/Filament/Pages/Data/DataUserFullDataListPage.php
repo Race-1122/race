@@ -8,6 +8,7 @@ use App\Filament\Concerns\AdminLivewireListSearch;
 use App\Models\User;
 use App\Services\Admin\AdminViewAsUserService;
 use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,6 +18,26 @@ class DataUserFullDataListPage extends DataBridgePage
     use AdminLivewireListSearch;
 
     protected static ?string $slug = 'user-full-data';
+
+    protected static bool $shouldRegisterNavigation = true;
+
+    protected static ?string $navigationLabel = 'User janamkundli';
+
+    protected static ?string $title = 'User janamkundli';
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Members';
+
+    protected static ?int $navigationSort = 3;
+
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedIdentification;
+
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user !== null
+            && ($user->hasAccess('platform.data') || $user->hasAccess('platform.watch'));
+    }
 
     public function mount(): void
     {
