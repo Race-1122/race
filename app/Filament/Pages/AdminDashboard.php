@@ -4,7 +4,6 @@ namespace App\Filament\Pages;
 
 use App\Filament\Widgets\DashboardAdminMenuWidget;
 use App\Filament\Widgets\DashboardBuySplitWalletsWidget;
-use App\Filament\Widgets\DashboardFeeWalletsWidget;
 use App\Filament\Widgets\DashboardLiveSwapWidget;
 use App\Filament\Widgets\DashboardTodayStats;
 use App\Filament\Widgets\DashboardTotalStats;
@@ -23,7 +22,6 @@ class AdminDashboard extends BaseDashboard
             DashboardAdminMenuWidget::class,
             DashboardLiveSwapWidget::class,
             DashboardBuySplitWalletsWidget::class,
-            DashboardFeeWalletsWidget::class,
             DashboardTodayStats::class,
             DashboardTotalStats::class,
         ];

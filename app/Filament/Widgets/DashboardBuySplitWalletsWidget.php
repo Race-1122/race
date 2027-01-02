@@ -7,6 +7,7 @@ namespace App\Filament\Widgets;
 use App\Filament\Pages\Multisig\MultisigBuyDistributionPage;
 use App\Filament\Widgets\Concerns\DisablesWidgetPolling;
 use App\Services\Blockchain\BuyDistributionBalanceReader;
+use App\Services\Blockchain\SwapSellUsdtFeeBalanceReader;
 use Filament\Widgets\Widget;
 
 class DashboardBuySplitWalletsWidget extends Widget
@@ -34,9 +35,11 @@ class DashboardBuySplitWalletsWidget extends Widget
     protected function getViewData(): array
     {
         $split = app(BuyDistributionBalanceReader::class)->read();
+        $swapFees = app(SwapSellUsdtFeeBalanceReader::class)->read();
 
         return [
             'buySplit' => $split,
+            'swapFees' => $swapFees,
             'configUrl' => MultisigBuyDistributionPage::getUrl(),
             'fetchedAt' => now()->timezone(config('app.timezone', 'UTC'))->format('Y-m-d H:i:s T'),
         ];

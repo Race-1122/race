@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Blockchain;
 
+use App\Support\MultisigAdminContext;
+
 /**
- * Read-only: SELL swap USDT fee recipient(s) on Controller / InternalSwap + live USDT balance.
+ * Read-only: BUY (0%) + SELL (2% USDT) fee wallets for admin dashboard — merged with BUY split table.
  */
 final class SwapSellUsdtFeeBalanceReader
 {
@@ -14,61 +16,80 @@ final class SwapSellUsdtFeeBalanceReader
     private const SEL_BALANCE_OF = '0x70a08231';
 
     /**
-     * @return array{ok: bool, error: ?string, rows: list<array{label: string, share: string, contract: string, address: string, usdt: string}>}
+     * Up to 3 rows: BUY fee + one SELL row per distinct on-chain feeRecipient (Controller / InternalSwap).
+     *
+     * @return array{ok: bool, error: ?string, rows: list<array{label: string, share: string, address: string, usdt: string}>}
      */
     public function read(): array
     {
-        $rows = [];
-        $contracts = [
-            ['label' => 'SELL fee (SwapController)', 'key' => 'swap_controller'],
-            ['label' => 'SELL fee (InternalSwap)', 'key' => 'internal_swap'],
+        $rows = [
+            [
+                'label' => 'BUY fee',
+                'share' => '0%',
+                'address' => '',
+                'usdt' => '—',
+            ],
         ];
 
         $cfg = config('blockchain.contracts', []);
         $usdt = strtolower(trim((string) ($cfg['usdt'] ?? '')));
+        $sources = [
+            'SwapController' => strtolower(trim((string) ($cfg['swap_controller'] ?? ''))),
+            'InternalSwap' => strtolower(trim((string) ($cfg['internal_swap'] ?? ''))),
+        ];
+
+        $byAddress = [];
         $rpc = null;
 
-        foreach ($contracts as $def) {
-            $contract = strtolower(trim((string) ($cfg[$def['key']] ?? '')));
-            $row = [
-                'label' => $def['label'],
-                'share' => '2% USDT on SELL',
-                'contract' => $contract,
-                'address' => '',
-                'usdt' => '—',
-            ];
-
+        foreach ($sources as $source => $contract) {
             if (! preg_match('/^0x[a-f0-9]{40}$/', $contract)) {
-                $rows[] = $row;
-
                 continue;
             }
-
             try {
                 $rpc ??= BscJsonRpcClient::fromConfig();
                 $addr = $this->readFeeRecipient($rpc, $contract);
-                $row['address'] = $addr ?? '';
-                if ($addr !== null && $addr !== '0x0000000000000000000000000000000000000000' && preg_match('/^0x[a-f0-9]{40}$/', $usdt)) {
-                    $bal = $this->usdtBalance($rpc, $usdt, $addr);
-                    if ($bal !== null) {
-                        $row['usdt'] = $bal;
-                    }
+                if ($addr === null || $addr === '0x0000000000000000000000000000000000000000') {
+                    continue;
                 }
+                $byAddress[$addr]['sources'][] = $source;
             } catch (\Throwable) {
-                // keep partial row
+                continue;
             }
-
-            $rows[] = $row;
         }
 
-        $anyUsdt = collect($rows)->contains(fn (array $r) => ($r['usdt'] ?? '—') !== '—');
-        $anyAddr = collect($rows)->contains(fn (array $r) => ($r['address'] ?? '') !== '');
+        $configured = strtolower(trim((string) MultisigAdminContext::base()['fee_recipient']));
+        if (preg_match('/^0x[a-f0-9]{40}$/', $configured) && $configured !== '0x0000000000000000000000000000000000000000') {
+            $byAddress[$configured]['sources'][] = 'configured';
+        }
 
-        return [
-            'ok' => $anyUsdt || $anyAddr,
-            'error' => $anyAddr || $anyUsdt ? null : 'Could not read SELL fee wallets from the chain.',
-            'rows' => $rows,
-        ];
+        if ($byAddress === [] || ! preg_match('/^0x[a-f0-9]{40}$/', $usdt)) {
+            return [
+                'ok' => false,
+                'error' => 'Could not read SELL fee wallet from the chain.',
+                'rows' => $rows,
+            ];
+        }
+
+        try {
+            $rpc ??= BscJsonRpcClient::fromConfig();
+            foreach ($byAddress as $addr => $meta) {
+                $sources = array_values(array_unique($meta['sources'] ?? []));
+                $label = count($sources) === 1
+                    ? 'SELL fee ('.$sources[0].')'
+                    : 'SELL fee wallet';
+                $bal = $this->usdtBalance($rpc, $usdt, $addr);
+                $rows[] = [
+                    'label' => $label,
+                    'share' => '2% USDT',
+                    'address' => $addr,
+                    'usdt' => $bal ?? '—',
+                ];
+            }
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'error' => $e->getMessage(), 'rows' => $rows];
+        }
+
+        return ['ok' => true, 'error' => null, 'rows' => $rows];
     }
 
     private function readFeeRecipient(BscJsonRpcClient $rpc, string $contract): ?string
