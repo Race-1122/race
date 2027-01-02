@@ -28,7 +28,7 @@ class DashboardTodayStats extends StatsOverviewWidget
 
     protected function getColumns(): int
     {
-        return 3;
+        return 1;
     }
 
     protected function getStats(): array
@@ -43,6 +43,15 @@ class DashboardTodayStats extends StatsOverviewWidget
         $period = AdminDashboardUrls::PERIOD_TODAY;
 
         return [
+            Stat::make(__('Swap (net)'), '$'.($swap['net_today'] ?? '0.00'))
+                ->description(__(':n swaps · in $:in out $:out', [
+                    'n' => $swap['today_count'] ?? 0,
+                    'in' => $swap['buy_today'] ?? '0.00',
+                    'out' => $swap['sell_today'] ?? '0.00',
+                ]))
+                ->descriptionIcon(Heroicon::OutlinedArrowsRightLeft)
+                ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
+                ->url(AdminDashboardUrls::swaps($period)),
             Stat::make(__('Deposit'), '$'.($deposits['today_amount'] ?? '0.00'))
                 ->description(__(':n transactions', ['n' => $deposits['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedArrowDownTray)
@@ -53,15 +62,6 @@ class DashboardTodayStats extends StatsOverviewWidget
                 ->descriptionIcon(Heroicon::OutlinedArrowUpTray)
                 ->icon(Heroicon::OutlinedCreditCard)
                 ->url(AdminDashboardUrls::withdrawals($period)),
-            Stat::make(__('Swap (net)'), '$'.($swap['net_today'] ?? '0.00'))
-                ->description(__(':n swaps · in $:in out $:out', [
-                    'n' => $swap['today_count'] ?? 0,
-                    'in' => $swap['buy_today'] ?? '0.00',
-                    'out' => $swap['sell_today'] ?? '0.00',
-                ]))
-                ->descriptionIcon(Heroicon::OutlinedArrowsRightLeft)
-                ->icon(Heroicon::OutlinedArrowPathRoundedSquare)
-                ->url(AdminDashboardUrls::swaps($period)),
             Stat::make(__('Stake'), '$'.($stakes['today_amount'] ?? '0.00'))
                 ->description(__(':n indexed stakes', ['n' => $stakes['today_count'] ?? 0]))
                 ->descriptionIcon(Heroicon::OutlinedRectangleStack)

@@ -8,9 +8,9 @@
 @endphp
 
 <div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route($back_route ?? 'platform.data.multisig-hub') }}">← {{ __('Control Center') }}</a>
-    <a class="btn btn-outline-success btn-sm" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Set swap price (pool basis)') }}</a>
-    <a class="btn btn-outline-warning btn-sm" href="{{ route('platform.data.multisig-liquidity') }}">{{ __('Withdraw liquidity (Multisig)') }}</a>
+    <x-filament::button tag="a" :href="$back_url ?? \App\Filament\Pages\MultisigControlCenter::getUrl()" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
+    <x-filament::button tag="a" :href="\App\Filament\Pages\Multisig\MultisigSetPricePage::getUrl()" color="success" size="sm">{{ __('Set swap price (pool basis)') }}</x-filament::button>
+    <x-filament::button tag="a" :href="\App\Filament\Pages\Multisig\MultisigLiquidityPage::getUrl()" color="warning" size="sm">{{ __('Withdraw liquidity (Multisig)') }}</x-filament::button>
 </div>
 
 <div class="alert alert-warning">
@@ -22,7 +22,7 @@
 <div class="alert alert-warning">
     <strong>{{ __('Price') }}:</strong>
     {{ __('After the new InternalSwap (auto USDT÷RACE) is deployed, an admin price set is not required. The current live vault still needs a separate Multisig Set swap price.') }}
-    <a class="btn btn-sm btn-outline-danger ms-2" href="{{ route('platform.data.multisig-set-price') }}">{{ __('Set swap price (live fallback)') }}</a>
+    <x-filament::button tag="a" :href="\App\Filament\Pages\Multisig\MultisigSetPricePage::getUrl()" color="danger" size="sm" class="ms-2">{{ __('Set swap price (live fallback)') }}</x-filament::button>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">

@@ -7,7 +7,7 @@
 @endphp
 
 <div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route($back_route ?? 'platform.data.multisig-hub') }}">← {{ __('Control Center') }}</a>
+    <x-filament::button tag="a" :href="$back_url ?? \App\Filament\Pages\MultisigControlCenter::getUrl()" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
 </div>
 
 <div class="bg-white rounded shadow-sm p-4 mb-3">

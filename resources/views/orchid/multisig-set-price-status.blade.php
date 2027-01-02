@@ -1,9 +1,5 @@
 @php $live = $live ?? []; @endphp
 
-<div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route($back_route ?? 'platform.data.multisig-hub') }}">← {{ __('Control Center') }}</a>
-</div>
-
 <div class="alert alert-info">
     <strong>{{ __('Naya design') }}:</strong>
     {{ __('A redeployed InternalSwap does not need an admin price — the trade price is pool USDT ÷ RACE. This page is only an emergency / empty-pool fallback.') }}

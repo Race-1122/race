@@ -18,7 +18,7 @@
 @endphp
 
 <div class="mb-3">
-    <a class="btn btn-outline-secondary btn-sm" href="{{ route($back_route ?? 'platform.data.multisig-hub') }}">← {{ __('Control Center') }}</a>
+    <x-filament::button tag="a" :href="$back_url ?? \App\Filament\Pages\MultisigControlCenter::getUrl()" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
 </div>
 
 {{-- Multisig status --}}
@@ -104,26 +104,22 @@
 
     <div class="mb-3">
         <label class="form-label fw-bold">1) Treasury — 20%</label>
-        <input type="text" name="treasury" class="form-control font-monospace"
-               value="{{ old('treasury', $draft['treasury'] ?? '') }}"
+        <input type="text" name="treasury" wire:model="treasury" class="form-control font-monospace fi-input w-full"
                placeholder="0x..." pattern="0x[a-fA-F0-9]{40}">
     </div>
     <div class="mb-3">
         <label class="form-label fw-bold">2) BTC / Crypto / Forex — 10%</label>
-        <input type="text" name="trading" class="form-control font-monospace"
-               value="{{ old('trading', $draft['trading'] ?? '') }}"
+        <input type="text" name="trading" wire:model="trading" class="form-control font-monospace fi-input w-full"
                placeholder="0x..." pattern="0x[a-fA-F0-9]{40}">
     </div>
     <div class="mb-3">
         <label class="form-label fw-bold">3) Personal expense — 10%</label>
-        <input type="text" name="expense" class="form-control font-monospace"
-               value="{{ old('expense', $draft['expense'] ?? '') }}"
+        <input type="text" name="expense" wire:model="expense" class="form-control font-monospace fi-input w-full"
                placeholder="0x..." pattern="0x[a-fA-F0-9]{40}">
     </div>
     <div class="mb-4">
         <label class="form-label fw-bold">4) Validators — 5%</label>
-        <input type="text" name="validator" class="form-control font-monospace"
-               value="{{ old('validator', $draft['validator'] ?? '') }}"
+        <input type="text" name="validator" wire:model="validator" class="form-control font-monospace fi-input w-full"
                placeholder="0x..." pattern="0x[a-fA-F0-9]{40}">
     </div>
 
@@ -141,9 +137,7 @@
     </div>
 
     <div class="d-grid gap-3">
-        <button type="submit"
-                formaction="{{ route('platform.data.multisig-buy-distribution', 'prepareWallets') }}"
-                formmethod="post"
+        <button type="button" wire:click="prepareWallets"
                 class="btn btn-lg {{ $nextStep === 1 ? 'btn-warning' : 'btn-outline-primary' }} text-start py-3"
                 style="{{ $nextStep === 1 ? 'outline:4px solid #ffc107; box-shadow:0 0 0 4px rgba(255,193,7,.35);' : '' }}">
             <span class="fs-4 fw-bold d-block">① {{ __('PEHLE YE CLICK — wallets Multisig set') }}</span>
@@ -157,9 +151,7 @@
             </span>
         </button>
 
-        <button type="submit"
-                formaction="{{ route('platform.data.multisig-buy-distribution', 'prepareStart') }}"
-                formmethod="post"
+        <button type="button" wire:click="prepareStart"
                 class="btn btn-lg {{ $nextStep === 2 ? 'btn-success' : 'btn-outline-success' }} text-start py-3"
                 style="{{ $nextStep === 2 ? 'outline:4px solid #198754; box-shadow:0 0 0 4px rgba(25,135,84,.35);' : '' }}"
                 @if (! $step1Done) title="{{ __('Complete STEP 1 first') }}" @endif>
@@ -179,16 +171,16 @@
 
     <p class="small text-muted mb-2">{{ __('Extra (optional)') }}</p>
     <div class="d-flex flex-wrap gap-2">
-        <button type="submit" formaction="{{ route('platform.data.multisig-buy-distribution', 'preparePause') }}" formmethod="post" class="btn btn-outline-warning btn-sm">
+        <button type="button" wire:click="preparePause" class="btn btn-outline-warning btn-sm">
             {{ __('PAUSE split') }}
         </button>
-        <button type="submit" formaction="{{ route('platform.data.multisig-buy-distribution', 'prepareSwapStart') }}" formmethod="post" class="btn btn-outline-success btn-sm">
+        <button type="button" wire:click="prepareSwapStart" class="btn btn-outline-success btn-sm">
             {{ __('Swap START (unpause)') }}
         </button>
-        <button type="submit" formaction="{{ route('platform.data.multisig-buy-distribution', 'prepareSwapPause') }}" formmethod="post" class="btn btn-outline-danger btn-sm">
+        <button type="button" wire:click="prepareSwapPause" class="btn btn-outline-danger btn-sm">
             {{ __('Swap PAUSE') }}
         </button>
-        <button type="submit" formaction="{{ route('platform.data.multisig-buy-distribution', 'clearPrepared') }}" formmethod="post" class="btn btn-outline-secondary btn-sm">
+        <button type="button" wire:click="clearPrepared" class="btn btn-outline-secondary btn-sm">
             {{ __('Clear prepared') }}
         </button>
     </div>

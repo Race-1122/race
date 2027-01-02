@@ -4,6 +4,17 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Filament\Pages\Multisig\AddLiquidityPage;
+use App\Filament\Pages\Multisig\MultisigBuyDistributionPage;
+use App\Filament\Pages\Multisig\MultisigIncomeOpsPage;
+use App\Filament\Pages\Multisig\MultisigLiquidityPage;
+use App\Filament\Pages\Multisig\MultisigPausePage;
+use App\Filament\Pages\Multisig\MultisigSetPricePage;
+use App\Filament\Pages\Multisig\MultisigSwapOpsPage;
+use App\Filament\Pages\Multisig\MultisigTokenOpsPage;
+use App\Filament\Pages\Multisig\MultisigV3GoLivePage;
+use App\Filament\Pages\Multisig\MultisigWithdrawFundsPage;
+
 /**
  * Shared V3 Multisig addresses + signers for admin control pages.
  */
@@ -63,7 +74,58 @@ final class MultisigAdminContext
      */
     public static function hubPages(): array
     {
-        return [];
+        return [
+            [
+                'title' => __('Pause / Unpause'),
+                'desc' => __('Token, Controller, InternalSwap pause / unpause / full pause'),
+                'url' => MultisigPausePage::getUrl(),
+            ],
+            [
+                'title' => __('Withdraw funds'),
+                'desc' => __('Multisig → your wallet (RACE / USDT / BNB)'),
+                'url' => MultisigWithdrawFundsPage::getUrl(),
+            ],
+            [
+                'title' => __('Add liquidity'),
+                'desc' => __('Deploy admin wallet: RACE + USDT into InternalSwap pool'),
+                'url' => AddLiquidityPage::getUrl(),
+            ],
+            [
+                'title' => __('Set swap price'),
+                'desc' => __('Multisig setPriceUsdtPerRace — member panel rate'),
+                'url' => MultisigSetPricePage::getUrl(),
+            ],
+            [
+                'title' => __('Withdraw liquidity'),
+                'desc' => __('Multisig withdrawLiquidity from vault'),
+                'url' => MultisigLiquidityPage::getUrl(),
+            ],
+            [
+                'title' => __('Token settings'),
+                'desc' => __('Fee-exempt, sell-burn market, freeze-related toggles'),
+                'url' => MultisigTokenOpsPage::getUrl(),
+            ],
+            [
+                'title' => __('Swap settings'),
+                'desc' => __('Pancake on/off, distribution on/off'),
+                'url' => MultisigSwapOpsPage::getUrl(),
+            ],
+            [
+                'title' => __('BUY 55/45 wallets'),
+                'desc' => __('4 wallets + START/PAUSE split + swap pause'),
+                'url' => MultisigBuyDistributionPage::getUrl(),
+            ],
+            [
+                'title' => __('Income / Poster'),
+                'desc' => __('IncomeModule.setPoster + wiring checks'),
+                'url' => MultisigIncomeOpsPage::getUrl(),
+            ],
+            [
+                'title' => __('V3 Go-Live wiring'),
+                'desc' => __('First-time Controller / Module / fee-exempt wire'),
+                'url' => MultisigV3GoLivePage::getUrl(),
+            ],
+        ];
     }
 
     public static function padAddress(string $addr): string
@@ -78,7 +140,6 @@ final class MultisigAdminContext
         } elseif (function_exists('gmp_strval')) {
             $hex = gmp_strval(gmp_init((string) $dec, 10), 16);
         } else {
-            // Never cast large wei to (int) — overflows to PHP_INT_MAX (0x7fffffffffffffff).
             $hex = self::decStringToHex((string) $dec);
         }
 
@@ -176,5 +237,3 @@ final class MultisigAdminContext
         return '0xfbc18b9a'.self::padUint($priceWei);
     }
 }
-
-

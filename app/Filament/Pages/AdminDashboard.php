@@ -2,6 +2,8 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Widgets\DashboardAdminMenuWidget;
+use App\Filament\Widgets\DashboardLiveSwapWidget;
 use App\Filament\Widgets\DashboardTodayStats;
 use App\Filament\Widgets\DashboardTotalStats;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -16,6 +18,8 @@ class AdminDashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
+            DashboardAdminMenuWidget::class,
+            DashboardLiveSwapWidget::class,
             DashboardTodayStats::class,
             DashboardTotalStats::class,
         ];

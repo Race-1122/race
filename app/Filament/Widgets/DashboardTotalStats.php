@@ -27,7 +27,7 @@ class DashboardTotalStats extends StatsOverviewWidget
 
     protected function getColumns(): int
     {
-        return 3;
+        return 1;
     }
 
     protected function getStats(): array
