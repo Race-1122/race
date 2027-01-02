@@ -7,11 +7,13 @@
     $chainId = (int) ($chain_id ?? 56);
 @endphp
 
-<div class="mb-3">
-    <x-filament::button tag="a" :href="$back_url ?? \App\Filament\Pages\MultisigControlCenter::getUrl()" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
-    <x-filament::button tag="a" :href="\App\Filament\Pages\Multisig\MultisigSetPricePage::getUrl()" color="success" size="sm">{{ __('Set swap price (pool basis)') }}</x-filament::button>
-    <x-filament::button tag="a" :href="\App\Filament\Pages\Multisig\MultisigLiquidityPage::getUrl()" color="warning" size="sm">{{ __('Withdraw liquidity (Multisig)') }}</x-filament::button>
-</div>
+@include('filament.partials.multisig.back', [
+    'back_url' => $back_url ?? null,
+    'extra_links' => [
+        ['url' => \App\Filament\Pages\Multisig\MultisigSetPricePage::getUrl(), 'label' => __('Set price'), 'color' => 'success'],
+        ['url' => \App\Filament\Pages\Multisig\MultisigLiquidityPage::getUrl(), 'label' => __('Withdraw LP'), 'color' => 'warning'],
+    ],
+])
 
 <div class="alert alert-warning">
     <strong>{{ __('Not Multisig') }}</strong> —

@@ -13,7 +13,7 @@ class MultisigControlCenter extends Page
 
     protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedShieldCheck;
 
-    protected static ?string $navigationLabel = 'Multisig control';
+    protected static ?string $navigationLabel = 'Multisig V3';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Blockchain';
 
@@ -33,6 +33,7 @@ class MultisigControlCenter extends Page
     {
         return array_merge(MultisigAdminContext::base(), [
             'pages' => MultisigAdminContext::hubPages(),
+            'page_groups' => MultisigAdminContext::hubPageGroups(),
         ]);
     }
 }

@@ -70,62 +70,96 @@ final class MultisigAdminContext
     }
 
     /**
-     * @return list<array{title: string, desc: string, url: string}>
+     * @return list<array{title: string, desc: string, url: string, group: string, sort: int}>
      */
     public static function hubPages(): array
     {
         return [
             [
+                'group' => __('Emergency'),
+                'sort' => 10,
                 'title' => __('Pause / Unpause'),
                 'desc' => __('Token, Controller, InternalSwap pause / unpause / full pause'),
                 'url' => MultisigPausePage::getUrl(),
             ],
             [
+                'group' => __('Treasury & pool'),
+                'sort' => 20,
                 'title' => __('Withdraw funds'),
                 'desc' => __('Multisig → your wallet (RACE / USDT / BNB)'),
                 'url' => MultisigWithdrawFundsPage::getUrl(),
             ],
             [
+                'group' => __('Treasury & pool'),
+                'sort' => 21,
                 'title' => __('Add liquidity'),
-                'desc' => __('Deploy admin wallet: RACE + USDT into InternalSwap pool'),
+                'desc' => __('Deploy-admin wallet: RACE + USDT into InternalSwap (not Multisig)'),
                 'url' => AddLiquidityPage::getUrl(),
             ],
             [
+                'group' => __('Treasury & pool'),
+                'sort' => 22,
                 'title' => __('Set swap price'),
                 'desc' => __('Multisig setPriceUsdtPerRace — member panel rate'),
                 'url' => MultisigSetPricePage::getUrl(),
             ],
             [
+                'group' => __('Treasury & pool'),
+                'sort' => 23,
                 'title' => __('Withdraw liquidity'),
                 'desc' => __('Multisig withdrawLiquidity from vault'),
                 'url' => MultisigLiquidityPage::getUrl(),
             ],
             [
+                'group' => __('Token & swap'),
+                'sort' => 30,
                 'title' => __('Token settings'),
                 'desc' => __('Fee-exempt, sell-burn market, freeze-related toggles'),
                 'url' => MultisigTokenOpsPage::getUrl(),
             ],
             [
+                'group' => __('Token & swap'),
+                'sort' => 31,
                 'title' => __('Swap settings'),
                 'desc' => __('Pancake on/off, distribution on/off'),
                 'url' => MultisigSwapOpsPage::getUrl(),
             ],
             [
+                'group' => __('Token & swap'),
+                'sort' => 32,
                 'title' => __('BUY 55/45 wallets'),
                 'desc' => __('4 wallets + START/PAUSE split + swap pause'),
                 'url' => MultisigBuyDistributionPage::getUrl(),
             ],
             [
+                'group' => __('Wiring & go-live'),
+                'sort' => 40,
                 'title' => __('Income / Poster'),
                 'desc' => __('IncomeModule.setPoster + wiring checks'),
                 'url' => MultisigIncomeOpsPage::getUrl(),
             ],
             [
+                'group' => __('Wiring & go-live'),
+                'sort' => 41,
                 'title' => __('V3 Go-Live wiring'),
                 'desc' => __('First-time Controller / Module / fee-exempt wire'),
                 'url' => MultisigV3GoLivePage::getUrl(),
             ],
         ];
+    }
+
+    /**
+     * @return array<string, list<array{title: string, desc: string, url: string, group: string, sort: int}>>
+     */
+    public static function hubPageGroups(): array
+    {
+        $groups = [];
+        foreach (self::hubPages() as $page) {
+            $key = (string) $page['group'];
+            $groups[$key][] = $page;
+        }
+
+        return $groups;
     }
 
     public static function padAddress(string $addr): string

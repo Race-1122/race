@@ -1,13 +1,8 @@
-@php
-    $live = $live ?? [];
-    $hub = \App\Filament\Pages\MultisigControlCenter::getUrl();
-@endphp
+@php $live = $live ?? []; @endphp
 
-<div class="mb-4">
-    <x-filament::button tag="a" :href="$back_url ?? $hub" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
-</div>
+@include('filament.partials.multisig.back', ['back_url' => $back_url ?? null])
 
-@include('orchid.multisig-set-price-status', ['live' => $live, 'back_url' => $back_url ?? $hub])
+@include('orchid.multisig-set-price-status', ['live' => $live, 'back_url' => $back_url ?? null])
 
 <x-filament::section class="mb-4">
     <x-slot name="heading">{{ __('Set price (Multisig)') }}</x-slot>
@@ -24,4 +19,4 @@
     </form>
 </x-filament::section>
 
-@include('orchid.multisig-ops-page', array_merge(get_defined_vars(), ['hide_multisig_back' => true]))
+@include('filament.partials.multisig.ops-tail', array_merge(get_defined_vars(), ['hide_page_heading' => true]))

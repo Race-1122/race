@@ -8,70 +8,36 @@
 @endphp
 
 <style>
-.ms-guide-box { border: 2px solid #0d6efd; background: #e7f1ff; }
-.ms-guide-box.ms-warn { border-color: #fd7e14; background: #fff3e6; }
-.ms-guide-box.ms-ok { border-color: #198754; background: #e8f6ee; }
-.ms-step-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-right:6px; background:#dee2e6; color:#495057; }
-.ms-step-pill.active { background:#0d6efd; color:#fff; box-shadow:0 0 0 3px rgba(13,110,253,.25); }
-.ms-step-pill.done { background:#198754; color:#fff; }
-.ms-btn-next { outline:3px solid #ffc107 !important; box-shadow:0 0 0 4px rgba(255,193,7,.35); transform:scale(1.03); }
-.ms-btn-wait { opacity:.45; }
+.ms-guide-box { border: 2px solid #d97706; background: #fffbeb; border-radius: 0.5rem; }
+.dark .ms-guide-box { background: rgba(217, 119, 6, 0.12); border-color: #f59e0b; }
+.ms-guide-box.ms-warn { border-color: #ea580c; background: rgba(234, 88, 12, 0.12); }
+.ms-guide-box.ms-ok { border-color: #16a34a; background: rgba(22, 163, 74, 0.12); }
+.ms-step-pill { display:inline-block; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; margin-right:6px; background:rgba(100,116,139,0.25); color:inherit; }
+.ms-step-pill.active { background:#d97706; color:#fff; box-shadow:0 0 0 3px rgba(217,119,6,0.35); }
+.ms-step-pill.done { background:rgb(22 163 74); color:#fff; }
+.ms-btn-next { outline:3px solid #eab308 !important; box-shadow:0 0 0 4px rgba(234,179,8,.35); transform:scale(1.02); }
+.ms-btn-wait { opacity:.45; pointer-events:none; }
+.ms-op-card { border:1px solid rgba(128,128,128,0.25); border-radius:0.75rem; padding:1rem; margin-bottom:1rem; }
+.ms-btn { display:inline-flex; align-items:center; justify-content:center; border-radius:0.5rem; padding:0.375rem 0.75rem; font-size:0.875rem; font-weight:600; cursor:pointer; border:1px solid transparent; }
+.ms-btn:disabled { opacity:0.5; cursor:not-allowed; }
+.ms-btn-success { background:rgb(22 163 74); color:#fff; }
+.ms-btn-primary { background:#d97706; color:#fff; }
+.ms-btn-outline-success { border-color:rgb(22 163 74); color:rgb(22 163 74); background:transparent; }
+.ms-btn-outline-primary { border-color:#d97706; color:#d97706; background:transparent; }
+.dark .ms-btn-outline-primary { color:#fbbf24; border-color:#fbbf24; }
+.ms-btn-outline-info { border-color:rgb(14 165 233); color:rgb(14 165 233); background:transparent; }
+.ms-btn-outline-secondary { border-color:rgba(128,128,128,0.5); color:inherit; background:transparent; }
 </style>
 
-<div class="bg-white rounded shadow-sm p-4 mb-3">
-    <h5 class="mb-2">{{ __('Kaise chalega (simple)') }}</h5>
-    <table class="table table-sm table-bordered small mb-3">
-        <thead>
-            <tr>
-                <th>{{ __('Button') }}</th>
-                <th>{{ __('Kitni baar / kaun') }}</th>
-                <th>{{ __('What happens') }}</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td><strong>1. Submit</strong></td>
-                <td>{{ __('Sirf 1 baar — Wallet A') }}</td>
-                <td>{{ __('A new Multisig op is created and auto-confirmed = 1/3. Do not Submit again.') }}</td>
-            </tr>
-            <tr>
-                <td><strong>2. Confirm</strong></td>
-                <td>{{ __('Aur 2 baar — Wallet B phir Wallet C') }}</td>
-                <td>{{ __('On the same Op id. Each new signer confirms once. 3 unique confirms = ready.') }}</td>
-            </tr>
-            <tr>
-                <td><strong>3. Execute</strong></td>
-                <td>{{ __('1 baar — jab 3/3 ho') }}</td>
-                <td>{{ __('Press only then. Pressing earlier returns the error “need 3”.') }}</td>
-            </tr>
-        </tbody>
-    </table>
-    <p class="small text-danger mb-2">
-        {{ __('One wallet cannot complete this alone. 3 different Multisig signers are required. Submit only once — then Confirm ×2 on the same Op id → Execute. Do not Submit again.') }}
-    </p>
-    <p class="small text-danger mb-2">
-        {{ __('Execute runs only when the chain has 3/3 unique confirms. At 1/3 or 2/3, Execute reverts — Confirm from DIFFERENT wallets first.') }}
-    </p>
-    <p class="small mb-1"><strong>Multisig:</strong> <code class="user-select-all">{{ $multisig }}</code></p>
-    <p class="small mb-1"><strong>{{ __('Signers (3 of these)') }}:</strong></p>
-    <ul class="small mb-0">
-        @foreach ($signers as $s)
-            <li><code class="user-select-all">{{ $s }}</code></li>
-        @endforeach
-    </ul>
-</div>
-
-<p class="small mb-2 text-muted" id="ms-ops-status"></p>
-
 @forelse ($ops as $op)
-<div class="bg-white rounded shadow-sm p-4 mb-3 ms-op-card"
+<div class="ms-op-card"
      data-op-id="{{ $op['id'] }}"
      data-target="{{ $op['target'] }}"
      data-calldata="{{ $op['calldata'] }}"
      data-value="{{ $op['value'] ?? '0' }}">
-    <h5 class="mb-1">{{ $op['title'] }}</h5>
+    <h3 class="text-base font-semibold mb-1">{{ $op['title'] }}</h3>
     @if (!empty($op['hint']))
-        <p class="small text-muted mb-2">{{ $op['hint'] }}</p>
+        <p class="text-sm text-gray-500 dark:text-gray-400 mb-2">{{ $op['hint'] }}</p>
     @endif
 
     <div class="rounded p-3 mb-3 ms-guide-box ms-guide">
@@ -85,32 +51,34 @@
         <p class="small mt-2 mb-0"><strong>Progress:</strong> <span class="ms-progress">0/3 confirms · Execute band</span></p>
     </div>
 
-    <p class="small mb-1"><strong>Target:</strong> <code class="user-select-all">{{ $op['target'] }}</code></p>
+    <p class="text-xs mb-1"><strong>Target:</strong> <code class="select-all font-mono">{{ $op['target'] }}</code></p>
     @if (($op['value'] ?? '0') !== '0' && ($op['value'] ?? '0') !== '')
-        <p class="small mb-1"><strong>BNB value (wei):</strong> <code class="user-select-all">{{ $op['value'] }}</code></p>
+        <p class="text-xs mb-1"><strong>BNB value (wei):</strong> <code class="select-all font-mono">{{ $op['value'] }}</code></p>
     @endif
-    <p class="small mb-2" style="word-break:break-all"><strong>Data:</strong> <code class="user-select-all">{{ $op['calldata'] ?: '0x' }}</code></p>
-    <p class="small mb-2">
+    <p class="text-xs mb-2 break-all"><strong>Data:</strong> <code class="select-all font-mono">{{ $op['calldata'] ?: '0x' }}</code></p>
+    <p class="text-sm mb-2">
         <strong>Op id:</strong>
-        <span class="fs-5 fw-bold user-select-all ms-opid">—</span>
-        <span class="ms-2 small text-muted ms-meta"></span>
+        <span class="text-lg font-bold select-all ms-opid">—</span>
+        <span class="ms-2 text-xs text-gray-500 ms-meta"></span>
     </p>
-    <div class="input-group input-group-sm mb-3" style="max-width:280px">
-        <span class="input-group-text">{{ __('Op id') }}</span>
-        <input type="text" class="form-control ms-opid-input" inputmode="numeric" placeholder="e.g. 7" autocomplete="off">
-        <button type="button" class="btn btn-outline-primary ms-sync-chain">{{ __('Chain sync') }}</button>
+    <div class="flex flex-wrap gap-2 items-center mb-3 max-w-md">
+        <label class="text-xs font-medium">{{ __('Op id') }}</label>
+        <input type="text" class="fi-input rounded-lg text-sm flex-1 min-w-[5rem] ms-opid-input" inputmode="numeric" placeholder="7" autocomplete="off">
+        <button type="button" class="ms-btn ms-btn-outline-primary ms-sync-chain">{{ __('Chain sync') }}</button>
     </div>
-    <div class="d-flex flex-wrap gap-2 align-items-center">
-        <button type="button" class="btn btn-success btn-sm ms-submit ms-btn-next">{{ __('1. Submit (Wallet A — 1 baar)') }}</button>
-        <button type="button" class="btn btn-outline-success btn-sm ms-confirm ms-btn-wait">{{ __('2. Confirm (Wallet B/C)') }}</button>
-        <button type="button" class="btn btn-primary btn-sm ms-execute ms-btn-wait">{{ __('3. Execute (3/3 ke baad)') }}</button>
-        <button type="button" class="btn btn-outline-info btn-sm ms-find-op">{{ __('Find Op on chain') }}</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm ms-reset-guide">{{ __('Guide reset') }}</button>
+    <div class="flex flex-wrap gap-2 items-center">
+        <button type="button" class="ms-btn ms-btn-success ms-submit ms-btn-next">{{ __('1. Submit') }}</button>
+        <button type="button" class="ms-btn ms-btn-outline-success ms-confirm ms-btn-wait">{{ __('2. Confirm') }}</button>
+        <button type="button" class="ms-btn ms-btn-primary ms-execute ms-btn-wait">{{ __('3. Execute') }}</button>
+        <button type="button" class="ms-btn ms-btn-outline-info ms-find-op">{{ __('Find Op') }}</button>
+        <button type="button" class="ms-btn ms-btn-outline-secondary ms-reset-guide">{{ __('Reset') }}</button>
     </div>
-    <p class="small mt-2 mb-0 text-muted ms-signer-status"></p>
+    <p class="text-xs mt-2 mb-0 text-gray-500 ms-signer-status"></p>
 </div>
 @empty
-<div class="alert alert-warning">{{ __('This page has no Multisig op yet — fill the form, press Prepare, and check the addresses first.') }}</div>
+<x-filament::section class="mb-4">
+    <p class="text-sm text-warning-600 dark:text-warning-400">{{ __('Is page par abhi koi prepared op nahi. Upar form bharo, “Prepare Multisig tx” dabao, phir neeche Submit → Confirm → Execute.') }}</p>
+</x-filament::section>
 @endforelse
 
 <script>

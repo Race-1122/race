@@ -17,9 +17,7 @@
     $nextStep = ! $step1Done ? 1 : (! $step2Done ? 2 : 0);
 @endphp
 
-<div class="mb-3">
-    <x-filament::button tag="a" :href="$back_url ?? \App\Filament\Pages\MultisigControlCenter::getUrl()" color="gray" size="sm">← {{ __('Control Center') }}</x-filament::button>
-</div>
+@include('filament.partials.multisig.back', ['back_url' => $back_url ?? null])
 
 {{-- Multisig status --}}
 <div class="bg-white rounded shadow-sm p-4 mb-3">
@@ -187,9 +185,11 @@
 </div>
 
 @if ($prepared)
-<div class="alert alert-info">
-    <strong>{{ __('Prepared Multisig op ready') }}:</strong> {{ $preparedTitle }}
-    <br>
-    <span class="small">{{ __('Yellow highlight below: 1 Submit → 2 Confirm → 3 Execute. Until Execute, the Multisig is not applied on-chain.') }}</span>
-</div>
+<x-filament::section class="mb-4">
+    <x-slot name="heading">{{ __('Prepared Multisig op') }}</x-slot>
+    <p class="text-sm">{{ $preparedTitle }}</p>
+    <p class="text-xs text-gray-500 mt-2">{{ __('Neeche yellow button: Submit → Confirm → Execute. Execute se pehle chain par apply nahi hota.') }}</p>
+</x-filament::section>
 @endif
+
+@include('filament.partials.multisig.ops-tail', get_defined_vars())

@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace App\Filament\Pages\Multisig;
 
 use App\Support\MultisigAdminContext;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Session;
-use Orchid\Screen\Actions\Button;
-use Orchid\Screen\Fields\Input;
-use Orchid\Screen\Fields\Select;
 use Filament\Notifications\Notification;
+use Illuminate\Support\Facades\Session;
 /**
  * Multisig wallet → personal wallet (RACE / USDT / BNB).
  */
 class MultisigWithdrawFundsPage extends MultisigToolPage
 {
+    public string $asset = 'race';
+
+    public string $to = '';
+
+    public string $amount = '';
+
     protected static ?string $slug = 'multisig-withdraw-funds';
 
     protected function orchidView(): string
@@ -37,12 +39,12 @@ protected function pageData(): array
         ]);
     }
 
-    public function prepare(Request $request): void
+    public function prepare(): void
     {
         $ctx = $this->multisigContext();
-        $asset = strtolower(trim((string) $request->input('asset', '')));
-        $to = strtolower(trim((string) $request->input('to', '')));
-        $amountHuman = trim((string) $request->input('amount', ''));
+        $asset = strtolower(trim($this->asset));
+        $to = strtolower(trim($this->to));
+        $amountHuman = trim($this->amount);
 
         if (! preg_match('/^0x[a-f0-9]{40}$/', $to)) {
             Notification::make()->title('Invalid to wallet.')->send();
