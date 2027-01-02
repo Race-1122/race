@@ -29,6 +29,10 @@ class EnsureWatchPanelReadOnly
             return $next($request);
         }
 
+        if ($request->is('livewire/*')) {
+            return $next($request);
+        }
+
         if (in_array($request->method(), ['GET', 'HEAD', 'OPTIONS'], true)) {
             return $next($request);
         }
