@@ -52,11 +52,6 @@ class PlatformProvider extends OrchidServiceProvider
                 ->canSee($dataOrWatch)
                 ->title(__('Blockchain')),
 
-            Menu::make(__('On-chain stakes'))
-                ->icon('bs.stack')
-                ->route('platform.data.blockchain-stakes')
-                ->canSee($dataOrWatch),
-
             Menu::make(__('Contracts detail'))
                 ->icon('bs.eye')
                 ->route('platform.data.contracts-watch')
@@ -185,11 +180,21 @@ class PlatformProvider extends OrchidServiceProvider
                 ->route('platform.data.support-tickets')
                 ->canSee($dataOrWatch),
 
-            Menu::make(__('Withdrawals'))
-                ->icon('bs.cash-coin')
-                ->route('platform.data.withdrawals')
+            Menu::make(__('Swap'))
+                ->icon('bs.arrow-left-right')
+                ->route('platform.data.swap-hub')
                 ->canSee($dataOrWatch)
-                ->title(__('Money')),
+                ->title(__('Operations')),
+
+            Menu::make(__('Stakes'))
+                ->icon('bs.stack')
+                ->route('platform.data.stakes-hub')
+                ->canSee($dataOrWatch),
+
+            Menu::make(__('Transactions'))
+                ->icon('bs.credit-card')
+                ->route('platform.data.transactions-hub')
+                ->canSee($dataOrWatch),
 
             Menu::make(__('Company fund report'))
                 ->icon('bs.graph-up-arrow')
@@ -225,16 +230,6 @@ class PlatformProvider extends OrchidServiceProvider
             Menu::make(__('Milestones'))
                 ->icon('bs.flag')
                 ->route('platform.data.milestone-payouts')
-                ->canSee($dataOrWatch),
-
-            Menu::make(__('Race Coin swaps'))
-                ->icon('bs.arrow-left-right')
-                ->route('platform.data.race-coin-swaps')
-                ->canSee($dataOrWatch),
-
-            Menu::make(__('Swap transactions'))
-                ->icon('bs.arrow-repeat')
-                ->route('platform.data.swap-transactions')
                 ->canSee($dataOrWatch),
 
             Menu::make(__('Member popup'))

@@ -29,6 +29,9 @@ use App\Orchid\Screens\Data\WithdrawalEditScreen;
 use App\Orchid\Screens\Data\WithdrawalListScreen;
 use App\Orchid\Screens\Data\AdminDepositScreen;
 use App\Orchid\Screens\Data\AdminMonthlyReportScreen;
+use App\Orchid\Screens\Data\AdminSwapHubScreen;
+use App\Orchid\Screens\Data\AdminStakesHubScreen;
+use App\Orchid\Screens\Data\AdminTransactionsHubScreen;
 use App\Orchid\Screens\Data\AdminChangeSponsorScreen;
 use App\Orchid\Screens\Data\AdminIncomeRaceSettleScreen;
 use App\Orchid\Screens\Data\AdminRaceIncomeMinterScreen;
@@ -137,7 +140,7 @@ Route::screen('data/blockchain', BlockchainOverviewScreen::class)
 Route::screen('data/blockchain-stakes', BlockchainStakesListScreen::class)
     ->name('platform.data.blockchain-stakes')
     ->breadcrumbs(fn (Trail $trail) => $trail
-        ->parent('platform.data.blockchain-overview')
+        ->parent('platform.data.stakes-hub')
         ->push(__('On-chain stakes'), route('platform.data.blockchain-stakes')));
 Route::screen('data/ico-contract', IcoContractSettingsScreen::class)->name('platform.data.ico-contract');
 Route::screen('data/contracts-watch', ContractWatchScreen::class)->name('platform.data.contracts-watch');
@@ -146,6 +149,21 @@ Route::screen('data/race-fee-wallets', RaceFeeWalletsScreen::class)->name('platf
 
 Route::screen('data/admin-deposit', AdminDepositScreen::class)->name('platform.data.admin-deposit');
 Route::screen('data/monthly-report', AdminMonthlyReportScreen::class)->name('platform.data.monthly-report');
+Route::screen('data/swap-hub', AdminSwapHubScreen::class)
+    ->name('platform.data.swap-hub')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push(__('Swap'), route('platform.data.swap-hub')));
+Route::screen('data/stakes-hub', AdminStakesHubScreen::class)
+    ->name('platform.data.stakes-hub')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push(__('Stakes'), route('platform.data.stakes-hub')));
+Route::screen('data/transactions-hub', AdminTransactionsHubScreen::class)
+    ->name('platform.data.transactions-hub')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.index')
+        ->push(__('Transactions'), route('platform.data.transactions-hub')));
 
 Route::screen('data/member-withdrawals', AdminMemberWithdrawalScreen::class)->name('platform.data.member-withdrawals');
 
@@ -194,10 +212,22 @@ Route::screen('data/user-wallets/create', UserWalletEditScreen::class)->name('pl
 Route::screen('data/user-wallets/{user_wallet}/edit', UserWalletEditScreen::class)->name('platform.data.user-wallets.edit');
 Route::screen('data/user-wallets', UserWalletListScreen::class)->name('platform.data.user-wallets');
 
-Route::screen('data/race-coin-swaps', RaceCoinSwapListScreen::class)->name('platform.data.race-coin-swaps');
-Route::screen('data/swap-transactions', SwapTransactionListScreen::class)->name('platform.data.swap-transactions');
+Route::screen('data/race-coin-swaps', RaceCoinSwapListScreen::class)
+    ->name('platform.data.race-coin-swaps')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.data.swap-hub')
+        ->push(__('Race Coin swaps'), route('platform.data.race-coin-swaps')));
+Route::screen('data/swap-transactions', SwapTransactionListScreen::class)
+    ->name('platform.data.swap-transactions')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.data.swap-hub')
+        ->push(__('Swap transactions'), route('platform.data.swap-transactions')));
 
-Route::screen('data/withdrawals', WithdrawalListScreen::class)->name('platform.data.withdrawals');
+Route::screen('data/withdrawals', WithdrawalListScreen::class)
+    ->name('platform.data.withdrawals')
+    ->breadcrumbs(fn (Trail $trail) => $trail
+        ->parent('platform.data.transactions-hub')
+        ->push(__('Withdrawals'), route('platform.data.withdrawals')));
 Route::screen('data/withdrawals/{withdrawal}/edit', WithdrawalEditScreen::class)->name('platform.data.withdrawals.edit');
 
 Route::screen('data/support-tickets/{support_ticket}/edit', SupportTicketEditScreen::class)

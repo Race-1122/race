@@ -12,6 +12,7 @@ use App\Orchid\Layouts\Data\SwapTransactionListLayout;
 use App\Services\Blockchain\SwapTransactionRecorder;
 use Carbon\Carbon;
 use Orchid\Screen\Action;
+use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Screen;
 use Orchid\Support\Facades\Layout;
 
@@ -68,7 +69,9 @@ class SwapTransactionListScreen extends Screen
      */
     public function commandBar(): iterable
     {
-        return $this->searchCommandBar('platform.data.swap-transactions');
+        return array_merge($this->searchCommandBar('platform.data.swap-transactions'), [
+            Link::make(__('Swap hub'))->icon('bs.arrow-left-right')->route('platform.data.swap-hub'),
+        ]);
     }
 
     public function layout(): iterable

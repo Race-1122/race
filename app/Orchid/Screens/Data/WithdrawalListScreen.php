@@ -12,7 +12,10 @@ use App\Orchid\Concerns\RequiresPlatformDataPermission;
 use App\Orchid\Layouts\Data\AdminListSearchLayout;
 use App\Orchid\Layouts\Data\WithdrawalListLayout;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Orchid\Screen\Action;
+use Orchid\Screen\Actions\Link;
 use Orchid\Screen\Screen;
 use Orchid\Support\Facades\Layout;
 
@@ -24,17 +27,21 @@ class WithdrawalListScreen extends Screen
     public function query(): iterable
     {
         $this->loadSearchFromRequest();
+        $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
+        $start = Carbon::now($tz)->startOfDay()->utc();
+        $end = Carbon::now($tz)->endOfDay()->utc();
+        $listView = request()->query('view', 'all') === 'today' ? 'today' : 'all';
+
         $q = Withdrawal::query()->with('user:id,name,email,member_number,level');
+        if ($listView === 'today') {
+            $q->whereBetween('created_at', [$start, $end]);
+        }
         $this->applyAdminSearch($q, $this->search, [
             'status',
             'destination_address',
             'race_tx_hash',
             'admin_fee_tx_hash',
         ]);
-
-        $tz = (string) config('income.claim.timezone', 'Asia/Kolkata');
-        $start = Carbon::now($tz)->startOfDay()->utc();
-        $end = Carbon::now($tz)->endOfDay()->utc();
         $today = Withdrawal::query()
             ->with('user:id,name,member_number')
             ->where('status', '!=', Withdrawal::STATUS_REJECTED)
@@ -74,6 +81,7 @@ class WithdrawalListScreen extends Screen
 
         return [
             'search' => $this->search,
+            'list_view' => $listView,
             'withdrawals' => $q->defaultSort('id', 'desc')->paginate(30)->withQueryString(),
             'today_label' => Carbon::now($tz)->toDateString(),
             'today_user_count' => $today->pluck('user_id')->unique()->count(),
@@ -106,7 +114,11 @@ class WithdrawalListScreen extends Screen
 
     public function description(): ?string
     {
-        return __('All withdrawal requests and payouts.');
+        $view = request()->query('view', 'all') === 'today' ? 'today' : 'all';
+
+        return $view === 'today'
+            ? __('Withdrawal requests created today (main list filtered).')
+            : __('All withdrawal requests and payouts.');
     }
 
     /**
@@ -114,7 +126,29 @@ class WithdrawalListScreen extends Screen
      */
     public function commandBar(): iterable
     {
-        return $this->searchCommandBar('platform.data.withdrawals');
+        $view = request()->query('view', 'all') === 'today' ? 'today' : 'all';
+        $search = $this->search;
+
+        return array_merge($this->searchCommandBar('platform.data.withdrawals'), [
+            Link::make(__('Transactions hub'))
+                ->icon('bs.collection')->route('platform.data.transactions-hub'),
+            Link::make(__('Today'))->icon('bs.sun')
+                ->route('platform.data.withdrawals', array_filter(['view' => 'today', 'search' => $search !== '' ? $search : null]))
+                ->class($view === 'today' ? 'btn btn-primary' : 'btn btn-link'),
+            Link::make(__('All'))->icon('bs.list-ul')
+                ->route('platform.data.withdrawals', array_filter(['view' => 'all', 'search' => $search !== '' ? $search : null]))
+                ->class($view === 'all' ? 'btn btn-primary' : 'btn btn-link'),
+        ]);
+    }
+
+    public function search(Request $request): RedirectResponse
+    {
+        $search = trim((string) $request->input('search', ''));
+
+        return redirect()->route('platform.data.withdrawals', array_filter([
+            'search' => $search !== '' ? $search : null,
+            'view' => request()->query('view') === 'today' ? 'today' : null,
+        ]));
     }
 
     public function layout(): iterable
