@@ -8,6 +8,7 @@ use App\Models\BlockchainParticipation;
 use App\Support\AdminContractAddressBook;
 use App\Support\AdminHubStats;
 use Filament\Pages\Page;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Schema;
 use Livewire\Attributes\Url;
 
@@ -16,7 +17,7 @@ class StakesOverview extends Page
     use AdminNavAccess;
     use RendersFilamentBlade;
 
-    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-stack';
+    protected static string|\BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
     protected static ?string $navigationLabel = 'Stakes Overview';
 
