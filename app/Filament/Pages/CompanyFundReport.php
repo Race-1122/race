@@ -92,4 +92,34 @@ class CompanyFundReport extends Page
 
         return redirect()->to(static::getUrl($params));
     }
+
+    public function reportTabUrl(string $tab): string
+    {
+        $params = ['tab' => $tab];
+
+        if (request()->query('run') === '1' || $this->run === '1') {
+            $params['run'] = 1;
+        }
+
+        $filterInput = request()->input('filter', []);
+        $filterInput = is_array($filterInput) ? $filterInput : [];
+        $start = $this->start_date !== '' ? $this->start_date : (string) ($filterInput['start_date'] ?? '');
+        $end = $this->end_date !== '' ? $this->end_date : (string) ($filterInput['end_date'] ?? '');
+
+        if (is_string($start) && $start !== '' && is_string($end) && $end !== '') {
+            $params['filter'] = ['start_date' => $start, 'end_date' => $end];
+        }
+
+        $search = trim($this->search) !== '' ? $this->search : (string) request()->query('search', '');
+        if ($search !== '') {
+            $params['search'] = $search;
+        }
+
+        $channel = $this->stake_channel ?: (string) request()->query('stake_channel', 'pure');
+        if ($channel !== '' && $channel !== 'pure') {
+            $params['stake_channel'] = $channel;
+        }
+
+        return static::getUrl($params);
+    }
 }
