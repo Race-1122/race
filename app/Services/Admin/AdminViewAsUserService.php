@@ -3,15 +3,16 @@
 namespace App\Services\Admin;
 
 use App\Models\User;
+use App\Support\PlatformPermissions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Orchid\Access\Impersonation;
-use Orchid\Support\Facades\Toast;
 
 class AdminViewAsUserService
 {
     public const SESSION_FLAG = 'admin_view_only';
+
+    public const SESSION_ADMIN_ID = 'admin_view_as_admin_id';
 
     public function enter(User $admin, User $target): RedirectResponse
     {
@@ -20,19 +21,18 @@ class AdminViewAsUserService
         }
 
         if ((int) $admin->id === (int) $target->id) {
-            Toast::warning(__('You are already signed in as that user.'));
-
-            return back();
+            return back()->with('warning', __('You are already signed in as that user.'));
         }
 
         if ($this->isStaff($target)) {
-            Toast::warning(__('Cannot open an admin account in view-only member login.'));
-
-            return back();
+            return back()->with('warning', __('Cannot open an admin account in view-only member login.'));
         }
 
-        Impersonation::loginAs($target);
-        session([self::SESSION_FLAG => true]);
+        session([
+            self::SESSION_FLAG => true,
+            self::SESSION_ADMIN_ID => $admin->id,
+        ]);
+        Auth::login($target);
 
         Log::info('admin_view_as', [
             'admin_id' => $admin->id,
@@ -48,15 +48,18 @@ class AdminViewAsUserService
 
     public function exit(): RedirectResponse
     {
-        session()->forget(self::SESSION_FLAG);
+        $adminId = (int) session(self::SESSION_ADMIN_ID, 0);
+        session()->forget([self::SESSION_FLAG, self::SESSION_ADMIN_ID]);
 
-        if (Impersonation::isSwitch()) {
-            Impersonation::logout();
+        if ($adminId > 0) {
+            $admin = User::query()->find($adminId);
+            if ($admin !== null) {
+                Auth::login($admin);
+            }
         }
 
-        Toast::info(__('Returned to admin.'));
-
-        return redirect()->route('platform.data.user-full-data');
+        return redirect()->to(PlatformPermissions::panelUrl().'/members')
+            ->with('status', __('Returned to admin.'));
     }
 
     public function isActive(): bool

@@ -8,8 +8,9 @@
         ? ($report_tab ?? 'stakes')
         : 'stakes';
     $q = array_filter(request()->except('tab'), static fn ($v) => $v !== null && $v !== '');
-    $link = static function (string $name) use ($q): string {
-        return route('platform.data.monthly-report', array_merge($q, ['tab' => $name]));
+    $base = $report_route_base ?? \App\Filament\Pages\CompanyFundReport::getUrl();
+    $link = static function (string $name) use ($q, $base): string {
+        return $base.(str_contains($base, '?') ? '&' : '?').http_build_query(array_merge($q, ['tab' => $name]));
     };
 @endphp
 

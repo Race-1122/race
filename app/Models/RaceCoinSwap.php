@@ -4,13 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class RaceCoinSwap extends Model
 {
-    use AsSource;
-    use Filterable;
 
     public const TYPE_SWAP_CREDIT = 'swap_credit';
 
@@ -29,14 +25,6 @@ class RaceCoinSwap extends Model
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'user_id',
-        'swap_type',
-        'usdt_amount',
-        'coins_amount',
-        'created_at',
-    ];
 
     /**
      * @return array<string, string>

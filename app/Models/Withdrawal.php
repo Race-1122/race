@@ -4,24 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class Withdrawal extends Model
 {
-    use AsSource;
-    use Filterable;
 
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'user_id',
-        'amount_usd',
-        'status',
-        'created_at',
-    ];
     public const STATUS_COMPLETED = 'completed';
     public const STATUS_PENDING = 'pending';
     public const STATUS_REJECTED = 'rejected';

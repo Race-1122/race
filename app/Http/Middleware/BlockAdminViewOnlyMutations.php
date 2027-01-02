@@ -15,7 +15,7 @@ class BlockAdminViewOnlyMutations
             return $next($request);
         }
 
-        if ($request->routeIs('admin.view_as.exit', 'platform.switch.logout')) {
+        if ($request->routeIs('admin.view_as.exit')) {
             return $next($request);
         }
 

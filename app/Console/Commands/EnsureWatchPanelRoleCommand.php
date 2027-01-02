@@ -2,10 +2,11 @@
 
 namespace App\Console\Commands;
 
+use App\Models\PlatformRole;
 use App\Models\User;
+use App\Support\PlatformPermissions;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
-use Orchid\Platform\Models\Role;
 
 class EnsureWatchPanelRoleCommand extends Command
 {
@@ -14,11 +15,11 @@ class EnsureWatchPanelRoleCommand extends Command
                             {--password= : Password for new/updated watcher user}
                             {--name=Watcher : Display name for watcher user}';
 
-    protected $description = 'Create Orchid Watcher role (platform.watch only) and optional watch user';
+    protected $description = 'Create Watcher role (platform.watch only) and optional watch user';
 
     public function handle(): int
     {
-        $role = Role::query()->firstOrCreate(
+        $role = PlatformRole::query()->firstOrCreate(
             ['slug' => 'watcher'],
             ['name' => 'Watcher'],
         );
@@ -26,7 +27,6 @@ class EnsureWatchPanelRoleCommand extends Command
         $role->permissions = [
             'platform.index' => true,
             'platform.watch' => true,
-            // Explicitly no platform.data / systems.roles edits.
         ];
         $role->save();
 
@@ -34,7 +34,7 @@ class EnsureWatchPanelRoleCommand extends Command
 
         $email = $this->option('email');
         if (! is_string($email) || trim($email) === '') {
-            $this->line('Login: /admin (or /watch) with a user that has the Watcher role.');
+            $this->line('Login: '.PlatformPermissions::panelUrl().'/login with Watcher role.');
 
             return self::SUCCESS;
         }
@@ -53,20 +53,13 @@ class EnsureWatchPanelRoleCommand extends Command
             ]);
             $this->info("Created user {$email}");
             $this->warn("Password: {$password}");
-        } else {
-            if ($this->option('password')) {
-                $user->forceFill(['password' => Hash::make($password)])->save();
-                $this->info("Updated password for {$email}");
-            }
+        } elseif ($this->option('password')) {
+            $user->forceFill(['password' => Hash::make($password)])->save();
+            $this->info("Updated password for {$email}");
         }
 
-        if (method_exists($user, 'replaceRoles')) {
-            $user->replaceRoles([$role]);
-        } else {
-            $user->roles()->sync([$role->id]);
-        }
+        $user->roles()->sync([$role->id]);
         $this->info("Attached Watcher role to {$email}");
-        $this->line('Open /watch or /admin and sign in — menu is view-only.');
 
         return self::SUCCESS;
     }

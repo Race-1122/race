@@ -32,10 +32,10 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 /*
-| Watch Panel entry — same Orchid login as /admin, view-only role (platform.watch).
+| Watch Panel — same Filament login as secret admin path, view-only role (platform.watch).
 */
-Route::redirect('/watch', '/admin/login')->name('watch.entry');
-Route::redirect('/watch/login', '/admin/login')->name('watch.login');
+Route::redirect('/watch', '/'.trim((string) env('ADMIN_PANEL_PATH', 'xyz'), '/').'/login')->name('watch.entry');
+Route::redirect('/watch/login', '/'.trim((string) env('ADMIN_PANEL_PATH', 'xyz'), '/').'/login')->name('watch.login');
 
 /*
 | Admin VIP stylesheet — served via Laravel so shared hosting always finds it.
@@ -108,8 +108,11 @@ Route::get('/race', function () {
     ]);
 })->name('race');
 
+Route::redirect('/admin', '/'.trim((string) env('ADMIN_PANEL_PATH', 'xyz'), '/'))->name('admin.legacy');
+Route::redirect('/admin/{any}', '/'.trim((string) env('ADMIN_PANEL_PATH', 'xyz'), '/'))->where('any', '.*');
+
 Route::get('/admin/mlm-dashboard', function () {
-    return redirect()->route('platform.index');
+    return redirect(\App\Support\PlatformPermissions::panelUrl());
 })->name('admin.mlm.dashboard');
 
 Route::middleware(['auth', 'member.id_active'])->group(function () {

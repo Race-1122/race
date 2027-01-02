@@ -4,25 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class Investment extends Model
 {
-    use AsSource;
-    use Filterable;
 
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'user_id',
-        'amount_usd',
-        'status',
-        'next_roi_at',
-        'created_at',
-    ];
 
     public const STATUS_ACTIVE = 'active';
 

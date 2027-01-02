@@ -2,18 +2,45 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPlatformPermissions;
 use App\Support\MemberCode;
+use Filament\Models\Contracts\FilamentUser;
+use Filament\Panel;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
-use Orchid\Filters\Types\Like;
-use Orchid\Filters\Types\Where;
-use Orchid\Filters\Types\WhereDateStartEnd;
-use Orchid\Platform\Models\User as OrchidUser;
 
-class User extends OrchidUser
+class User extends Authenticatable implements FilamentUser
 {
+    use HasPlatformPermissions;
+    use Notifiable;
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->hasAccess('platform.index')
+            || $this->hasAccess('platform.data')
+            || $this->hasAccess('platform.watch');
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(PlatformRole::class, 'role_users', 'user_id', 'role_id');
+    }
+
+    /**
+     * @param  list<int>|list<PlatformRole>  $roles
+     */
+    public function replaceRoles(array $roles): void
+    {
+        $ids = array_map(static function ($role): int {
+            return $role instanceof PlatformRole ? (int) $role->id : (int) $role;
+        }, $roles);
+        $this->roles()->sync($ids);
+    }
     public const LENDING_STATUS_ACTIVE = 'ACTIVE';
 
     public const LENDING_STATUS_BLOCKED = 'BLOCKED';
@@ -83,28 +110,6 @@ class User extends OrchidUser
         'level' => 'integer',
         'balance_usd' => 'decimal:2',
         'member_number' => 'integer',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    protected $allowedFilters = [
-        'id' => Where::class,
-        'name' => Like::class,
-        'email' => Like::class,
-        'updated_at' => WhereDateStartEnd::class,
-        'created_at' => WhereDateStartEnd::class,
-    ];
-
-    /**
-     * @var list<string>
-     */
-    protected $allowedSorts = [
-        'id',
-        'name',
-        'email',
-        'updated_at',
-        'created_at',
     ];
 
     protected static function booted(): void

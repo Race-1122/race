@@ -4,13 +4,9 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Orchid\Filters\Filterable;
-use Orchid\Screen\AsSource;
 
 class SwapTransaction extends Model
 {
-    use AsSource;
-    use Filterable;
 
     public const SIDE_BUY = 'buy';
 
@@ -27,15 +23,6 @@ class SwapTransaction extends Model
     /**
      * @var list<string>
      */
-    protected $allowedSorts = [
-        'id',
-        'user_id',
-        'side',
-        'amount_in',
-        'amount_out',
-        'created_at',
-        'block_number',
-    ];
 
     protected $fillable = [
         'user_id',

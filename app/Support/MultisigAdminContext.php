@@ -58,6 +58,14 @@ final class MultisigAdminContext
         ];
     }
 
+    /**
+     * @return list<array{title: string, desc: string, url: string}>
+     */
+    public static function hubPages(): array
+    {
+        return [];
+    }
+
     public static function padAddress(string $addr): string
     {
         return str_pad(substr(strtolower($addr), 2), 64, '0', STR_PAD_LEFT);
