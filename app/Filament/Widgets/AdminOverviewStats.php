@@ -3,11 +3,12 @@
 namespace App\Filament\Widgets;
 
 use App\Services\Admin\AdminDashboardStats;
-use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-class AdminOverviewStats extends StatsOverviewWidget
+class AdminOverviewStats extends AdminStatsOverviewWidget
 {
+    protected static bool $isDiscovered = false;
+
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 1;

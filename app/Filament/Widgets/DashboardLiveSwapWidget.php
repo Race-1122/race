@@ -8,13 +8,10 @@ use App\Filament\Pages\Multisig\AddLiquidityPage;
 use App\Filament\Pages\Multisig\MultisigSetPricePage;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
 use Filament\Support\Icons\Heroicon;
-use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-class DashboardLiveSwapWidget extends StatsOverviewWidget
+class DashboardLiveSwapWidget extends AdminStatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
-
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 0;

@@ -9,6 +9,7 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use App\Support\AdminAsset;
 use Filament\Support\Facades\FilamentView;
+use Filament\Tables\Table;
 use Illuminate\Support\Facades\Blade;
 use App\Filament\Pages\AdminDashboard;
 use Filament\Panel;
@@ -25,6 +26,10 @@ class AdminPanelProvider extends PanelProvider
 {
     public function boot(): void
     {
+        Table::configureUsing(static function (Table $table): void {
+            $table->poll(null);
+        });
+
         FilamentView::registerRenderHook(
             'panels::head.end',
             fn (): string => Blade::render('<link rel="stylesheet" href="'.e(AdminAsset::vipCss()).'" />'),

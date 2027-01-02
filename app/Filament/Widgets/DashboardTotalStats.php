@@ -7,13 +7,10 @@ namespace App\Filament\Widgets;
 use App\Services\Admin\AdminDashboardStats;
 use App\Support\AdminDashboardUrls;
 use Filament\Support\Icons\Heroicon;
-use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-class DashboardTotalStats extends StatsOverviewWidget
+class DashboardTotalStats extends AdminStatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
-
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 2;

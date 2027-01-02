@@ -7,6 +7,8 @@ use Filament\Widgets\Widget;
 
 class AdminDashboardPanel extends Widget
 {
+    protected static bool $isDiscovered = false;
+
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 2;

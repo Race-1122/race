@@ -5,11 +5,14 @@ declare(strict_types=1);
 namespace App\Filament\Widgets;
 
 use App\Filament\Pages\AdminAllTools;
+use App\Filament\Widgets\Concerns\DisablesWidgetPolling;
 use Filament\Widgets\Widget;
 
 class DashboardAdminMenuWidget extends Widget
 {
-    protected ?string $pollingInterval = null;
+    use DisablesWidgetPolling;
+
+    protected static bool $isDiscovered = false;
 
     protected static bool $isLazy = false;
 

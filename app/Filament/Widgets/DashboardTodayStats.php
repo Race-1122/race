@@ -8,13 +8,10 @@ use App\Services\Admin\AdminDashboardStats;
 use App\Support\AdminDashboardUrls;
 use App\Support\AdminHubStats;
 use Filament\Support\Icons\Heroicon;
-use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
 
-class DashboardTodayStats extends StatsOverviewWidget
+class DashboardTodayStats extends AdminStatsOverviewWidget
 {
-    protected ?string $pollingInterval = null;
-
     protected static bool $isLazy = false;
 
     protected static ?int $sort = 1;

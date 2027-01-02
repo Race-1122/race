@@ -41,6 +41,12 @@ if (! str_contains($dash, 'DashboardTodayStats')) {
     exit(1);
 }
 
+$today = file_get_contents($root.'/app/Filament/Widgets/DashboardTodayStats.php');
+if (! str_contains($today, 'AdminStatsOverviewWidget')) {
+    fwrite(STDERR, "Dashboard widgets must extend AdminStatsOverviewWidget (no wire:poll).\n");
+    exit(1);
+}
+
 $domain = getenv('SESSION_DOMAIN') ?: '(unset)';
 if ($domain === 'null' || str_starts_with((string) $domain, '.')) {
     fwrite(STDERR, "WARN: SESSION_DOMAIN should be empty on racenetwork.live (not \"null\" or .domain).\n");
