@@ -28,7 +28,26 @@
         @if (($ledgerToday ?? collect())->isEmpty())
             <p class="text-sm text-gray-500">{{ __('No positive income ledger rows today.') }}</p>
         @else
-            {{ $this->table }}
+            <div class="fi-ta-ctn overflow-x-auto">
+                <table class="fi-ta-table w-full text-sm">
+                    <thead>
+                        <tr class="fi-ta-header-row">
+                            <th class="fi-ta-header-cell text-start">{{ __('Type') }}</th>
+                            <th class="fi-ta-header-cell text-end">{{ __('Count') }}</th>
+                            <th class="fi-ta-header-cell text-end">{{ __('Sum USD') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($ledgerToday as $row)
+                            <tr class="fi-ta-row">
+                                <td class="fi-ta-cell"><code class="text-xs">{{ $row->entry_type }}</code></td>
+                                <td class="fi-ta-cell text-end">{{ number_format((int) $row->c) }}</td>
+                                <td class="fi-ta-cell text-end">${{ number_format((float) $row->s, 2) }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
         @endif
     </x-filament::section>
 </x-filament-panels::page>

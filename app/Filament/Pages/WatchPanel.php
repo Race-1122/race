@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\Concerns\AdminNavAccess;
 use App\Models\BlockchainEngineStake;
 use App\Models\Investment;
 use App\Models\LedgerEntry;
@@ -9,17 +10,13 @@ use App\Models\User;
 use App\Models\Withdrawal;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Table;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-class WatchPanel extends Page implements HasTable
+class WatchPanel extends Page
 {
-    use InteractsWithTable;
+    use AdminNavAccess;
 
     protected string $view = 'filament.pages.watch-panel';
 
@@ -28,37 +25,6 @@ class WatchPanel extends Page implements HasTable
     protected static ?string $navigationLabel = 'Watch Panel';
 
     protected static ?int $navigationSort = 99;
-
-    public static function canAccess(): bool
-    {
-        $user = auth()->user();
-
-        return $user !== null
-            && ($user->hasAccess('platform.watch') || $user->hasAccess('platform.data'));
-    }
-
-    public function table(Table $table): Table
-    {
-        $rows = $this->ledgerTodayRows();
-
-        return $table
-            ->records(fn (): Collection => $rows)
-            ->columns([
-                TextColumn::make('entry_type')
-                    ->label(__('Type'))
-                    ->fontFamily('mono'),
-                TextColumn::make('c')
-                    ->label(__('Count'))
-                    ->numeric()
-                    ->alignEnd(),
-                TextColumn::make('s')
-                    ->label(__('Sum USD'))
-                    ->money('USD')
-                    ->alignEnd(),
-            ])
-            ->paginated(false)
-            ->striped();
-    }
 
     /**
      * @return Collection<int, object>
@@ -91,6 +57,20 @@ class WatchPanel extends Page implements HasTable
             ->get();
     }
 
+    private function safeModelCount(string $table, string $modelClass, ?callable $scope = null): int
+    {
+        if (! Schema::hasTable($table)) {
+            return 0;
+        }
+
+        $query = $modelClass::query();
+        if ($scope !== null) {
+            $scope($query);
+        }
+
+        return (int) $query->count();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -98,11 +78,11 @@ class WatchPanel extends Page implements HasTable
     {
         return [
             'stats' => [
-                'users' => User::query()->count(),
-                'active_investments' => Investment::query()->where('status', 'active')->count(),
-                'engine_stakes' => BlockchainEngineStake::query()->count(),
-                'withdrawals_completed' => Withdrawal::query()->where('status', 'completed')->count(),
-                'ledger_rows' => Schema::hasTable('ledger_entries') ? LedgerEntry::query()->count() : 0,
+                'users' => $this->safeModelCount('users', User::class),
+                'active_investments' => $this->safeModelCount('investments', Investment::class, fn ($q) => $q->where('status', Investment::STATUS_ACTIVE)),
+                'engine_stakes' => $this->safeModelCount('blockchain_engine_stakes', BlockchainEngineStake::class),
+                'withdrawals_completed' => $this->safeModelCount('withdrawals', Withdrawal::class, fn ($q) => $q->where('status', Withdrawal::STATUS_COMPLETED)),
+                'ledger_rows' => $this->safeModelCount('ledger_entries', LedgerEntry::class),
             ],
             'ledgerToday' => $this->ledgerTodayRows(),
             'is_watch_only' => auth()->user()?->hasAccess('platform.watch') === true
