@@ -28,7 +28,40 @@
             $fc = $feeCollected ?? ['ok' => false];
             $fcBuy = $fc['buy'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
             $fcSell = $fc['sell'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
+            $sellWallet = $swapFees['sell_wallet'] ?? null;
         @endphp
+
+        @if (is_array($sellWallet) && ($sellWallet['address'] ?? '') !== '')
+            <div class="rx-onchain-sell-fee-banner">
+                <div class="rx-onchain-sell-fee-banner__head">
+                    <span class="rx-onchain-sell-fee-banner__title">{{ __('Swap SELL fee') }}</span>
+                    <span class="rx-admin-badge rx-admin-badge--gold">2% USDT</span>
+                </div>
+                <p class="rx-onchain-sell-fee-banner__source">{{ __('Address from') }}: {{ $sellWallet['source'] ?? 'chain' }}</p>
+                <a
+                    href="https://bscscan.com/address/{{ $sellWallet['address'] }}"
+                    target="_blank"
+                    rel="noreferrer"
+                    class="rx-onchain-sell-fee-banner__addr"
+                >{{ $sellWallet['address'] }}</a>
+                <div class="rx-onchain-sell-fee-banner__metrics">
+                    <span>{{ __('USDT on-chain now') }}: <strong class="rx-onchain-balance">${{ $sellWallet['usdt'] ?? '—' }}</strong></span>
+                    @if ($fc['ok'] ?? false)
+                        <span>{{ __('Fee collected (records)') }}: <strong class="rx-onchain-collected">${{ $fcSell['total_usdt'] }}</strong></span>
+                    @endif
+                </div>
+                @if (! empty($sellWallet['controller']) || ! empty($sellWallet['internal']))
+                    <p class="rx-onchain-sell-fee-banner__contracts">
+                        @if (! empty($sellWallet['controller']))
+                            {{ __('SwapController feeRecipient') }}: <code>{{ $sellWallet['controller'] }}</code>
+                        @endif
+                        @if (! empty($sellWallet['internal']))
+                            · {{ __('InternalSwap feeRecipient') }}: <code>{{ $sellWallet['internal'] }}</code>
+                        @endif
+                    </p>
+                @endif
+            </div>
+        @endif
         @if ($fc['ok'] ?? false)
             <div class="rx-onchain-fee-totals">
                 <div class="rx-onchain-fee-totals__card">
@@ -120,7 +153,7 @@
                             </tr>
                             @foreach ($swapFees['rows'] as $row)
                                 @php($addr = $row['address'] ?? '')
-                                @php($isFeeWallet = str_contains((string) ($row['label'] ?? ''), 'Fee'))
+                                @php($isFeeWallet = str_contains((string) ($row['label'] ?? ''), 'SELL'))
                                 @php($isBuyFeeRow = str_contains((string) ($row['label'] ?? ''), 'BUY fee'))
                                 <tr
                                     wire:key="swap-fee-row-{{ $loop->index }}"
@@ -134,9 +167,11 @@
                                                 href="https://bscscan.com/address/{{ $addr }}"
                                                 target="_blank"
                                                 rel="noreferrer"
-                                                class="rx-onchain-addr rx-onchain-addr--fee"
+                                                class="rx-onchain-addr rx-onchain-addr--fee rx-onchain-addr--full"
                                                 title="{{ $addr }}"
-                                            >{{ substr($addr, 0, 8) }}…{{ substr($addr, -6) }}</a>
+                                            >{{ $addr }}</a>
+                                        @elseif (! empty($row['address_hint']))
+                                            <span class="rx-onchain-addr-hint">{{ $row['address_hint'] }}</span>
                                         @else
                                             —
                                         @endif

@@ -1212,6 +1212,25 @@ html:not(.dark) .fi-body .fi-wi-stats-overview-stat-description {
     color: #b45309 !important;
 }
 
+.rx-onchain-addr--full {
+    display: inline-block;
+    max-width: 18rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: bottom;
+}
+
+.rx-onchain-addr-hint {
+    font-size: 0.72rem;
+    line-height: 1.35;
+    color: #64748b;
+}
+
+.dark .rx-onchain-addr-hint {
+    color: #94a3b8;
+}
+
 .rx-onchain-subhead td {
     background: #fffbeb !important;
     color: #b45309 !important;
@@ -1408,4 +1427,88 @@ html:not(.dark) .fi-body .fi-wi-stats-overview-stat-description {
     color: #94a3b8;
     background: rgba(15, 23, 42, 0.5);
     border-color: rgba(148, 163, 184, 0.2);
+}
+
+.rx-onchain-sell-fee-banner {
+    margin-bottom: 1rem;
+    padding: 1rem 1.1rem;
+    border-radius: 0.75rem;
+    border: 2px solid #fbbf24;
+    background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+}
+
+.rx-onchain-sell-fee-banner__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.rx-onchain-sell-fee-banner__title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.rx-onchain-sell-fee-banner__source {
+    margin: 0 0 0.35rem;
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.rx-onchain-sell-fee-banner__addr {
+    display: block;
+    font-family: ui-monospace, monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #b45309 !important;
+    word-break: break-all;
+    text-decoration: none;
+    margin-bottom: 0.5rem;
+}
+
+.rx-onchain-sell-fee-banner__addr:hover {
+    text-decoration: underline;
+}
+
+.rx-onchain-sell-fee-banner__metrics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    font-size: 0.82rem;
+    color: #334155;
+}
+
+.rx-onchain-sell-fee-banner__contracts {
+    margin: 0.65rem 0 0;
+    font-size: 0.68rem;
+    color: #64748b;
+    word-break: break-all;
+}
+
+.rx-onchain-sell-fee-banner__contracts code {
+    font-size: 0.65rem;
+}
+
+.dark .rx-onchain-sell-fee-banner {
+    border-color: rgba(251, 191, 36, 0.55);
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.9) 100%);
+}
+
+.dark .rx-onchain-sell-fee-banner__title {
+    color: #f8fafc;
+}
+
+.dark .rx-onchain-sell-fee-banner__source,
+.dark .rx-onchain-sell-fee-banner__contracts {
+    color: #94a3b8;
+}
+
+.dark .rx-onchain-sell-fee-banner__metrics {
+    color: #e2e8f0;
+}
+
+.dark .rx-onchain-sell-fee-banner__addr {
+    color: #fde68a !important;
 }
