@@ -11,6 +11,8 @@ use Throwable;
 
 class AdminDashboard extends BaseDashboard
 {
+    protected static bool $isDiscovered = false;
+
     public function content(Schema $schema): Schema
     {
         return $schema

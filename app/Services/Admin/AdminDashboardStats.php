@@ -17,7 +17,9 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
+use Throwable;
 
 class AdminDashboardStats
 {
@@ -32,10 +34,16 @@ class AdminDashboardStats
             return $this->buildSummary();
         }
 
-        return Cache::remember('admin.dashboard_stats', $ttl, fn (): array => $this->buildSummary());
+        try {
+            return Cache::remember('admin.dashboard_stats', $ttl, fn (): array => $this->buildSummary());
+        } catch (Throwable $e) {
+            Log::warning('Admin dashboard cache unavailable, building live', ['exception' => $e]);
+
+            return $this->buildSummary();
+        }
     }
 
-  /**
+    /**
      * @return array<string, array<string, mixed>>
      */
     private function buildSummary(): array
