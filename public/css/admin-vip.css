@@ -1305,3 +1305,107 @@ html:not(.dark) .fi-body .fi-wi-stats-overview-stat-description {
 .dark .rx-onchain-fee-row td {
     background: rgba(245, 158, 11, 0.05) !important;
 }
+
+.rx-onchain-fee-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.rx-onchain-fee-totals__card {
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.65rem;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.rx-onchain-fee-totals__card--sell {
+    border-color: #fde68a;
+    background: #fffbeb;
+}
+
+.rx-onchain-fee-totals__card--sum {
+    border-color: #a7f3d0;
+    background: #ecfdf5;
+}
+
+.rx-onchain-fee-totals__label {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.rx-onchain-fee-totals__value {
+    display: block;
+    margin-top: 0.2rem;
+    font-size: 1.15rem;
+    font-weight: 800;
+    color: #0f172a;
+    font-variant-numeric: tabular-nums;
+}
+
+.rx-onchain-fee-totals__meta {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.rx-onchain-collected {
+    display: block;
+    font-weight: 700;
+    color: #047857;
+    font-variant-numeric: tabular-nums;
+}
+
+.rx-onchain-collected-sub {
+    display: block;
+    font-size: 0.68rem;
+    color: #64748b;
+    margin-top: 0.1rem;
+}
+
+.rx-onchain-wallets__alert--muted {
+    color: #64748b;
+    background: #f1f5f9;
+    border-color: #e2e8f0;
+}
+
+.dark .rx-onchain-fee-totals__card {
+    background: rgba(15, 23, 42, 0.55);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+.dark .rx-onchain-fee-totals__card--sell {
+    background: rgba(245, 158, 11, 0.08);
+    border-color: rgba(251, 191, 36, 0.25);
+}
+
+.dark .rx-onchain-fee-totals__card--sum {
+    background: rgba(16, 185, 129, 0.08);
+    border-color: rgba(52, 211, 153, 0.25);
+}
+
+.dark .rx-onchain-fee-totals__label,
+.dark .rx-onchain-fee-totals__meta,
+.dark .rx-onchain-collected-sub {
+    color: #94a3b8;
+}
+
+.dark .rx-onchain-fee-totals__value {
+    color: #f8fafc;
+}
+
+.dark .rx-onchain-collected {
+    color: #34d399;
+}
+
+.dark .rx-onchain-wallets__alert--muted {
+    color: #94a3b8;
+    background: rgba(15, 23, 42, 0.5);
+    border-color: rgba(148, 163, 184, 0.2);
+}

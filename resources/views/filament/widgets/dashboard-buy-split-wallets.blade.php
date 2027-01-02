@@ -24,6 +24,39 @@
             <p class="rx-onchain-wallets__alert">{{ $swapFees['error'] }}</p>
         @endif
 
+        @php
+            $fc = $feeCollected ?? ['ok' => false];
+            $fcBuy = $fc['buy'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
+            $fcSell = $fc['sell'] ?? ['total_usdt' => '0.00', 'today_usdt' => '0.00', 'count' => 0, 'today_count' => 0];
+        @endphp
+        @if ($fc['ok'] ?? false)
+            <div class="rx-onchain-fee-totals">
+                <div class="rx-onchain-fee-totals__card">
+                    <span class="rx-onchain-fee-totals__label">{{ __('BUY fee collected') }}</span>
+                    <span class="rx-onchain-fee-totals__value">${{ $fcBuy['total_usdt'] }}</span>
+                    <span class="rx-onchain-fee-totals__meta">
+                        {{ __('Today') }} ${{ $fcBuy['today_usdt'] }}
+                        · {{ number_format($fcBuy['count']) }} {{ __('swaps') }}
+                    </span>
+                </div>
+                <div class="rx-onchain-fee-totals__card rx-onchain-fee-totals__card--sell">
+                    <span class="rx-onchain-fee-totals__label">{{ __('SELL fee collected') }}</span>
+                    <span class="rx-onchain-fee-totals__value">${{ $fcSell['total_usdt'] }}</span>
+                    <span class="rx-onchain-fee-totals__meta">
+                        {{ __('Today') }} ${{ $fcSell['today_usdt'] }}
+                        · {{ number_format($fcSell['count']) }} {{ __('swaps') }}
+                    </span>
+                </div>
+                <div class="rx-onchain-fee-totals__card rx-onchain-fee-totals__card--sum">
+                    <span class="rx-onchain-fee-totals__label">{{ __('Total fees') }}</span>
+                    <span class="rx-onchain-fee-totals__value">${{ $fc['combined_usdt'] ?? '0.00' }}</span>
+                    <span class="rx-onchain-fee-totals__meta">{{ __('From confirmed swap records') }}</span>
+                </div>
+            </div>
+        @elseif (! empty($fc['error']))
+            <p class="rx-onchain-wallets__alert rx-onchain-wallets__alert--muted">{{ $fc['error'] }}</p>
+        @endif
+
         <div class="rx-admin-table-panel">
             <div class="rx-admin-table-wrap">
                 <table class="table rx-admin-table table-striped table-hover mb-0">
@@ -33,6 +66,7 @@
                             <th>{{ __('Share / fee') }}</th>
                             <th>{{ __('Address') }}</th>
                             <th class="text-end">{{ __('USDT on-chain') }}</th>
+                            <th class="text-end">{{ __('Fee collected') }}</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -72,20 +106,22 @@
                                         —
                                     @endif
                                 </td>
+                                <td class="text-end text-gray-500">—</td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="4" class="text-center py-4 text-gray-500">{{ __('Balances are not available yet.') }}</td>
+                                <td colspan="5" class="text-center py-4 text-gray-500">{{ __('Balances are not available yet.') }}</td>
                             </tr>
                         @endforelse
 
                         @if (! empty($swapFees['rows']))
                             <tr class="rx-onchain-subhead">
-                                <td colspan="4">{{ __('BUY / SELL fees') }}</td>
+                                <td colspan="5">{{ __('BUY / SELL fees') }}</td>
                             </tr>
                             @foreach ($swapFees['rows'] as $row)
                                 @php($addr = $row['address'] ?? '')
                                 @php($isFeeWallet = str_contains((string) ($row['label'] ?? ''), 'Fee'))
+                                @php($isBuyFeeRow = str_contains((string) ($row['label'] ?? ''), 'BUY fee'))
                                 <tr
                                     wire:key="swap-fee-row-{{ $loop->index }}"
                                     @class(['rx-admin-table__row', 'rx-onchain-fee-row' => $isFeeWallet])
@@ -108,6 +144,17 @@
                                     <td class="text-end">
                                         @if (($row['usdt'] ?? '—') !== '—')
                                             <span class="rx-onchain-balance">${{ $row['usdt'] }}</span>
+                                        @else
+                                            —
+                                        @endif
+                                    </td>
+                                    <td class="text-end">
+                                        @if (($fc['ok'] ?? false) && $isBuyFeeRow)
+                                            <span class="rx-onchain-collected">${{ $fcBuy['total_usdt'] }}</span>
+                                            <span class="rx-onchain-collected-sub">{{ __('today') }} ${{ $fcBuy['today_usdt'] }}</span>
+                                        @elseif (($fc['ok'] ?? false) && $isFeeWallet)
+                                            <span class="rx-onchain-collected">${{ $fcSell['total_usdt'] }}</span>
+                                            <span class="rx-onchain-collected-sub">{{ __('today') }} ${{ $fcSell['today_usdt'] }}</span>
                                         @else
                                             —
                                         @endif
