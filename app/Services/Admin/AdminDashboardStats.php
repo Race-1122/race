@@ -12,7 +12,6 @@ use App\Models\UserWallet;
 use App\Models\Withdrawal;
 use App\Services\Blockchain\BuyDistributionBalanceReader;
 use App\Services\Blockchain\RaceInternalSwapPriceService;
-use App\Services\Blockchain\SwapTransactionRecorder;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,9 +41,6 @@ class AdminDashboardStats
     private function buildSummary(): array
     {
         $today = Carbon::now((string) config('income.claim.timezone', 'Asia/Kolkata'))->startOfDay()->utc();
-        if (Schema::hasTable('swap_transactions')) {
-            app(SwapTransactionRecorder::class)->syncMissingCompanyFunds();
-        }
         $liquidity = app(RaceInternalSwapPriceService::class)->reservesSnapshot();
 
         return [
